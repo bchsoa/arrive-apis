@@ -14,7 +14,12 @@
     "sourceMap": true,
     "outDir": "./dist",
     "paths": {
-      "@hsoa/hsoa-api-brokerage": ["../hsoa-api-brokerage/dist"]
+      "@hsoa/hsoa-api-brokerage": [
+        "../hsoa-api-brokerage/dist"
+      ],
+      "hsoa/hsao-library-commons": [
+        "../hsoa-library-commons"
+      ]
     },
     "baseUrl": "./",
     "incremental": true,

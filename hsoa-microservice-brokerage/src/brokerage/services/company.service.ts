@@ -6,8 +6,8 @@ import {
   CreateCompanyRequest,
   CreateCompanyResponse,
   GetCompaniesResponse,
-  Company,
 } from '@hsoa/hsoa-api-brokerage';
+import { convertCompanyEntities } from '../converter/company.converter';
 
 @Injectable()
 export class CompanyService {
@@ -19,15 +19,7 @@ export class CompanyService {
   async findAll(): Promise<GetCompaniesResponse> {
     const companies: CompanyEntity[] = await this.companyRepository.find();
     const response = new GetCompaniesResponse();
-    response.companies = companies.map((c: CompanyEntity): Company => {
-      const company = new Company();
-      company.id = c.id;
-      company.name = c.name;
-      company.address = c.address;
-      company.enabled = c.enabled;
-      return company;
-    });
-
+    response.companies = convertCompanyEntities(companies);
     return response;
   }
 

@@ -1,4 +1,3 @@
-import { UserEntity } from '../brokerage/entities/user.entity';
 import { DataSource } from 'typeorm';
 import { CompanyEntity } from '../brokerage/entities/company.entity';
 
