@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { GetCompaniesResponse } from '../api/output/get.companies.response';
+import { GetCompaniesResponse } from '../api/companies/output/get.companies.response';
 import { firstValueFrom } from 'rxjs';
-import { CompanyOperations } from '../api/company.operations';
-import { CreateCompanyRequest } from '../api/input/create.company.request';
+import { CompanyOperations } from '../api/companies/company.operations';
+import { CreateCompanyRequest } from '../api/companies/input/create.company.request';
 
 @Injectable()
 export class CompanyClient implements CompanyOperations {

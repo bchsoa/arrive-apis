@@ -10,6 +10,9 @@ export abstract class BaseEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column()
+  createdBy: string;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
