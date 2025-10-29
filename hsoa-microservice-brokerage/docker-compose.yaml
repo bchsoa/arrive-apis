@@ -1,3 +1,5 @@
+# this is only used for dev, it will eventually
+# get removed from the repo
 services:
   brokerage-db:
     image: 'postgres:latest'
