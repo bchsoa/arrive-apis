@@ -1,6 +1,5 @@
-import { UserEntity } from '../brokerage/entities/user.entity';
 import { DataSource } from 'typeorm';
-import { CompanyEntity } from '../brokerage/entities/company.entity';
+import { CompanyEntity } from '../companies/entities/company.entity';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
