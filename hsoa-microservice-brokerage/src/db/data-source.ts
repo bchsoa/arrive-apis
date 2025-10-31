@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import * as dotenv from 'dotenv';
 import configuration from '../config/configuration';
-import { CompanyEntity } from '../companies/entities/company.entity';
+import { CompanyEntity } from '../modules/companies/entities/company.entity';
 
 dotenv.config();
 

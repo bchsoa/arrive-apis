@@ -7,7 +7,7 @@ import {
   GetCompaniesResponse,
 } from '@hsoa/hsoa-api-brokerage';
 import { CompanyEntity } from './entities/company.entity';
-import { convertCompanyEntities } from './converter/company.converter';
+import { convertCompanyEntities } from './converters/company.converter';
 
 @Injectable()
 export class CompanyService {

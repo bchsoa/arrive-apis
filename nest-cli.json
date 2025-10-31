@@ -1,0 +1,16 @@
+{
+  "projects": {
+    "some-lib": {
+      "type": "library",
+      "root": "libs/some-lib",
+      "entryFile": "index",
+      "sourceRoot": "libs/some-lib/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/some-lib/tsconfig.lib.json"
+      }
+    }
+  },
+  "compilerOptions": {
+    "webpack": true
+  }
+}
