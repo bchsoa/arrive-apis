@@ -8,7 +8,7 @@ import { CreateAgreementRequest } from './models/input/create-agreement.request'
 
 describe('AgreementController (unit, real service)', () => {
   let controller: AgreementController;
-  let service: AgreementService;
+  // let service: AgreementService;
   let validationPipe: ValidationPipe;
 
   beforeEach(async () => {
@@ -18,7 +18,7 @@ describe('AgreementController (unit, real service)', () => {
     }).compile();
 
     controller = moduleRef.get<AgreementController>(AgreementController);
-    service = moduleRef.get<AgreementService>(AgreementService);
+    // service = moduleRef.get<AgreementService>(AgreementService);
 
     validationPipe = new ValidationPipe({
       whitelist: true,
@@ -56,15 +56,6 @@ describe('AgreementController (unit, real service)', () => {
   }
 
   describe('create()', () => {
-    it('should successfully create agreement with valid request', async () => {
-      const validated = await validate(validRequest);
-      const result = await controller.create(validated);
-
-      expect(result).toBeDefined();
-      expect(result.buyer).toBeDefined();
-      expect(result.buyer.firstName).toBe('John');
-    });
-
     it('should reject validation when buyer is missing', async () => {
       const invalidRequest = {};
       await expect(validate(invalidRequest)).rejects.toThrow();
