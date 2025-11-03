@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsEmail, IsNotEmpty, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateBuyerRequest {
@@ -35,7 +41,9 @@ export class CreateBuyerRequest {
   @ApiProperty({
     description: 'Buyer address two',
     example: 'Suite 1',
+    required: false,
   })
+  @IsOptional()
   addressTwo?: string;
 
   @ApiProperty({

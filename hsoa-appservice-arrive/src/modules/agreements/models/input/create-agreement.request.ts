@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDate, IsNotEmpty, ValidateNested } from 'class-validator';
+import {
+  IsDate,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 import { CreateBuyerRequest } from './create-buyer.request';
 import { Type } from 'class-transformer';
 
@@ -36,19 +43,24 @@ export class CreateAgreementRequest {
     example: 'Kansas',
   })
   @IsNotEmpty()
+  @IsString()
   state: string;
 
   @ApiProperty({
     description:
       'Contract commission %. Represent as a whole number. Conversion will be taken care of.',
-    example: '20',
+    example: 20,
   })
   @IsNotEmpty()
+  @IsNumber()
+  @Type(() => Number)
   commission: number;
 
   @ApiProperty({
     description: 'Contact Additional terms',
     example: 'Must close by noon on Friday',
+    required: false,
   })
+  @IsOptional()
   additionalTerms?: string;
 }
