@@ -32,17 +32,16 @@ export class AgreementService {
   }
 
   private convertToBuyer(request: CreateBuyerRequest): Buyer {
-    const buyer = new Buyer();
-    buyer.id = randomUUID();
-    buyer.firstName = request.firstName;
-    buyer.lastName = request.lastName;
-    buyer.email = request.email;
-    buyer.addressOne = request.addressOne;
-    buyer.addressTwo = request.addressTwo;
-    buyer.city = request.city;
-    buyer.state = request.state;
-    buyer.postalCode = request.postalCode;
-    buyer.coBuyers = request.coBuyers.map((b) => this.convertToBuyer(b));
-    return buyer;
+    const { coBuyers: requestCoBuyers, ...rest } = request;
+
+    const coBuyers: Buyer[] = requestCoBuyers.map((b) =>
+      this.convertToBuyer(b),
+    );
+
+    return {
+      id: randomUUID(),
+      coBuyers,
+      ...rest, // all other fields
+    };
   }
 }

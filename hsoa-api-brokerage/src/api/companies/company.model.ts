@@ -6,6 +6,6 @@ export class Company {
   enabled: boolean = false;
   createdAt!: Date;
   updatedAt!: Date;
-  deletedAt: Date | undefined;
+  deletedAt?: Date | undefined;
   deleted: boolean = false;
 }

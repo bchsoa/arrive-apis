@@ -2,19 +2,15 @@ import { CompanyEntity } from '../entities/company.entity';
 import { Company } from '@hsoa/hsoa-api-brokerage';
 
 export function convertCompanyEntity(entity: CompanyEntity): Company {
-  const company = new Company();
-  company.id = entity.id;
-  if (entity.parent) {
-    company.parent = convertCompanyEntity(entity.parent);
+  const { parent: entityParent, ...rest } = entity;
+
+  let parentCompany: Company | undefined = undefined;
+
+  if (entityParent) {
+    parentCompany = convertCompanyEntity(entityParent);
   }
-  company.name = entity.name;
-  company.address = entity.address;
-  company.enabled = entity.enabled;
-  company.createdAt = entity.createdAt;
-  company.updatedAt = entity.updatedAt;
-  company.deletedAt = entity.deletedAt;
-  company.deleted = entity.deleted;
-  return company;
+
+  return { parent: parentCompany, ...rest };
 }
 
 export function convertCompanyEntities(entities: CompanyEntity[]): Company[] {
@@ -22,3 +18,5 @@ export function convertCompanyEntities(entities: CompanyEntity[]): Company[] {
     return convertCompanyEntity(e);
   });
 }
+
+function test() {}

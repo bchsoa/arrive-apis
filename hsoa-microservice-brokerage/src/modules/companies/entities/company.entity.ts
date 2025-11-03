@@ -18,7 +18,7 @@ export class CompanyEntity extends BaseEntity {
     name: 'parent_id',
     foreignKeyConstraintName: 'fk_companies_parent_id',
   })
-  parent?: CompanyEntity;
+  parent?: CompanyEntity | undefined;
 
   @OneToMany(
     () => CompanyEntity,
