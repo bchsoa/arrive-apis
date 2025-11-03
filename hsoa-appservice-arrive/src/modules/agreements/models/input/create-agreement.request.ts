@@ -19,6 +19,7 @@ export class CreateAgreementRequest {
   })
   @IsNotEmpty()
   @IsDate()
+  @Type(() => Date)
   startDate: Date;
 
   @ApiProperty({
@@ -27,6 +28,7 @@ export class CreateAgreementRequest {
   })
   @IsNotEmpty()
   @IsDate()
+  @Type(() => Date)
   endDate: Date;
 
   @ApiProperty({
