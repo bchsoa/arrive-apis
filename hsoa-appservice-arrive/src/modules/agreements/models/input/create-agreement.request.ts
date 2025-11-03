@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, ValidateNested } from 'class-validator';
+import { IsDate, IsNotEmpty, ValidateNested } from 'class-validator';
 import { CreateBuyerRequest } from './create-buyer.request';
 import { Type } from 'class-transformer';
 
@@ -12,4 +12,41 @@ export class CreateAgreementRequest {
   @ValidateNested()
   @Type(() => CreateBuyerRequest)
   buyer: CreateBuyerRequest;
+
+  @ApiProperty({
+    description: 'Contract Start Date',
+    example: '2025-01-01',
+  })
+  @IsNotEmpty()
+  @IsDate()
+  startDate: Date;
+
+  @ApiProperty({
+    description: 'Contract End Date',
+    example: '2026-01-01',
+  })
+  @IsNotEmpty()
+  @IsDate()
+  endDate: Date;
+
+  @ApiProperty({
+    description: 'Contract State',
+    example: 'Kansas',
+  })
+  @IsNotEmpty()
+  state: string;
+
+  @ApiProperty({
+    description:
+      'Contract commission %. Represent as a whole number. Conversion will be taken care of.',
+    example: '20',
+  })
+  @IsNotEmpty()
+  commission: number;
+
+  @ApiProperty({
+    description: 'Contact Additional terms',
+    example: 'Must close by noon on Friday',
+  })
+  additionalTerms?: string;
 }
