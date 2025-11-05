@@ -1,5 +1,5 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
-import { BaseEntity } from '@hsoa/hsoa-library-common/dist';
+import { BaseEntity } from '@hsoa/hsoa-library-commons';
 
 @Entity('companies')
 export class CompanyEntity extends BaseEntity {

@@ -1,0 +1,6 @@
+export enum PropertyType {
+  RESIDENTIAL = 'RESIDENTIAL',
+  COMMERCIAL = 'COMMERCIAL',
+  LAND = 'LAND',
+  MULTI_FAMILY = 'MULTI_FAMILY',
+}
