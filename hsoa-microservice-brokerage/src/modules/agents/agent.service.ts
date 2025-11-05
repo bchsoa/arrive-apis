@@ -1,10 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { CreateAgentDto } from './dto/create-agent.dto';
-import { UpdateAgentDto } from './dto/update-agent.dto';
 
 @Injectable()
 export class AgentService {
-  create(createAgentDto: CreateAgentDto) {
+  create() {
     return 'This action adds a new agent';
   }
 
@@ -16,7 +14,7 @@ export class AgentService {
     return `This action returns a #${id} agent`;
   }
 
-  update(id: number, updateAgentDto: UpdateAgentDto) {
+  update(id: number) {
     return `This action updates a #${id} agent`;
   }
 
