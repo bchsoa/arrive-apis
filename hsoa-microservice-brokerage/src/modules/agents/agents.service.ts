@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
-export class AgentService {
+export class AgentsService {
   create() {
     return 'This action adds a new agent';
   }

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { TransactionService } from './transaction.service';
-import { TransactionController } from './transaction.controller';
+import { TransactionsService } from './transactions.service';
+import { TransactionsController } from './transactions.controller';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
@@ -14,7 +14,7 @@ import { BrokerageTransactionDocumentEntity } from './entities/transaction-docum
       BrokerageTransactionDocumentEntity,
     ]),
   ],
-  controllers: [TransactionController],
-  providers: [TransactionService],
+  controllers: [TransactionsController],
+  providers: [TransactionsService],
 })
 export class TransactionsModule {}

@@ -3,7 +3,7 @@ import { CreateBrokerageTransactionRequest } from '@hsoa/hsoa-api-brokerage';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
 
 @Injectable()
-export class TransactionService {
+export class TransactionsService {
   create(request: CreateBrokerageTransactionRequest) {
     return 'This action adds a new transaction';
   }

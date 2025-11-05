@@ -6,11 +6,11 @@ import {
   GetCompaniesResponse,
   CompanyOperations,
 } from '@hsoa/hsoa-api-brokerage';
-import { CompanyService } from './company.service';
+import { CompaniesService } from './companies.service';
 
 @Controller('/api/v1/brokerages/companies')
-export class CompanyController implements CompanyOperations {
-  constructor(private readonly companyService: CompanyService) {}
+export class CompaniesController implements CompanyOperations {
+  constructor(private readonly companyService: CompaniesService) {}
 
   @Get()
   async findAll(): Promise<GetCompaniesResponse> {

@@ -7,13 +7,13 @@ import {
   Param,
   Delete,
 } from '@nestjs/common';
-import { TransactionService } from './transaction.service';
+import { TransactionsService } from './transactions.service';
 import { CreateBrokerageTransactionRequest } from '@hsoa/hsoa-api-brokerage';
 import { UpdateTransactionDto } from './dto/update-transaction.dto';
 
 @Controller('transactions')
-export class TransactionController {
-  constructor(private readonly transactionService: TransactionService) {}
+export class TransactionsController {
+  constructor(private readonly transactionService: TransactionsService) {}
 
   @Post()
   create(@Body() request: CreateBrokerageTransactionRequest) {
