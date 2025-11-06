@@ -6,6 +6,7 @@ export class Transaction {
   address: string;
   closedDate: Date;
   closedReason: string;
+  status: string;
   createdBy: string;
   createdAt: Date;
   updatedBy: string;

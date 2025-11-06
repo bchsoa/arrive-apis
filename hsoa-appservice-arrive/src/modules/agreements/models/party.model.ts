@@ -6,6 +6,7 @@ export class Party {
   phone: string;
   isPrimary: boolean;
   partyType: string;
+  license: string;
   verified: boolean = true;
   enabled: boolean = true;
   createdBy: string;
