@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Param, Delete } from '@nestjs/common';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create-agreement.response';
+import { GetAgreementsResponse } from './models/output/get-agreements.response';
 
 @Controller('/api/v1/agreements')
 export class AgreementController {
@@ -15,7 +16,7 @@ export class AgreementController {
   }
 
   @Get()
-  findAll() {
+  findAll(): GetAgreementsResponse {
     return this.agreementsService.findAll();
   }
 

@@ -5,6 +5,8 @@ import { Transaction } from './models/transaction.model';
 import { randomUUID } from 'node:crypto';
 import { Buyer } from './models/buyer.model';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
+import { GetAgreementsResponse } from './models/output/get-agreements.response';
+import { Party } from './models/party.model';
 
 @Injectable()
 export class AgreementService {
@@ -19,8 +21,31 @@ export class AgreementService {
     return Promise.resolve(agreement);
   }
 
-  findAll() {
-    return `This action returns all agreements`;
+  findAll(): GetAgreementsResponse {
+    // mocking data
+    const now = new Date();
+    const created = randomUUID();
+    const response = new GetAgreementsResponse();
+    const transaction = new Transaction();
+    transaction.id = randomUUID();
+    transaction.address = '111 1st St Wichita, KS 67205';
+    transaction.closedDate = new Date();
+    transaction.closedReason = 'Property Purchased';
+    transaction.createdAt = now;
+    transaction.updatedAt = now;
+    transaction.createdBy = created;
+    transaction.updatedBy = created;
+
+    const agent = new Party();
+    agent.id = randomUUID();
+    const buyer = new Party();
+    buyer.id = randomUUID();
+
+    transaction.parties = [agent, buyer];
+
+    response.transactions = [transaction];
+
+    return response;
   }
 
   findOne(id: number) {
