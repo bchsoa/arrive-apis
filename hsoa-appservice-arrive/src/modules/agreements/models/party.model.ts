@@ -1,5 +1,10 @@
 export class Party {
   id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  isPrimary: boolean;
   partyType: string;
   verified: boolean = true;
   enabled: boolean = true;

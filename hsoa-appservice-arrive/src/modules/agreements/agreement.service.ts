@@ -38,8 +38,19 @@ export class AgreementService {
 
     const agent = new Party();
     agent.id = randomUUID();
+    agent.firstName = 'Patrick';
+    agent.lastName = 'Mahomes';
+    agent.email = 'goat@kchiefs.com';
+    agent.partyType = 'AGENT';
+    agent.isPrimary = false;
+
     const buyer = new Party();
     buyer.id = randomUUID();
+    buyer.firstName = 'Travis';
+    buyer.lastName = 'Kecle';
+    buyer.email = 'te@kchiefs.com';
+    buyer.partyType = 'BUYER';
+    buyer.isPrimary = true;
 
     transaction.parties = [agent, buyer];
 
