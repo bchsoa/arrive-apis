@@ -50,7 +50,7 @@ export class AgreementService {
     const buyer = new Party();
     buyer.id = randomUUID();
     buyer.firstName = 'Travis';
-    buyer.lastName = 'Kecle';
+    buyer.lastName = 'Kelce';
     buyer.email = 'te@kchiefs.com';
     buyer.phone = '(316) 555-9876';
     buyer.partyType = 'BUYER';
@@ -79,7 +79,7 @@ export class AgreementService {
 
     const buyer2 = new Party();
     buyer2.id = randomUUID();
-    buyer2.firstName = 'Rod,';
+    buyer2.firstName = 'Rod';
     buyer2.lastName = 'Tidwell';
     buyer2.email = 'showme@themoney.com';
     buyer2.phone = '(987) 555-1029';
