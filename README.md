@@ -151,21 +151,85 @@ To generate a migration script, execute the following:
 
 **Run migrations for all services from root:**
 ```bash
-pnpm migrate:all              # Run migrations for all microservices and appservices
-pnpm migrate:microservices    # Run migrations for microservices only
-pnpm migrate:appservices      # Run migrations for appservices only
+pnpm migrate:all              # Run migrations for all microservices and appservices (verbose output)
+pnpm migrate:microservices    # Run migrations for microservices only (verbose output)
+pnpm migrate:appservices      # Run migrations for appservices only (verbose output)
 ```
 
-` npm run typeorm -- migration:run -d ./src/db/data-source.ts`
+**Run migrations for a specific service from root:**
+```bash
+pnpm migrate:brokerage        # Run migrations for hsoa-microservice-brokerage
+pnpm migrate:consumer         # Run migrations for hsoa-microservice-consumer
+pnpm migrate:auth             # Run migrations for hsoa-appservice-auth
+```
 
 **Run migrations from within a service directory:**
 ```bash
 cd hsoa-microservice-<name>
-npm run typeorm -- migration:run -d ./src/db/data-source.ts.tpl
+npm run typeorm -- migration:run -d ./src/db/data-source.ts
 ```
 
 _Note: TypeORM creates a `migrations` table in the database to track executed migrations. To re-run a migration during development,
 delete the corresponding row from this table or drop the entire table._
+
+#### Troubleshooting Migrations
+
+**Issue: pnpm migrate commands hide error output**
+
+When running `pnpm migrate:all`, output from multiple workspaces can be aggregated, making it hard to see errors. Solutions:
+
+1. **Use the individual service commands** which show full output:
+   ```bash
+   pnpm migrate:brokerage   # Full output for brokerage service only
+   ```
+
+2. **The migrate:all commands use `--stream` flag** to show real-time output from each service.
+
+3. **Run migrations from within the service directory** for full verbose output:
+   ```bash
+   cd hsoa-microservice-brokerage
+   npm run typeorm -- migration:run -d ./src/db/data-source.ts
+   ```
+
+**Issue: TypeORM migration fails with "type does not exist" for ENUMs**
+
+**Problem:** TypeORM's `migration:generate` command sometimes fails to include `CREATE TYPE` statements for PostgreSQL ENUM types, especially in initial migrations. This results in errors like:
+
+```
+type "schema_name.table_column_enum" does not exist
+```
+
+**Solution:** Manually add the `CREATE TYPE` statements to your migration file before the tables that use them.
+
+Example of a corrected migration:
+
+```typescript
+export class DbInit1234567890 implements MigrationInterface {
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Create enum types FIRST
+    await queryRunner.query(`CREATE TYPE "schema"."table_status_enum" AS ENUM('PENDING', 'ACTIVE', 'CLOSED')`);
+
+    // Then create tables that use them
+    await queryRunner.query(`CREATE TABLE "table_name" (..., "status" "schema"."table_status_enum", ...)`);
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Drop tables first
+    await queryRunner.query(`DROP TABLE "table_name"`);
+
+    // Then drop enum types
+    await queryRunner.query(`DROP TYPE "schema"."table_status_enum"`);
+  }
+}
+```
+
+**Steps to fix:**
+
+1. Find the enum definition in your API package (e.g., `hsoa-api-brokerage/src/api/.../status.enum.ts`)
+2. Add `CREATE TYPE` statement(s) at the beginning of the `up()` method
+3. Add corresponding `DROP TYPE` statement(s) at the end of the `down()` method (in reverse order)
+4. Ensure enum types are created before any tables that reference them
+5. Ensure tables are dropped before their enum types in the `down()` method
 
 ## Development Environment
 
