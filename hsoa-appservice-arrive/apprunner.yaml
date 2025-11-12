@@ -2,11 +2,19 @@ version: 1.0
 runtime: nodejs22
 build:
   commands:
+    pre-build:
+      # Install pnpm globally
+      - npm install -g pnpm@9
     build:
-      - npm ci
-      - npm run build
+      # Navigate to monorepo root and install all workspace dependencies
+      - cd ..
+      - pnpm install --frozen-lockfile
+      # Build the specific appservice using pnpm filter
+      - pnpm --filter hsoa-appservice-arrive build
 run:
-  command: npm run start:prod
+  # App Runner executes from the service directory (hsoa-appservice-arrive)
+  # So we use node directly on the compiled output
+  command: node dist/main.js
   network:
     port: 3000
   env:
