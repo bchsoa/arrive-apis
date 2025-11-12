@@ -1,0 +1,41 @@
+import { Column, Entity } from 'typeorm';
+import { BaseEntity } from '@hsoa/hsoa-library-commons';
+
+@Entity('auth_users')
+export class AuthUserEntity extends BaseEntity {
+  @Column()
+  provider: string;
+
+  @Column({ unique: true })
+  username: string;
+
+  @Column()
+  password: string; // bcrypt hash
+
+  @Column()
+  firstName: string;
+
+  @Column({ nullable: true })
+  middleName?: string;
+
+  @Column()
+  lastName: string;
+
+  @Column({ nullable: true })
+  displayName?: string;
+
+  @Column({ unique: true })
+  email: string;
+
+  @Column()
+  phone: string;
+
+  @Column()
+  sourceSystem: string;
+
+  @Column({ default: false })
+  verified: boolean;
+
+  @Column({ default: true })
+  enabled: boolean;
+}

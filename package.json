@@ -1,0 +1,25 @@
+{
+  "name": "hsoa-arrive-apis",
+  "private": true,
+  "scripts": {
+    "build:all": "pnpm -r build",
+    "test:all": "pnpm -r test",
+    "lint:all": "pnpm -r lint",
+    "build:appservices": "pnpm --filter 'hsoa-appservice-*' build",
+    "build:microservices": "pnpm --filter 'hsoa-microservice-*' build",
+    "migrate:all": "pnpm -r --stream --filter './hsoa-microservice-*' --filter './hsoa-appservice-*' run migration:run",
+    "migrate:microservices": "pnpm --stream --filter './hsoa-microservice-*' run migration:run",
+    "migrate:appservices": "pnpm --stream --filter './hsoa-appservice-*' run migration:run",
+    "migrate:brokerage": "pnpm --filter hsoa-microservice-brokerage run migration:run",
+    "migrate:consumer": "pnpm --filter hsoa-microservice-consumer run migration:run",
+    "migrate:auth": "pnpm --filter hsoa-appservice-auth run migration:run",
+    "add:all": "pnpm add -w",
+    "dev:all": "pnpm --filter 'hsoa-appservice-*' --filter 'hsoa-microservice-*' --parallel run start:dev",
+    "dev:appservices": "pnpm --filter 'hsoa-appservice-*' --parallel run start:dev",
+    "dev:microservices": "pnpm --filter 'hsoa-microservice-*' --parallel run start:dev",
+    "dev:arrive": "pnpm --filter hsoa-appservice-arrive run start:dev",
+    "dev:auth": "pnpm --filter hsoa-appservice-auth run start:dev",
+    "dev:brokerage": "pnpm --filter hsoa-microservice-brokerage run start:dev",
+    "dev:consumer": "pnpm --filter hsoa-microservice-consumer run start:dev"
+  }
+}

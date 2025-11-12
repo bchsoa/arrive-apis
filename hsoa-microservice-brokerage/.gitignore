@@ -2,9 +2,6 @@
 /dist
 /node_modules
 /build
-# this should be ignored until we're closer to a production release
-# and start doing real migrations
-/src/db/migrations/*.ts
 /postgres-data
 
 # Logs

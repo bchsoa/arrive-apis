@@ -8,10 +8,14 @@ on:
       - main              # Production branch
       - develop           # Development branch
       - 'feature/**'      # Feature branches
-    # Only trigger when files in hsoa-appservice-arrive directory change
+    # Only trigger when files affecting hsoa-appservice-arrive change
     # This prevents unnecessary runs in our monorepo setup
     paths:
       - 'hsoa-appservice-arrive/**'
+      - 'hsoa-library-commons/**'      # Shared library dependency
+      - 'pnpm-workspace.yaml'           # Workspace configuration
+      - 'pnpm-lock.yaml'                # Lockfile changes
+      - 'package.json'                  # Root package.json
       - '.github/workflows/appservice-arrive-ci-cd.yml'
 
   pull_request:
@@ -20,6 +24,10 @@ on:
       - develop
     paths:
       - 'hsoa-appservice-arrive/**'
+      - 'hsoa-library-commons/**'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
       - '.github/workflows/appservice-arrive-ci-cd.yml'
 
   # Allow manual triggering with environment selection
@@ -38,7 +46,9 @@ on:
 # Environment variables available to all jobs
 env:
   NODE_VERSION: '22'                                    # Node.js version to use
+  PNPM_VERSION: '9'                                     # pnpm version to use
   WORKING_DIRECTORY: ./hsoa-appservice-arrive           # Monorepo subdirectory
+  PACKAGE_NAME: 'hsoa-appservice-arrive'                # Package name for pnpm filters
 
 jobs:
   # ============================================================================
@@ -54,24 +64,28 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Set up Node.js environment with caching
+      # Set up pnpm package manager
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      # Set up Node.js environment with pnpm caching
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          # Cache npm dependencies for faster subsequent runs
-          cache: 'npm'
-          cache-dependency-path: ${{ env.WORKING_DIRECTORY }}/package-lock.json
+          # Cache pnpm dependencies for faster subsequent runs
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
-      # Install all dependencies (including devDependencies needed for build)
+      # Install all workspace dependencies from root
       - name: Install dependencies
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      # Build the application using NestJS CLI
+      # Build the application using pnpm filter for specific package
       - name: Build application
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm run build
+        run: pnpm --filter ${{ env.PACKAGE_NAME }} build
 
       # Upload build artifacts for use in subsequent jobs
       # This includes the compiled dist/ directory
@@ -95,21 +109,24 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: ${{ env.WORKING_DIRECTORY }}/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # Run Jest unit tests with coverage reporting
       - name: Run unit tests
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm run test:cov
+        run: pnpm --filter ${{ env.PACKAGE_NAME }} run test:cov
 
       # Upload coverage reports for review
       - name: Upload coverage reports
@@ -133,21 +150,24 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: ${{ env.WORKING_DIRECTORY }}/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # Run e2e tests using Jest with e2e configuration
       - name: Run integration tests
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm run test:e2e
+        run: pnpm --filter ${{ env.PACKAGE_NAME }} run test:e2e
 
       # Note: Integration tests may require additional services (database, etc.)
       # Future enhancement: Add service containers or mock services as needed
@@ -165,23 +185,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: ${{ env.WORKING_DIRECTORY }}/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # Run ESLint to check for code quality issues
       # Note: This runs with --fix flag as defined in package.json
       # In CI, we want it to fail if there are unfixable issues
       - name: Run ESLint
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm run lint
+        run: pnpm --filter ${{ env.PACKAGE_NAME }} run lint
 
   # ============================================================================
   # CODE FORMATTING JOB
@@ -196,22 +219,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: ${{ env.WORKING_DIRECTORY }}/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
 
       - name: Install dependencies
-        working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       # Check if code is properly formatted without modifying files
       # Using --check flag instead of --write to fail on unformatted code
       - name: Check code formatting
         working-directory: ${{ env.WORKING_DIRECTORY }}
-        run: npx prettier --check "src/**/*.ts" "test/**/*.ts"
+        run: pnpm exec prettier --check "src/**/*.ts" "test/**/*.ts"
 
   # ============================================================================
   # DEPLOYMENT JOB - DEV ENVIRONMENT
@@ -236,12 +263,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: ${{ env.WORKING_DIRECTORY }}/package-lock.json
+          cache: 'pnpm'
+          cache-dependency-path: 'pnpm-lock.yaml'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       # Download build artifacts from the build job
       - name: Download build artifacts
@@ -255,8 +290,7 @@ jobs:
       # Uncomment and configure when database is added
       # ==========================================================================
       # - name: Run database migrations
-      #   working-directory: ${{ env.WORKING_DIRECTORY }}
-      #   run: npm run typeorm -- migration:run -d ./src/db/data-source.ts
+      #   run: pnpm --filter ${{ env.PACKAGE_NAME }} run migration:run
       #   env:
       #     DATABASE_HOST: ${{ secrets.DEV_DATABASE_HOST }}
       #     DATABASE_PORT: ${{ secrets.DEV_DATABASE_PORT }}
