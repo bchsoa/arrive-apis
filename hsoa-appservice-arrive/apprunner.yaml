@@ -3,10 +3,9 @@ runtime: nodejs22
 build:
   commands:
     pre-build:
-      - npm install -g pnpm@9
-      - /usr/local/bin/pnpm --version
+      - npm install -g pnpm@9 && export PATH="$(npm config get prefix)/bin:$PATH" && pnpm --version
     build:
-      - cd .. && /usr/local/bin/pnpm install --frozen-lockfile && /usr/local/bin/pnpm --filter hsoa-appservice-arrive build
+      - export PATH="$(npm config get prefix)/bin:$PATH" && cd .. && pnpm install --frozen-lockfile && pnpm --filter hsoa-appservice-arrive build
 run:
   # App Runner executes from the service directory (hsoa-appservice-arrive)
   # So we use node directly on the compiled output
