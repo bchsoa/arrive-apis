@@ -60,7 +60,7 @@ will need to provide its own migration path as each service has its own database
 Once you've defined entities you'll need to generate a migration file that can later be executed to create the database structure in the database.
 
 To generate a migration script, execute the following:
-`npm run typeorm -- migration:generate ./src/db/migrations/<name> -d ./src/db/data-source.t`
+`npm run typeorm -- migration:generate ./src/db/migrations/<name> -d ./src/db/data-source.ts`
 
 The `<name>` of the script should follow these rules:
 - If the service has not been promoted to production yet, always have one migration file called `db-init`.
@@ -71,8 +71,32 @@ for any features being worked on. The names should follow this pattern:
 #### Running a migration
 Once you're ready to test your migrations in the database, you'll need to execute the migrations.
 
-` npm run typeorm -- migration:run -d ./src/db/data-source.t`
+` npm run typeorm -- migration:run -d ./src/db/data-source.ts`
 
 _Note: running migrations will create a `migrations` table in the database to track which have ran. If you need to run 
 a migration again, you will need to either drop the `migrations` table all together or simply delete rows related to the migrations
 you need to run again._
+
+#### Notes
+- If Grafana is running on the machine, npm run commands must specify PORT=3001
+` PORT=3001 npm run start:dev `
+
+### Unit Test Setup
+- in the eslint.config.mjs file, add these rules:
+  'no-unused-vars': 'warn',
+  'no-undef': 'warn',
+- "tsconfig-paths-jest" needs to be added to the package.json dependencies
+- package.json needs to have this added to the jest section to handle @ghsoa path aliases to local src files and imports statements in modules
+
+`
+    "transform": {
+      "^.+\\.(t|j)s$": ["ts-jest", {
+        "useESM": true,
+        "tsconfig": "tsconfig.json"
+      }]
+    },
+    "extensionsToTreatAsEsm": [".ts"],
+    "moduleNameMapper": {
+      "^@hsoa/(.*)$": "<rootDir>/../$1/src" //(may not work - hardwiring worked: "@hsoa/hsoa-api-consumer": "../hsoa-api-consumer/src")
+    },
+`

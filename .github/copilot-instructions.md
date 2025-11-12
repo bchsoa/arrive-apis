@@ -1,0 +1,65 @@
+# Copilot / AI assistant instructions for Arrive backend repo
+
+Be concise. Make changes that follow existing conventions and prefer minimal, well-scoped edits. Below are the key points an AI coding agent needs to be immediately productive with this monorepo.
+
+1. Big picture architecture
+- Monorepo of NestJS applications: microservices (`hsoa-microservice-*`), appservices (`hsoa-appservice-*`), and API packages (`hsoa-api-*`). See the root `README.md` for naming guidance.
+- Each service is a full NestJS project (its own `package.json`, `src/`, `test/`). Services are independent and communicate via HTTP clients provided by API packages.
+- API packages expose DTOs, interfaces, and HTTP clients used by other services (example: `hsoa-api-brokerage/src/http/company.client.ts`). Services import DTOs from API packages (e.g. `@hsoa/hsoa-api-brokerage`).
+
+2. Where to look for common patterns/examples
+- HTTP client pattern: `hsoa-api-brokerage/src/http/company.client.ts` — uses `@nestjs/axios` + `firstValueFrom(this.http.get<T>(...))` and returns typed DTOs.
+- Service → entity → DTO mapping: `hsoa-microservice-brokerage/src/brokerage/services/company.service.ts` maps TypeORM entities to API DTOs (construct DTOs manually and assign fields).
+- TypeORM pattern: entities under `src/**/entities`, data-source + migrations under `src/db/` and migration files in `src/db/migrations`.
+
+3. Developer workflows (commands and where to run them)
+- Install & run a service locally: cd into the service folder (for example `hsoa-microservice-consumer`) and run `npm install` then:
+  - Dev: `npm run start:dev` (uses `nest start --watch`)
+  - Prod build: `npm run build` then `npm run start:prod` (runs `node dist/main`)
+- Tests:
+  - Unit: `npm test`
+  - E2E (per service): `npm run test:e2e` (uses `test/jest-e2e.json`)
+- Lint/format: `npm run lint` / `npm run format`
+- TypeORM migrations (per-service): packages include a `typeorm` script using ts-node. Migration generation and run are executed from the service folder. See the root README migration examples:
+  - Generate: `npm run typeorm -- migration:generate ./src/db/migrations/<name> -d ./src/db/data-source.t`
+  - Run: `npm run typeorm -- migration:run -d ./src/db/data-source.t`
+  Note: confirm the exact data-source filename in the service (look under `src/db`).
+
+4. Conventions and patterns to preserve
+- Naming: `hsoa-microservice-<name>`, `hsoa-appservice-<name>`, `hsoa-api-<name>`.
+- DTOs and API contracts live in `hsoa-api-*` packages and are imported by services (do not duplicate DTOs across services).
+- Database migrations: one `db-init` migration for services not yet in production; after production use JIRA-prefixed names like `BLD-345-short-desc`.
+- Use explicit mapping between entities and DTOs (avoid returning entities directly from controllers).
+- Injection pattern: TypeORM repositories are injected with `@InjectRepository(Entity)` in services.
+
+5. Integration and cross-component communication
+- Inter-service communication primarily uses HTTP clients provided by `hsoa-api-*` packages; these clients wrap `@nestjs/axios` and return typed DTOs.
+- Exports: API packages provide typed request and response objects under `src/api/input` and `src/api/output`.
+
+6. Files to check when changing behavior
+- Module wiring: `src/app.module.ts` or feature module files (e.g., `brokerage.module.ts`) — add providers/controllers here.
+- Controllers: `src/**/controller.ts` - follow existing route prefixes and DTO usage.
+- Services: `src/**/services/*.ts` - repository injection & DTO mapping.
+- API client code: `hsoa-api-*/src/http/*.ts` — maintain pattern of returning typed DTOs and handling headers/status.
+- DB config/migration: `src/db/data-source.*` and `src/db/migrations`.
+
+7. Examples to copy/paste (follow these patterns)
+- HTTP GET with typed response (from `company.client.ts`):
+  - `const response = await firstValueFrom(this.http.get<T>(url)); return response.data;`
+- Repository injection and DTO mapping (from `company.service.ts`):
+  - `@InjectRepository(CompanyEntity) private companyRepository: Repository<CompanyEntity>`
+  - Map entity fields into DTO instances (construct DTO and assign properties explicitly).
+
+8. Guardrails for code changes
+- Keep API contracts stable: if changing DTO shapes, update all consumers and bump versions of API packages.
+- Avoid changing global project conventions (naming, migration locations) without an explicit repo-wide decision recorded in root README.
+- When adding migrations, follow the existing migration naming conventions and place files under `src/db/migrations`.
+
+9. Quick checklist for PRs an agent should produce
+- Update only the minimal files needed.
+- Ensure imported DTOs come from `hsoa-api-*` when applicable.
+- Add/update migrations under `src/db/migrations` if DB changes are required.
+- Run `npm run lint` and `npm test` in the affected package locally; include test changes if logic changed.
+- Update service `package.json` scripts only when necessary and explain why in PR description.
+
+If any section above is unclear or you want more examples (e.g., controller wiring, data-source file layout, or migration examples from a specific service), tell me which service or file to use and I will expand or adjust this file.
