@@ -18,5 +18,3 @@ export function convertCompanyEntities(entities: CompanyEntity[]): Company[] {
     return convertCompanyEntity(e);
   });
 }
-
-function test() {}

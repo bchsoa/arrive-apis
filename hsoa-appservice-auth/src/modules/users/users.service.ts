@@ -1,0 +1,102 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  CreateUserRequest,
+  UpdateUserRequest,
+  CreateUserResponse,
+  GetUsersResponse,
+  GetUserResponse,
+} from '@hsoa/hsoa-api-auth';
+import { AuthUserEntity } from './entities/user.entity';
+import {
+  convertUserEntity,
+  convertUserEntities,
+} from './converters/user.converter';
+import * as bcrypt from 'bcryptjs';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @InjectRepository(AuthUserEntity)
+    private userRepository: Repository<AuthUserEntity>,
+  ) {}
+
+  async create(request: CreateUserRequest): Promise<CreateUserResponse> {
+    const user = new AuthUserEntity();
+    user.provider = request.provider;
+    user.username = request.username;
+    user.password = await bcrypt.hash(request.password, 10);
+    user.firstName = request.firstName;
+    user.middleName = request.middleName;
+    user.lastName = request.lastName;
+    user.displayName = request.displayName;
+    user.email = request.email;
+    user.phone = request.phone;
+    user.sourceSystem = request.sourceSystem;
+    user.verified = request.verified ?? false;
+    user.enabled = request.enabled ?? true;
+
+    await this.userRepository.save(user);
+
+    const response = new CreateUserResponse();
+    response.id = user.id;
+    return response;
+  }
+
+  async findAll(): Promise<GetUsersResponse> {
+    const users: AuthUserEntity[] = await this.userRepository.find();
+    const response = new GetUsersResponse();
+    response.users = convertUserEntities(users);
+    return response;
+  }
+
+  async findOne(id: string): Promise<GetUserResponse> {
+    const user = await this.userRepository.findOne({ where: { id } });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    const response = new GetUserResponse();
+    response.user = convertUserEntity(user);
+    return response;
+  }
+
+  async update(id: string, request: UpdateUserRequest): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { id } });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    if (request.provider !== undefined) user.provider = request.provider;
+    if (request.username !== undefined) user.username = request.username;
+    if (request.password !== undefined) {
+      user.password = await bcrypt.hash(request.password, 10);
+    }
+    if (request.firstName !== undefined) user.firstName = request.firstName;
+    if (request.middleName !== undefined) user.middleName = request.middleName;
+    if (request.lastName !== undefined) user.lastName = request.lastName;
+    if (request.displayName !== undefined)
+      user.displayName = request.displayName;
+    if (request.email !== undefined) user.email = request.email;
+    if (request.phone !== undefined) user.phone = request.phone;
+    if (request.sourceSystem !== undefined)
+      user.sourceSystem = request.sourceSystem;
+    if (request.verified !== undefined) user.verified = request.verified;
+    if (request.enabled !== undefined) user.enabled = request.enabled;
+
+    await this.userRepository.save(user);
+  }
+
+  async remove(id: string): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { id } });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    await this.userRepository.softRemove(user);
+  }
+}

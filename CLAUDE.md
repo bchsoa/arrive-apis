@@ -150,12 +150,6 @@ Services use environment variables loaded via `@nestjs/config` and `dotenv`. Con
 
 ## Creating New Projects
 
-```bash
-nest new <project-name>
-```
-
-**IMPORTANT:** Remove the `.git` folder from newly created projects.
-
 ### Naming Conventions
 
 - Appservices: `hsoa-appservice-<name>`
@@ -163,22 +157,103 @@ nest new <project-name>
 - APIs: `hsoa-api-<name>` (name should match associated service)
 - Libraries: `hsoa-library-<name>`
 
-### Common Dependencies
+### Workflow
 
-**For Services (microservices/appservices):**
-- `class-validator`
-- `class-transformer`
-- `@nestjs/typeorm`
-- `typeorm`
-- `pg`
-- `@nestjs/config`
-- `dotenv`
+1. **Generate the NestJS project:**
+   ```bash
+   nest new <project-name>
+   ```
 
-**For APIs:**
-- `class-validator`
-- `class-transformer`
-- `@nestjs/axios`
-- `@nestjs/swagger`
+2. **Remove the `.git` folder:**
+   ```bash
+   rm -rf <project-name>/.git
+   ```
+
+3. **Replace package.json with the appropriate template:**
+
+   Copy the template from `/templates/` based on project type:
+   - `api-package.json` → for API projects
+   - `appservice-package.json` → for appservice projects
+   - `microservice-package.json` → for microservice projects
+   - `library-package.json` → for library projects
+
+   ```bash
+   cp templates/<type>-package.json <project-name>/package.json
+   ```
+
+4. **Copy tsconfig.typeorm.json (for microservices/appservices only):**
+
+   ```bash
+   cp templates/tsconfig.typeorm.json.tpl <project-name>/tsconfig.typeorm.json
+   ```
+
+5. **Set up database configuration (for microservices/appservices only):**
+
+   Create the database configuration directory and files:
+   ```bash
+   mkdir -p <project-name>/src/config
+   mkdir -p <project-name>/src/db/migrations
+   cp templates/configuration.ts.tpl <project-name>/src/config/configuration.ts
+   cp templates/data-source.ts.tpl <project-name>/src/db/data-source.ts
+   ```
+
+   Update `configuration.ts`:
+   - Replace `[SCHEMA_NAME]` with your schema name (e.g., `auth`, `brokerage`)
+
+   Add your schema to `/docker/init-schemas.sql`:
+   ```sql
+   CREATE SCHEMA IF NOT EXISTS [SCHEMA_NAME];
+   GRANT ALL PRIVILEGES ON SCHEMA [SCHEMA_NAME] TO admin;
+   ```
+
+6. **Copy .env template (for microservices/appservices only):**
+
+   Copy the appropriate .env template and set the port number:
+   ```bash
+   # For appservices (ports 3000-3099)
+   cp templates/appservice.env.tpl <project-name>/.env
+
+   # For microservices (ports 3100-3199)
+   cp templates/microservice.env.tpl <project-name>/.env
+   ```
+
+   Edit the `.env` file and set `PORT` to the next available port number:
+   - Check the README.md for current port assignments
+   - Appservices: Use next available port in 3000-3099 range
+   - Microservices: Use next available port in 3100-3199 range
+
+   **Important:** Update the README.md port assignments table and add a dev script to root package.json:
+   ```json
+   "dev:<service-name>": "pnpm --filter <project-name> run start:dev"
+   ```
+
+7. **Update the package.json name field:**
+
+   Replace `[NAME]` placeholder in the `name` field with your project name.
+
+   For microservices, also update the API workspace reference:
+   ```json
+   "@hsoa/hsoa-api-[NAME]": "workspace:*"
+   ```
+
+8. **Install dependencies:**
+   ```bash
+   cd <project-name>
+   pnpm install
+   ```
+
+### Template Benefits
+
+The templates in `/templates/` are pre-configured with:
+- pnpm catalog references for all dependencies
+- Correct dependency sets for each project type
+- Standard scripts and configurations
+- Proper naming patterns
+- Auto-loading entity pattern in `data-source.ts` (no need to manually import entities)
+- TypeORM CLI configuration for proper module resolution
+- Database schema configuration for multi-tenant database setup
+
+This ensures all projects use centralized version management through pnpm catalogs and follow consistent patterns.
 
 ## Key Architectural Decisions
 

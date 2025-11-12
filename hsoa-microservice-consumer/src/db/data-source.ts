@@ -17,6 +17,7 @@ export const AppDataSource = new DataSource({
   username: config.database.user,
   password: config.database.password,
   database: config.database.name,
+  schema: config.database.schema,
   entities: [ClientEntity, ClientTransactionEntity],
   migrations: [`${__dirname}/migrations/*.ts`],
   namingStrategy: new SnakeNamingStrategy(),

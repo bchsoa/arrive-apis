@@ -256,7 +256,7 @@ jobs:
       # ==========================================================================
       # - name: Run database migrations
       #   working-directory: ${{ env.WORKING_DIRECTORY }}
-      #   run: npm run typeorm -- migration:run -d ./src/db/data-source.ts
+      #   run: npm run typeorm -- migration:run -d ./src/db/data-source.ts.tpl
       #   env:
       #     DATABASE_HOST: ${{ secrets.DEV_DATABASE_HOST }}
       #     DATABASE_PORT: ${{ secrets.DEV_DATABASE_PORT }}
