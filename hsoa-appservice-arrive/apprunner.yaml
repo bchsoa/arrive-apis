@@ -3,21 +3,10 @@ runtime: nodejs22
 build:
   commands:
     pre-build:
-      # Install pnpm globally and verify installation
-      - npm install -g pnpm@9 && echo "=== Environment Info ===" && node --version && npm --version && /usr/local/bin/pnpm --version && pwd && ls -la
+      - npm install -g pnpm@9
+      - /usr/local/bin/pnpm --version
     build:
-      # All build steps in one command to maintain context
-      - |
-        echo "=== Navigating to monorepo root ==="
-        cd ..
-        pwd
-        ls -la
-        echo "=== Installing dependencies ==="
-        /usr/local/bin/pnpm install --frozen-lockfile
-        echo "=== Building appservice-arrive ==="
-        /usr/local/bin/pnpm --filter hsoa-appservice-arrive build
-        echo "=== Build complete, checking output ==="
-        ls -la hsoa-appservice-arrive/dist/
+      - cd .. && /usr/local/bin/pnpm install --frozen-lockfile && /usr/local/bin/pnpm --filter hsoa-appservice-arrive build
 run:
   # App Runner executes from the service directory (hsoa-appservice-arrive)
   # So we use node directly on the compiled output
