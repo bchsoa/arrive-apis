@@ -5,12 +5,25 @@ build:
     pre-build:
       # Install pnpm globally
       - npm install -g pnpm@9
+      # Print environment info for debugging
+      - echo "=== Environment Info ==="
+      - node --version
+      - npm --version
+      - pnpm --version
+      - pwd
+      - ls -la
     build:
       # Navigate to monorepo root and install all workspace dependencies
+      - echo "=== Navigating to monorepo root ==="
       - cd ..
+      - pwd
+      - ls -la
+      - echo "=== Installing dependencies ==="
       - pnpm install --frozen-lockfile
-      # Build the specific appservice using pnpm filter
+      - echo "=== Building appservice-arrive ==="
       - pnpm --filter hsoa-appservice-arrive build
+      - echo "=== Build complete, checking output ==="
+      - ls -la hsoa-appservice-arrive/dist/
 run:
   # App Runner executes from the service directory (hsoa-appservice-arrive)
   # So we use node directly on the compiled output
