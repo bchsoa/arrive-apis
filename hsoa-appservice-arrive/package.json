@@ -27,6 +27,7 @@
     "@nestjs/swagger": "catalog:api",
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
+    "docusign-esign": "^8.5.0",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "uuid": "catalog:"
