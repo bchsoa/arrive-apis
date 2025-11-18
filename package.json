@@ -20,6 +20,10 @@
     "dev:arrive": "pnpm --filter hsoa-appservice-arrive run start:dev",
     "dev:auth": "pnpm --filter hsoa-appservice-auth run start:dev",
     "dev:brokerage": "pnpm --filter hsoa-microservice-brokerage run start:dev",
-    "dev:consumer": "pnpm --filter hsoa-microservice-consumer run start:dev"
+    "dev:consumer": "pnpm --filter hsoa-microservice-consumer run start:dev",
+    "hash": "ts-node scripts/generate-hash.ts"
+  },
+  "dependencies": {
+    "ts-node": "^10.9.2"
   }
 }

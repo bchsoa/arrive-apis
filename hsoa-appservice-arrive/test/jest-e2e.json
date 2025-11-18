@@ -5,5 +5,11 @@
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "moduleNameMapper": {
+    "@hsoa/hsoa-library-commons": "<rootDir>/../node_modules/@hsoa/hsoa-library-commons/dist",
+    "@hsoa/hsoa-library-config": "<rootDir>/../node_modules/@hsoa/hsoa-library-config/dist",
+    "@hsoa/hsoa-api-brokerage": "<rootDir>/../node_modules/@hsoa/hsoa-api-brokerage/dist",
+    "@hsoa/hsoa-api-auth": "<rootDir>/../node_modules/@hsoa/hsoa-api-auth/dist"
   }
 }

@@ -1,0 +1,46 @@
+import { FinancingType } from './financing-type.enum';
+import { PropertyType } from './property-type.enum';
+import { SourceSystem } from './source-system.enum';
+import { TransactionStatus } from './transaction-status.enum';
+import { TransactionType } from './transaction-type.enum';
+import { BrokerageTransactionAgreement } from './brokerage-transaction-agreement.model';
+import { BrokerageTransactionDocument } from './brokerage-transaction-document.model';
+
+export class BrokerageTransaction {
+  id!: string;
+  createdBy!: string;
+  createdAt!: Date;
+  updatedAt!: Date;
+  deletedAt!: Date | null;
+  deleted!: boolean;
+
+  buyerAgentId!: string | null;
+  sellerAgentId!: string | null;
+
+  brokerageTransactionAgreements: BrokerageTransactionAgreement[];
+  brokerageTransactionDocuments: BrokerageTransactionDocument[];
+
+  title!: string;
+  photo!: string | null;
+
+  streetDirectionPrefix!: string;
+  streetName!: string;
+  streetSuffix!: string;
+  unitNumber!: string;
+  city!: string;
+  state!: string;
+  postalCode!: string;
+
+  reviewDate!: Date;
+  isUnderContract!: boolean;
+  contractDate!: Date;
+  closedDate!: Date | null;
+  closedReason!: string | null;
+
+  financingType!: FinancingType | null;
+  propertyType!: PropertyType;
+  sourceSystem!: SourceSystem;
+  transactionType!: TransactionType | null;
+  status!: TransactionStatus | null;
+  isActive!: boolean;
+}

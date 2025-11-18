@@ -6,3 +6,4 @@ export * from './api/users/input/update.user.request';
 export * from './api/users/output/create.user.response';
 export * from './api/users/output/get.user.response';
 export * from './api/users/output/get.users.response';
+export * from './http/user.client';

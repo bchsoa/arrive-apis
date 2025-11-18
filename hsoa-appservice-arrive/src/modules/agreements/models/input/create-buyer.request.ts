@@ -4,6 +4,7 @@ import {
   IsEmail,
   IsNotEmpty,
   IsOptional,
+  IsPhoneNumber,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -30,6 +31,14 @@ export class CreateBuyerRequest {
   @IsNotEmpty()
   @IsEmail()
   email: string;
+
+  @ApiProperty({
+    description: 'Buyer phone number',
+    example: '+15555555555',
+  })
+  @IsNotEmpty()
+  @IsPhoneNumber()
+  phone: string;
 
   @ApiProperty({
     description: 'Buyer address one',

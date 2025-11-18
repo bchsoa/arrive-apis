@@ -27,18 +27,18 @@
     "@hsoa/hsoa-api-brokerage": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@nestjs/common": "catalog:",
-    "@nestjs/typeorm": "catalog:microservice",
     "@nestjs/config": "catalog:appservice",
     "@nestjs/core": "catalog:",
     "@nestjs/mapped-types": "*",
     "@nestjs/platform-express": "catalog:",
-    "typeorm": "catalog:microservice",
-    "pg": "catalog:microservice",
+    "@nestjs/typeorm": "catalog:microservice",
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
     "dotenv": "catalog:microservice",
+    "pg": "catalog:microservice",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
+    "typeorm": "catalog:microservice",
     "typeorm-naming-strategies": "catalog:microservice"
   },
   "devDependencies": {
@@ -47,6 +47,7 @@
     "@nestjs/cli": "catalog:dev",
     "@nestjs/schematics": "catalog:dev",
     "@nestjs/testing": "catalog:dev",
+    "@testcontainers/postgresql": "^11.8.1",
     "@types/express": "catalog:dev",
     "@types/jest": "catalog:dev",
     "@types/node": "catalog:dev",
@@ -59,6 +60,7 @@
     "prettier": "catalog:dev",
     "source-map-support": "catalog:dev",
     "supertest": "catalog:dev",
+    "testcontainers": "^11.8.1",
     "ts-jest": "catalog:dev",
     "ts-loader": "catalog:dev",
     "ts-node": "catalog:dev",
@@ -81,6 +83,10 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@hsoa/hsoa-api-brokerage$": "<rootDir>/../../hsoa-api-brokerage/src",
+      "^@hsoa/hsoa-library-commons$": "<rootDir>/../../hsoa-library-commons/src"
+    }
   }
 }

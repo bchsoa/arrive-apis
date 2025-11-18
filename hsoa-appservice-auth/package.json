@@ -48,6 +48,7 @@
     "@nestjs/cli": "catalog:dev",
     "@nestjs/schematics": "catalog:dev",
     "@nestjs/testing": "catalog:dev",
+    "@testcontainers/postgresql": "^11.8.1",
     "@types/bcryptjs": "catalog:dev",
     "@types/express": "catalog:dev",
     "@types/jest": "catalog:dev",
@@ -61,6 +62,7 @@
     "prettier": "catalog:dev",
     "source-map-support": "catalog:dev",
     "supertest": "catalog:dev",
+    "testcontainers": "^11.8.1",
     "ts-jest": "catalog:dev",
     "ts-loader": "catalog:dev",
     "ts-node": "catalog:dev",
@@ -83,6 +85,11 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^@hsoa/hsoa-api-auth$": "<rootDir>/../../hsoa-api-auth/src",
+      "^@hsoa/hsoa-library-commons$": "<rootDir>/../../hsoa-library-commons/src",
+      "^@hsoa/hsoa-library-config$": "<rootDir>/../../hsoa-library-config/src"
+    }
   }
 }

@@ -14,9 +14,8 @@
     "sourceMap": true,
     "outDir": "./dist",
     "paths": {
-      "hsoa/hsao-library-commons": [
-        "../hsoa-library-commons/dist"
-      ]
+      "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"],
+      "@hsoa/hsoa-library-config": ["../hsoa-library-config/dist"]
     },
     "baseUrl": "./",
     "incremental": true,

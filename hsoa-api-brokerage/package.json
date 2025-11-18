@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@hsoa/hsoa-library-commons": "workspace:*",
+    "@hsoa/hsoa-library-config": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",

@@ -24,6 +24,7 @@ export class UsersService {
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
     const user = new AuthUserEntity();
+    user.createdBy = 'system'; // TODO: Replace with actual user context
     user.provider = request.provider;
     user.username = request.username;
     user.password = await bcrypt.hash(request.password, 10);
@@ -97,6 +98,8 @@ export class UsersService {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
-    await this.userRepository.softRemove(user);
+    user.deleted = true;
+    user.deletedAt = new Date();
+    await this.userRepository.save(user);
   }
 }

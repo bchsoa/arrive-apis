@@ -17,9 +17,14 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "swagger:generate": "ts-node -r tsconfig-paths/register src/generate-swagger.ts"
   },
   "dependencies": {
+    "@hsoa/hsoa-library-commons": "workspace:*",
+    "@hsoa/hsoa-library-config": "workspace:*",
+    "@hsoa/hsoa-api-brokerage": "workspace:*",
+    "@hsoa/hsoa-api-auth": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/config": "catalog:appservice",
@@ -71,6 +76,11 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "@hsoa/hsoa-library-commons": "<rootDir>/../node_modules/@hsoa/hsoa-library-commons/dist",
+      "@hsoa/hsoa-api-brokerage": "<rootDir>/../node_modules/@hsoa/hsoa-api-brokerage/dist",
+      "@hsoa/hsoa-api-auth": "<rootDir>/../node_modules/@hsoa/hsoa-api-auth/dist"
+    }
   }
 }

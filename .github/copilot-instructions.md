@@ -37,7 +37,7 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Exports: API packages provide typed request and response objects under `src/api/input` and `src/api/output`.
 
 6. Files to check when changing behavior
-- Module wiring: `src/app.module.ts` or feature module files (e.g., `brokerage.module.ts`) — add providers/controllers here.
+- Module wiring: `src/config.module.ts` or feature module files (e.g., `brokerage.module.ts`) — add providers/controllers here.
 - Controllers: `src/**/controller.ts` - follow existing route prefixes and DTO usage.
 - Services: `src/**/services/*.ts` - repository injection & DTO mapping.
 - API client code: `hsoa-api-*/src/http/*.ts` — maintain pattern of returning typed DTOs and handling headers/status.
