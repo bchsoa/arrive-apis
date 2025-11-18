@@ -24,6 +24,7 @@
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/typeorm": "catalog:microservice",
+    "axios": "^1.13.2",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "typeorm": "catalog:microservice",

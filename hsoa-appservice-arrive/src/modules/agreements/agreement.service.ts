@@ -1,27 +1,38 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
-import { CreateAgreementResponse } from './models/output/create-agreement.response';
+import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { Transaction } from './models/transaction.model';
 import { randomUUID } from 'node:crypto';
 import { Buyer } from './models/buyer.model';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
-import { GetAgreementsResponse } from './models/output/get-agreements.response';
-import { Party } from './models/party.model';
-import { DocusignService } from './services/docusign.service';
-import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import { GetAgreementsResponse } from './models/output/get.agreements.response';
+import { GetAgreementResponse } from './models/output/get.agreement.response';
+import {
+  unhash,
+  extractBuyerAndTransaction,
+  withMicroserviceErrorHandling,
+} from '@hsoa/hsoa-library-commons';
+import {
+  BrokerageTransactionClient,
+  PartyClient,
+  GetBrokerageTransactionResponse,
+  GetBrokerageTransactionsResponse,
+  GetPartiesResponse,
+  PartyType,
+  Party as BrokerageParty,
+  BrokerageTransaction,
+} from '@hsoa/hsoa-api-brokerage';
+import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
+import { convertToAgreementResponse } from './converters/agreement-response.converter';
 
 @Injectable()
 export class AgreementService {
-  private readonly logger = new Logger(AgreementService.name);
-  private readonly baaTemplateId: string;
-
   constructor(
-    private readonly docusignService: DocusignService,
-    private readonly configService: ConfigService,
-  ) {
-    this.baaTemplateId = this.configService.get<string>('docusign.baaTemplateId')!;
-  }
+    private readonly partyClient: PartyClient,
+    private readonly transactionClient: BrokerageTransactionClient,
+    private readonly userClient: UserClient,
+  ) {}
   create(request: CreateAgreementRequest): Promise<CreateAgreementResponse> {
     const agreement = new CreateAgreementResponse();
     const transaction = new Transaction();
@@ -33,125 +44,158 @@ export class AgreementService {
     return Promise.resolve(agreement);
   }
 
-  findAll(): GetAgreementsResponse {
-    const now = new Date();
-    const created = randomUUID();
+  async findAll(): Promise<GetAgreementsResponse> {
+    // Get all transactions
+    const transactionsResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionsResponse>(
+        () => this.transactionClient.findAll(),
+        'Failed to retrieve transactions',
+      );
+
+    // Build agreements for each transaction
+    const agreements: GetAgreementResponse[] = [];
+    for (const transaction of transactionsResponse.transactions) {
+      try {
+        const agreement = await this.buildAgreementFromTransaction(transaction);
+        agreements.push(agreement);
+      } catch (error) {
+        // Log error but continue processing other transactions
+        console.error(
+          `Failed to build agreement for transaction ${transaction.id}:`,
+          error,
+        );
+      }
+    }
     const response = new GetAgreementsResponse();
-    const transaction = new Transaction();
-    transaction.id = randomUUID();
-    transaction.address = '111 1st St Wichita, KS 67205';
-    transaction.closedDate = new Date();
-    transaction.closedReason = 'Property Purchased';
-    transaction.status = 'COMPLETED';
-    transaction.createdAt = now;
-    transaction.updatedAt = now;
-    transaction.createdBy = created;
-    transaction.updatedBy = created;
-
-    const agent = new Party();
-    agent.id = randomUUID();
-    agent.firstName = 'Patrick';
-    agent.lastName = 'Mahomes';
-    agent.email = 'goat@kchiefs.com';
-    agent.phone = '(816) 555-1234';
-    agent.partyType = 'AGENT';
-    agent.isPrimary = false;
-    agent.license = '325647854';
-
-    const buyer = new Party();
-    buyer.id = randomUUID();
-    buyer.firstName = 'Travis';
-    buyer.lastName = 'Kelce';
-    buyer.email = 'te@kchiefs.com';
-    buyer.phone = '(316) 555-9876';
-    buyer.partyType = 'BUYER';
-    buyer.isPrimary = true;
-
-    transaction.parties = [agent, buyer];
-
-    const transaction2 = new Transaction();
-    transaction2.id = randomUUID();
-    transaction2.address = '467 7st St Los Angeles, CA 90210';
-    transaction2.status = 'PENDING';
-    transaction2.createdAt = now;
-    transaction2.updatedAt = now;
-    transaction2.createdBy = created;
-    transaction2.updatedBy = created;
-
-    const agent2 = new Party();
-    agent2.id = randomUUID();
-    agent2.firstName = 'Jerry';
-    agent2.lastName = ' Maguire';
-    agent2.email = 'tom@cruise.com';
-    agent2.phone = '(567) 555-6473';
-    agent2.partyType = 'AGENT';
-    agent2.isPrimary = false;
-    agent2.license = '325689430';
-
-    const buyer2 = new Party();
-    buyer2.id = randomUUID();
-    buyer2.firstName = 'Rod';
-    buyer2.lastName = 'Tidwell';
-    buyer2.email = 'showme@themoney.com';
-    buyer2.phone = '(987) 555-1029';
-    buyer2.partyType = 'BUYER';
-    buyer2.isPrimary = true;
-
-    transaction2.parties = [agent2, buyer2];
-
-    response.transactions = [transaction, transaction2];
-
+    response.agreements = agreements;
     return response;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} agreement`;
+  async findOne(id: string): Promise<GetAgreementResponse> {
+    // Decode the hash to get buyer and transaction IDs
+    let buyerId: string;
+    let transactionId: string;
+
+    try {
+      const decoded = unhash(id);
+      [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    } catch (error) {
+      throw new BadRequestException('Invalid or malformed agreement ID');
+    }
+
+    const brokerageTransactionResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(transactionId),
+        `Transaction with ID ${transactionId} not found`,
+      );
+
+    const partiesResponse =
+      await withMicroserviceErrorHandling<GetPartiesResponse>(
+        () => this.partyClient.findByTransactionId(transactionId),
+        `Parties with ID ${transactionId} not found`,
+      );
+
+    const buyerParty: BrokerageParty | undefined = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+
+    const agentParty: BrokerageParty | undefined = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER_AGENT,
+    );
+
+    if (!buyerParty) {
+      throw new BadRequestException(
+        `Buyer party not found for transaction ${transactionId}`,
+      );
+    }
+
+    if (buyerParty.userId !== buyerId) {
+      throw new BadRequestException(
+        `Buyer ID mismatch: expected ${buyerId}, but found ${buyerParty.userId} for transaction ${transactionId}`,
+      );
+    }
+
+    if (!agentParty) {
+      throw new BadRequestException(
+        `Buyer agent not found for transaction ${transactionId}`,
+      );
+    }
+
+    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(buyerParty.userId!),
+      `User with ID ${buyerParty.userId} not found`,
+    );
+
+    const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(agentParty.userId!),
+      `User with ID ${agentParty.userId} not found`,
+    );
+
+    return convertToAgreementResponse(
+      brokerageTransactionResponse.transaction,
+      buyerUser.user,
+      buyerId,
+      agentUser.user,
+      agentParty.id,
+    );
   }
 
   remove(id: number) {
     return `This action removes a #${id} agreement`;
   }
 
-  async initiateBuyerSigning(
-    agreementId: string,
-    buyerEmail: string,
-    buyerName: string,
-    returnUrl: string,
-  ): Promise<DocusignSessionResponse> {
-    this.logger.log(
-      `Initiating buyer signing for agreement ${agreementId} by ${buyerEmail}`,
+  private async buildAgreementFromTransaction(
+    transaction: BrokerageTransaction,
+  ): Promise<GetAgreementResponse> {
+    // Get parties for this transaction
+    const partiesResponse =
+      await withMicroserviceErrorHandling<GetPartiesResponse>(
+        () => this.partyClient.findByTransactionId(transaction.id),
+        `Parties for transaction ${transaction.id} not found`,
+      );
+
+    // Find buyer and agent parties
+    const buyerParty: BrokerageParty | undefined = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER,
     );
 
-    return this.docusignService.createEmbeddedSigningSession({
-      templateId: this.baaTemplateId,
-      roleName: 'Buyer 1',
-      signerEmail: buyerEmail,
-      signerName: buyerName,
-      signerClientUserId: `buyer-${agreementId}`,
-      returnUrl,
-    });
-  }
-
-  async initiateAgentSigning(
-    agreementId: string,
-    agentEmail: string,
-    agentName: string,
-    returnUrl: string,
-  ): Promise<DocusignSessionResponse> {
-    this.logger.log(
-      `Initiating agent signing for agreement ${agreementId} by ${agentEmail}`,
+    const agentParty: BrokerageParty | undefined = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER_AGENT,
     );
 
-    return this.docusignService.createEmbeddedSigningSession({
-      templateId: this.baaTemplateId,
-      roleName: 'Agent',
-      signerEmail: agentEmail,
-      signerName: agentName,
-      signerClientUserId: `agent-${agreementId}`,
-      returnUrl,
-    });
-  }
+    if (!buyerParty) {
+      throw new BadRequestException(
+        `Buyer party not found for transaction ${transaction.id}`,
+      );
+    }
 
+    if (!agentParty) {
+      throw new BadRequestException(
+        `Buyer agent not found for transaction ${transaction.id}`,
+      );
+    }
+
+    // Get user details for buyer and agent
+    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(buyerParty.userId!),
+      `User with ID ${buyerParty.userId} not found`,
+    );
+
+    const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(agentParty.userId!),
+      `User with ID ${agentParty.userId} not found`,
+    );
+
+    // Convert to agreement response
+    return convertToAgreementResponse(
+      transaction,
+      buyerUser.user,
+      buyerParty.userId!,
+      agentUser.user,
+      agentParty.id,
+    );
+  }
   private convertToBuyer(request: CreateBuyerRequest): Buyer {
     const { coBuyers: requestCoBuyers, ...rest } = request;
 

@@ -30,7 +30,7 @@ export class BrokerageTransactionAgreementEntity extends BaseEntity {
   @Column({ type: 'timestamptz' })
   startDate: Date;
 
-  @Column({ type: 'timestamptz' })
+  @Column({ type: 'timestamptz', nullable: true })
   endDate: Date;
 
   @Column({ nullable: true })

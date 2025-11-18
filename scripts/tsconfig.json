@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "target": "ES2021",
+    "lib": ["ES2021"],
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "resolveJsonModule": true,
+    "baseUrl": "..",
+    "paths": {
+      "@hsoa/hsoa-library-commons": ["hsoa-library-commons/src"]
+    }
+  },
+  "include": ["*.ts"],
+  "exclude": ["node_modules"]
+}

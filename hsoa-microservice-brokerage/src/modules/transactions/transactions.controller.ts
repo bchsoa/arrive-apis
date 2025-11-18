@@ -1,45 +1,64 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UseInterceptors,
 } from '@nestjs/common';
+import {
+  CreateBrokerageTransactionRequest,
+  UpdateBrokerageTransactionRequest,
+  CreateBrokerageTransactionResponse,
+  GetBrokerageTransactionResponse,
+  GetBrokerageTransactionsResponse,
+  BrokerageTransactionOperations,
+} from '@hsoa/hsoa-api-brokerage';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { TransactionsService } from './transactions.service';
-import { CreateBrokerageTransactionRequest } from '@hsoa/hsoa-api-brokerage';
-import { UpdateTransactionDto } from './dto/update-transaction.dto';
 
-@Controller('transactions')
-export class TransactionsController {
-  constructor(private readonly transactionService: TransactionsService) {}
+@Controller('/api/v1/brokerages/transactions')
+export class TransactionsController implements BrokerageTransactionOperations {
+  constructor(private readonly transactionsService: TransactionsService) {}
 
   @Post()
-  create(@Body() request: CreateBrokerageTransactionRequest) {
-    return this.transactionService.create(request);
+  @HttpCode(201)
+  @UseInterceptors(
+    new LocationHeaderInterceptor('/api/v1/brokerages/transactions'),
+  )
+  async create(
+    @Body() request: CreateBrokerageTransactionRequest,
+  ): Promise<CreateBrokerageTransactionResponse> {
+    return await this.transactionsService.create(request);
   }
 
   @Get()
-  findAll() {
-    return this.transactionService.findAll();
+  async findAll(): Promise<GetBrokerageTransactionsResponse> {
+    return await this.transactionsService.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.transactionService.findOne(+id);
+  async findOne(
+    @Param('id') id: string,
+  ): Promise<GetBrokerageTransactionResponse> {
+    return await this.transactionsService.findOne(id);
   }
 
   @Patch(':id')
-  update(
+  @HttpCode(204)
+  async update(
     @Param('id') id: string,
-    @Body() updateTransactionDto: UpdateTransactionDto,
-  ) {
-    return this.transactionService.update(+id, updateTransactionDto);
+    @Body() request: UpdateBrokerageTransactionRequest,
+  ): Promise<void> {
+    await this.transactionsService.update(id, request);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.transactionService.remove(+id);
+  @HttpCode(204)
+  async remove(@Param('id') id: string): Promise<void> {
+    await this.transactionsService.remove(id);
   }
 }

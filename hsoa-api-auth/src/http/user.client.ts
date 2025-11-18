@@ -3,49 +3,70 @@ import { HttpService } from '@nestjs/axios';
 import { GetUsersResponse } from '../api/users/output/get.users.response';
 import { GetUserResponse } from '../api/users/output/get.user.response';
 import { CreateUserRequest } from '../api/users/input/create.user.request';
+import { CreateUserResponse } from '../api/users/output/create.user.response';
 import { UpdateUserRequest } from '../api/users/input/update.user.request';
 import { firstValueFrom } from 'rxjs';
 import { UserOperations } from '../api/users/user.operations';
-import express from 'express';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 @Injectable()
-export class UserClient implements UserOperations {
-  constructor(private readonly http: HttpService) {}
+export class UserClient extends UserOperations {
+  private readonly serviceUrl: string;
 
-  async create(request: CreateUserRequest, res: express.Response): Promise<void> {
+  constructor(
+    private readonly http: HttpService,
+    private readonly config: ConfigService,
+  ) {
+    super();
+    this.serviceUrl = this.config.getServiceUrl('auth');
+  }
+
+  async create(request: CreateUserRequest): Promise<CreateUserResponse> {
     const response = await firstValueFrom(
-      this.http.post<void>('/api/v1/auth/users', request),
+      this.http.post<void>(`${this.serviceUrl}/api/v1/auth/users`, request),
     );
 
-    const location = response.headers['location'];
-    if (!location) throw new Error('Missing Location header');
+    const location = response.headers['location'] as string | undefined;
+    if (!location) {
+      throw new Error('Missing Location header in response');
+    }
 
-    const id: string = location.split('/')?.pop();
-    if (!id) throw new Error('Could not parse ID from Location header');
-
-    return;
+    const id = this.extractIdFromLocation(location);
+    const result = new CreateUserResponse();
+    result.id = id;
+    return result;
   }
 
   async findAll(): Promise<GetUsersResponse> {
-    return this.getData<GetUsersResponse>('/api/v1/auth/users');
+    return this.getData<GetUsersResponse>(`${this.serviceUrl}/api/v1/auth/users`);
   }
 
   async findOne(id: string): Promise<GetUserResponse> {
-    return this.getData<GetUserResponse>(`/api/v1/auth/users/${id}`);
+    return this.getData<GetUserResponse>(`${this.serviceUrl}/api/v1/auth/users/${id}`);
   }
 
   async update(id: string, request: UpdateUserRequest): Promise<void> {
     await firstValueFrom(
-      this.http.patch<void>(`/api/v1/auth/users/${id}`, request),
+      this.http.patch<void>(`${this.serviceUrl}/api/v1/auth/users/${id}`, request),
     );
   }
 
   async remove(id: string): Promise<void> {
-    await firstValueFrom(this.http.delete<void>(`/api/v1/auth/users/${id}`));
+    await firstValueFrom(
+      this.http.delete<void>(`${this.serviceUrl}/api/v1/auth/users/${id}`),
+    );
   }
 
   private async getData<T>(url: string): Promise<T> {
     const response = await firstValueFrom(this.http.get<T>(url));
     return response.data;
+  }
+
+  private extractIdFromLocation(location: string): string {
+    const id = location.split('/').pop();
+    if (!id) {
+      throw new Error('Could not parse ID from Location header');
+    }
+    return id;
   }
 }

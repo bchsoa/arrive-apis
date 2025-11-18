@@ -1,0 +1,959 @@
+-- Test Data SQL Script
+-- Creates sample data for testing the HSOA application
+
+-- ============================================================================
+-- 1. Create 10 Users in auth schema
+-- Users 1-5 will be parties (buyers)
+-- Users 6-10 will be agents
+-- ============================================================================
+
+INSERT INTO auth.auth_users (
+  id,
+  provider,
+  username,
+  password,
+  first_name,
+  middle_name,
+  last_name,
+  display_name,
+  email,
+  phone,
+  source_system,
+  verified,
+  enabled,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- Buyers/Parties (Users 1-5)
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f1',
+  'local',
+  'jsmith',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',  -- bcrypt hash for 'password123'
+  'John',
+  'Michael',
+  'Smith',
+  'John Smith',
+  'john.smith@example.com',
+  '+15035550101',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f2',
+  'local',
+  'sjohnson',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Sarah',
+  'Elizabeth',
+  'Johnson',
+  'Sarah Johnson',
+  'sarah.johnson@example.com',
+  '+15035550102',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f3',
+  'local',
+  'mwilliams',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Michael',
+  'James',
+  'Williams',
+  'Mike Williams',
+  'michael.williams@example.com',
+  '+15035550103',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f4',
+  'local',
+  'ebrown',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Emily',
+  'Rose',
+  'Brown',
+  'Emily Brown',
+  'emily.brown@example.com',
+  '+15035550104',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f5',
+  'local',
+  'djones',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'David',
+  'Robert',
+  'Jones',
+  'David Jones',
+  'david.jones@example.com',
+  '+15035550105',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Agents (Users 6-10)
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',
+  'local',
+  'agarcia',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Amanda',
+  'Lynn',
+  'Garcia',
+  'Amanda Garcia',
+  'amanda.garcia@realty.com',
+  '+15035550106',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',
+  'local',
+  'rmartinez',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Robert',
+  'Carlos',
+  'Martinez',
+  'Robert Martinez',
+  'robert.martinez@realty.com',
+  '+15035550107',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',
+  'local',
+  'lrodriguez',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Lisa',
+  'Marie',
+  'Rodriguez',
+  'Lisa Rodriguez',
+  'lisa.rodriguez@realty.com',
+  '+15035550108',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',
+  'local',
+  'jdavis',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'James',
+  'William',
+  'Davis',
+  'James Davis',
+  'james.davis@realty.com',
+  '+15035550109',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',
+  'local',
+  'kmiller',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Karen',
+  'Anne',
+  'Miller',
+  'Karen Miller',
+  'karen.miller@realty.com',
+  '+15035550110',
+  'ARRIVE',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- 2. Create 5 Agents in brokerage schema (linked to users 6-10)
+-- ============================================================================
+
+INSERT INTO brokerage.agents (
+  id,
+  user_id,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+(
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a1',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Amanda Garcia
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a2',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a3',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Lisa Rodriguez
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a4',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a5',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Karen Miller
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- 3. Create 5 Brokerage Transactions
+-- Each transaction has a buyer agent and seller agent
+-- ============================================================================
+
+INSERT INTO brokerage.brokerage_transactions (
+  id,
+  buyer_agent_id,
+  seller_agent_id,
+  title,
+  photo,
+  street_direction_prefix,
+  street_name,
+  street_suffix,
+  unit_number,
+  city,
+  state,
+  postal_code,
+  review_date,
+  is_under_contract,
+  contract_date,
+  closed_date,
+  closed_reason,
+  financing_type,
+  property_type,
+  source_system,
+  transaction_type,
+  status,
+  is_active,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- Transaction 1: John Smith buying via Amanda Garcia (buyer) and Robert Martinez (seller)
+(
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a1',  -- Amanda Garcia (buyer agent)
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a2',  -- Robert Martinez (seller agent)
+  '123 Oak Street, Unit 101',
+  'https://example.com/photos/property1.jpg',
+  'N',
+  'Oak',
+  'Street',
+  '101',
+  'Portland',
+  'OR',
+  '97201',
+  NOW() - INTERVAL '30 days',
+  true,
+  NOW() - INTERVAL '15 days',
+  NULL,
+  NULL,
+  'CONVENTIONAL',
+  'RESIDENTIAL',
+  'ARRIVE',
+  'SALE',
+  'UNDER_CONTRACT',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Transaction 2: Sarah Johnson buying via Lisa Rodriguez (buyer) and James Davis (seller)
+(
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a3',  -- Lisa Rodriguez (buyer agent)
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a4',  -- James Davis (seller agent)
+  '456 Maple Avenue',
+  'https://example.com/photos/property2.jpg',
+  'S',
+  'Maple',
+  'Avenue',
+  '',
+  'Seattle',
+  'WA',
+  '98101',
+  NOW() - INTERVAL '45 days',
+  false,
+  NOW() - INTERVAL '20 days',
+  NULL,
+  NULL,
+  'FHA',
+  'RESIDENTIAL',
+  'ARRIVE',
+  'SALE',
+  'ACTIVE',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Transaction 3: Michael Williams buying via Karen Miller (buyer) and Amanda Garcia (seller)
+(
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b3',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a5',  -- Karen Miller (buyer agent)
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a1',  -- Amanda Garcia (seller agent)
+  '789 Pine Lane, Apt 5B',
+  'https://example.com/photos/property3.jpg',
+  'E',
+  'Pine',
+  'Lane',
+  '5B',
+  'Eugene',
+  'OR',
+  '97401',
+  NOW() - INTERVAL '60 days',
+  false,
+  NOW() - INTERVAL '40 days',
+  NULL,
+  NULL,
+  'VA',
+  'MULTI_FAMILY',
+  'ARRIVE',
+  'SALE',
+  'PENDING',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Transaction 4: Emily Brown buying via Robert Martinez (buyer) and Lisa Rodriguez (seller)
+(
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a2',  -- Robert Martinez (buyer agent)
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a3',  -- Lisa Rodriguez (seller agent)
+  '321 Birch Boulevard',
+  'https://example.com/photos/property4.jpg',
+  'W',
+  'Birch',
+  'Boulevard',
+  '',
+  'Salem',
+  'OR',
+  '97301',
+  NOW() - INTERVAL '25 days',
+  true,
+  NOW() - INTERVAL '10 days',
+  NULL,
+  NULL,
+  'CASH',
+  'RESIDENTIAL',
+  'ARRIVE',
+  'SALE',
+  'UNDER_CONTRACT',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Transaction 5: David Jones buying via James Davis (buyer) and Karen Miller (seller)
+(
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b5',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a4',  -- James Davis (buyer agent)
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a5',  -- Karen Miller (seller agent)
+  '654 Cedar Court',
+  NULL,
+  '',
+  'Cedar',
+  'Court',
+  '',
+  'Bend',
+  'OR',
+  '97701',
+  NOW() - INTERVAL '50 days',
+  false,
+  NOW() - INTERVAL '35 days',
+  NULL,
+  NULL,
+  'CONVENTIONAL',
+  'LAND',
+  'ARRIVE',
+  'SALE',
+  'ACTIVE',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- 4. Create 5 Parties (Buyers) linked to transactions and users 1-5
+-- ============================================================================
+
+INSERT INTO brokerage.parties (
+  id,
+  brokerage_transaction_id,
+  user_id,
+  party_type,
+  verified,
+  enabled,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- John Smith as buyer for Transaction 1
+(
+  '01936d1d-af6d-7e70-9f4e-d4e5f6a7b8c1',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f1',  -- John Smith
+  'BUYER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Sarah Johnson as buyer for Transaction 2
+(
+  '01936d1d-af6d-7e70-9f4e-d4e5f6a7b8c2',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f2',  -- Sarah Johnson
+  'BUYER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Michael Williams as buyer for Transaction 3
+(
+  '01936d1d-af6d-7e70-9f4e-d4e5f6a7b8c3',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b3',  -- Transaction 3
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f3',  -- Michael Williams
+  'BUYER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Emily Brown as buyer for Transaction 4
+(
+  '01936d1d-af6d-7e70-9f4e-d4e5f6a7b8c4',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',  -- Transaction 4
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f4',  -- Emily Brown
+  'BUYER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- David Jones as buyer for Transaction 5
+(
+  '01936d1d-af6d-7e70-9f4e-d4e5f6a7b8c5',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b5',  -- Transaction 5
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f5',  -- David Jones
+  'BUYER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- 5. Create Transaction Agreements (transitive data)
+-- One agreement per transaction with the buyer agent
+-- ============================================================================
+
+INSERT INTO brokerage.brokerage_transaction_agreements (
+  id,
+  agent_id,
+  transaction_id,
+  transaction_agreement_status,
+  start_date,
+  end_date,
+  data,
+  signed_at,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- Agreement for Transaction 1 with Amanda Garcia
+(
+  '01936d1e-bf7e-7f80-8f5e-e5f6a7b8c9d1',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a1',  -- Amanda Garcia
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  'UNDER_CONTRACT',
+  NOW() - INTERVAL '15 days',
+  NOW() + INTERVAL '45 days',
+  '{"commission": "3%", "terms": "Standard buyer agreement"}',
+  NOW() - INTERVAL '15 days',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Agreement for Transaction 2 with Lisa Rodriguez
+(
+  '01936d1e-bf7e-7f80-8f5e-e5f6a7b8c9d2',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a3',  -- Lisa Rodriguez
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  'ACTIVE',
+  NOW() - INTERVAL '20 days',
+  NOW() + INTERVAL '40 days',
+  '{"commission": "2.5%", "terms": "FHA financing contingency"}',
+  NOW() - INTERVAL '20 days',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Agreement for Transaction 3 with Karen Miller
+(
+  '01936d1e-bf7e-7f80-8f5e-e5f6a7b8c9d3',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a5',  -- Karen Miller
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b3',  -- Transaction 3
+  'PENDING',
+  NOW() - INTERVAL '40 days',
+  NOW() + INTERVAL '20 days',
+  '{"commission": "3%", "terms": "VA loan contingency"}',
+  NULL,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Agreement for Transaction 4 with Robert Martinez
+(
+  '01936d1e-bf7e-7f80-8f5e-e5f6a7b8c9d4',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a2',  -- Robert Martinez
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',  -- Transaction 4
+  'UNDER_CONTRACT',
+  NOW() - INTERVAL '10 days',
+  NOW() + INTERVAL '20 days',
+  '{"commission": "2%", "terms": "Cash purchase, quick close"}',
+  NOW() - INTERVAL '10 days',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Agreement for Transaction 5 with James Davis
+(
+  '01936d1e-bf7e-7f80-8f5e-e5f6a7b8c9d5',
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a4',  -- James Davis
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b5',  -- Transaction 5
+  'ACTIVE',
+  NOW() - INTERVAL '35 days',
+  NOW() + INTERVAL '25 days',
+  '{"commission": "3%", "terms": "Land purchase, survey contingency"}',
+  NOW() - INTERVAL '35 days',
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- 6. Create Additional Parties with Different PartyType values
+-- BUYER_AGENT and SELLER_AGENT parties representing the agents on transactions
+-- SELLER parties representing sellers on some transactions
+-- ============================================================================
+
+INSERT INTO brokerage.parties (
+  id,
+  brokerage_transaction_id,
+  user_id,
+  party_type,
+  verified,
+  enabled,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- Amanda Garcia as BUYER_AGENT for Transaction 1
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e1',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Amanda Garcia
+  'BUYER_AGENT',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Robert Martinez as SELLER_AGENT for Transaction 1
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e2',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
+  'SELLER_AGENT',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Lisa Rodriguez as BUYER_AGENT for Transaction 2
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e3',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Lisa Rodriguez
+  'BUYER_AGENT',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- James Davis as SELLER_AGENT for Transaction 2
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e4',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
+  'SELLER_AGENT',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Karen Miller as BUYER_AGENT for Transaction 3
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e5',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b3',  -- Transaction 3
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Karen Miller
+  'BUYER_AGENT',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Seller party for Transaction 4 (using Sarah Johnson as a seller in this case)
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e6',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',  -- Transaction 4
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f2',  -- Sarah Johnson (acting as seller)
+  'SELLER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Title Company party for Transaction 1
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e7',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f3',  -- Michael Williams (representing title company)
+  'TITLE_COMPANY',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Lender party for Transaction 2
+(
+  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e8',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f4',  -- Emily Brown (representing lender)
+  'LENDER',
+  true,
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- 7. Create Transaction Documents
+-- Various documents associated with transactions
+-- ============================================================================
+
+INSERT INTO brokerage.brokerage_transaction_documents (
+  id,
+  transaction_id,
+  document_id,
+  document_name,
+  document_type_id,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- Documents for Transaction 1
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f1',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  'DOC-2024-001',
+  'Purchase Agreement',
+  'PURCHASE_AGREEMENT',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f2',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  'DOC-2024-002',
+  'Property Disclosure',
+  'DISCLOSURE',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f3',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
+  'DOC-2024-003',
+  'Home Inspection Report',
+  'INSPECTION',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Documents for Transaction 2
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f4',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  'DOC-2024-004',
+  'Purchase Agreement',
+  'PURCHASE_AGREEMENT',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f5',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
+  'DOC-2024-005',
+  'Loan Pre-Approval Letter',
+  'FINANCING',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Documents for Transaction 3
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f6',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b3',  -- Transaction 3
+  'DOC-2024-006',
+  'Purchase Agreement',
+  'PURCHASE_AGREEMENT',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f7',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b3',  -- Transaction 3
+  'DOC-2024-007',
+  'VA Loan Approval',
+  'FINANCING',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Documents for Transaction 4
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f8',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',  -- Transaction 4
+  'DOC-2024-008',
+  'Cash Offer Letter',
+  'OFFER',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f9',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',  -- Transaction 4
+  'DOC-2024-009',
+  'Title Report',
+  'TITLE',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+
+-- Documents for Transaction 5
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1f0',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b5',  -- Transaction 5
+  'DOC-2024-010',
+  'Land Purchase Agreement',
+  'PURCHASE_AGREEMENT',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d20-d1a0-7fa0-8f6e-a7b8c9d0e1fa',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b5',  -- Transaction 5
+  'DOC-2024-011',
+  'Land Survey Report',
+  'SURVEY',
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
+-- Summary of Created Data
+-- ============================================================================
+-- 10 Users:
+--   - Users 1-5: Buyers (John Smith, Sarah Johnson, Michael Williams, Emily Brown, David Jones)
+--   - Users 6-10: Agents (Amanda Garcia, Robert Martinez, Lisa Rodriguez, James Davis, Karen Miller)
+--
+-- 5 Agents (linked to users 6-10):
+--   - Each agent has their own agent record
+--
+-- 5 Transactions:
+--   - Each has a buyer agent and seller agent
+--   - Each has different property type and status
+--   - Addresses in Portland, Seattle, Eugene, Salem, and Bend
+--
+-- 13 Parties (linked to transactions):
+--   - 5 BUYER parties (users 1-5, one per transaction)
+--   - 3 BUYER_AGENT parties (Amanda, Lisa, Karen)
+--   - 2 SELLER_AGENT parties (Robert, James)
+--   - 1 SELLER party (Sarah Johnson)
+--   - 1 TITLE_COMPANY party (Michael Williams)
+--   - 1 LENDER party (Emily Brown)
+--
+-- 5 Transaction Agreements:
+--   - One agreement per transaction with the buyer agent
+--   - Different statuses (UNDER_CONTRACT, ACTIVE, PENDING)
+--
+-- 11 Transaction Documents:
+--   - Purchase agreements, disclosures, inspections
+--   - Financing documents (loan approvals, pre-approvals)
+--   - Title reports, surveys, and offers
+--   - Documents spread across all 5 transactions
+-- ============================================================================

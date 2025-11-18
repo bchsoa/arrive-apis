@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { CompanyClient } from './http/company.client';
-import { CompanyOperations } from './api/companies/company.operations';
+import { PartyClient } from './http/party.client';
+import { BrokerageTransactionClient } from './http/brokerage-transaction.client';
+import { ConfigModule } from '@hsoa/hsoa-library-config';
 
 @Module({
-  imports: [HttpModule],
+  imports: [HttpModule, ConfigModule],
   controllers: [],
-  providers: [],
-  exports: [CompanyClient, CompanyOperations],
+  providers: [CompanyClient, PartyClient, BrokerageTransactionClient],
+  exports: [CompanyClient, PartyClient, BrokerageTransactionClient],
 })
 export class BrokerageApiModule {}

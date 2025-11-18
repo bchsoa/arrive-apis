@@ -14,6 +14,12 @@
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
+    "paths": {
+      "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"],
+      "@hsoa/hsoa-library-config": ["../hsoa-library-config/dist"],
+      "@hsoa/hsoa-api-brokerage": ["../hsoa-api-brokerage/dist"],
+      "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"]
+    },
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,

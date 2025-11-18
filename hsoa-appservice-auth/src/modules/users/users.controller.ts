@@ -6,18 +6,19 @@ import {
   Patch,
   Param,
   Delete,
-  Res,
   HttpCode,
-  HttpStatus
+  HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
-import express from 'express';
 import {
   CreateUserRequest,
+  CreateUserResponse,
   UpdateUserRequest,
   GetUsersResponse,
   GetUserResponse,
   UserOperations,
 } from '@hsoa/hsoa-api-auth';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { UsersService } from './users.service';
 
 @Controller('/api/v1/auth/users')
@@ -25,16 +26,12 @@ export class UsersController implements UserOperations {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
+  @HttpCode(201)
+  @UseInterceptors(new LocationHeaderInterceptor('/api/v1/auth/users'))
   async create(
     @Body() request: CreateUserRequest,
-    @Res() res: express.Response,
-  ): Promise<void> {
-    const response = await this.usersService.create(request);
-
-    res
-      .status(HttpStatus.CREATED)
-      .location(`/api/v1/auth/users/${response.id}`)
-      .send();
+  ): Promise<CreateUserResponse> {
+    return await this.usersService.create(request);
   }
 
   @Get()

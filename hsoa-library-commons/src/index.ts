@@ -1,3 +1,7 @@
 export * from './commons.module';
 export * from './entities/base.entity';
 export * from './models/base.model';
+export * from './http/interceptors/location-header.interceptor';
+export * from './http/errors/microservice-error.handler';
+export * from './utils/encoding.utils';
+export * from './utils/id-extraction.utils';

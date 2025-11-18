@@ -19,7 +19,6 @@ export default tseslint.config(
       },
       sourceType: 'commonjs',
       parserOptions: {
-        project: './tsconfig.json',
         sourceType: 'module',
         projectService: true,
         tsconfigRootDir: import.meta.dirname,

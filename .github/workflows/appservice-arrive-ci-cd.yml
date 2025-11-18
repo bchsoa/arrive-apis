@@ -8,11 +8,15 @@ on:
       - main              # Production branch
       - develop           # Development branch
       - 'feature/**'      # Feature branches
+      - 'task/**'         # Task/Subtask branches
     # Only trigger when files affecting hsoa-appservice-arrive change
     # This prevents unnecessary runs in our monorepo setup
     paths:
       - 'hsoa-appservice-arrive/**'
       - 'hsoa-library-commons/**'      # Shared library dependency
+      - 'hsoa-library-config/**'       # Config library dependency
+      - 'hsoa-api-brokerage/**'        # Brokerage API dependency
+      - 'hsoa-api-auth/**'             # Auth API dependency
       - 'pnpm-workspace.yaml'           # Workspace configuration
       - 'pnpm-lock.yaml'                # Lockfile changes
       - 'package.json'                  # Root package.json
@@ -25,6 +29,9 @@ on:
     paths:
       - 'hsoa-appservice-arrive/**'
       - 'hsoa-library-commons/**'
+      - 'hsoa-library-config/**'
+      - 'hsoa-api-brokerage/**'
+      - 'hsoa-api-auth/**'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
       - 'package.json'
@@ -84,8 +91,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Build the application using pnpm filter for specific package
+      # The '...' syntax builds all dependencies first
       - name: Build application
-        run: pnpm --filter ${{ env.PACKAGE_NAME }} build
+        run: pnpm --filter ${{ env.PACKAGE_NAME }}... build
 
       # Upload build artifacts for use in subsequent jobs
       # This includes the compiled dist/ directory
@@ -123,6 +131,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Build workspace dependencies so tests can resolve types
+      - name: Build dependencies
+        run: pnpm --filter ${{ env.PACKAGE_NAME }}... build
 
       # Run Jest unit tests with coverage reporting
       - name: Run unit tests
@@ -165,6 +177,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Build workspace dependencies so tests can resolve types
+      - name: Build dependencies
+        run: pnpm --filter ${{ env.PACKAGE_NAME }}... build
+
       # Run e2e tests using Jest with e2e configuration
       - name: Run integration tests
         run: pnpm --filter ${{ env.PACKAGE_NAME }} run test:e2e
@@ -199,6 +215,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Build workspace dependencies first so ESLint can resolve types
+      # ESLint with TypeScript type checking needs .d.ts files from dependencies
+      - name: Build dependencies
+        run: pnpm --filter ${{ env.PACKAGE_NAME }}... build
 
       # Run ESLint to check for code quality issues
       # Note: This runs with --fix flag as defined in package.json

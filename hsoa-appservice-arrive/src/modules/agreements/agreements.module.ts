@@ -7,7 +7,7 @@ import { DocusignTemplateService } from './services/docusign-template.service';
 import docusignConfig from '../../config/docusign.config';
 
 @Module({
-  imports: [ConfigModule.forFeature(docusignConfig)],
+  imports: [ConfigModule.forFeature(docusignConfig), BrokerageApiModule, AuthApiModule],
   controllers: [AgreementController],
   providers: [AgreementService, DocusignService, DocusignTemplateService],
   exports: [DocusignService, DocusignTemplateService],

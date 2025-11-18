@@ -1,8 +1,8 @@
 import { CompanyEntity } from '../entities/company.entity';
 import { Company } from '@hsoa/hsoa-api-brokerage';
 
-export function convertCompanyEntity(entity: CompanyEntity): Company {
-  const { parent: entityParent, ...rest } = entity;
+export function convertCompanyEntity(input: CompanyEntity): Company {
+  const { parent: entityParent, ...rest } = input;
 
   let parentCompany: Company | undefined = undefined;
 
@@ -13,8 +13,8 @@ export function convertCompanyEntity(entity: CompanyEntity): Company {
   return { parent: parentCompany, ...rest };
 }
 
-export function convertCompanyEntities(entities: CompanyEntity[]): Company[] {
-  return entities.map((e) => {
+export function convertCompanyEntities(input: CompanyEntity[]): Company[] {
+  return input.map((e) => {
     return convertCompanyEntity(e);
   });
 }

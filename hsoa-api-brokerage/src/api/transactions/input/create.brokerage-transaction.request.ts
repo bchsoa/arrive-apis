@@ -63,10 +63,43 @@ export class CreateBrokerageTransactionRequest {
   financingType?: FinancingType;
 
   @ApiProperty({
-    description: 'Buyer city',
+    description: 'Street direction prefix',
+    example: 'N',
+  })
+  @IsNotEmpty()
+  @IsString()
+  streetDirectionPrefix: string;
+
+  @ApiProperty({
+    description: 'Street name',
+    example: 'Main',
+  })
+  @IsNotEmpty()
+  @IsString()
+  streetName: string;
+
+  @ApiProperty({
+    description: 'Street suffix',
+    example: 'St',
+  })
+  @IsNotEmpty()
+  @IsString()
+  streetSuffix: string;
+
+  @ApiProperty({
+    description: 'Unit number',
+    example: 'Apt 101',
+  })
+  @IsNotEmpty()
+  @IsString()
+  unitNumber: string;
+
+  @ApiProperty({
+    description: 'City',
     example: 'Wichita',
   })
   @IsNotEmpty()
+  @IsString()
   city: string;
 
   @ApiProperty({

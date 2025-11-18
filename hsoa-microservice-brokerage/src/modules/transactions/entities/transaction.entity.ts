@@ -70,19 +70,19 @@ export class BrokerageTransactionEntity extends BaseEntity {
   @Column()
   postalCode: string;
 
-  @Column({ type: 'timestamptz' })
+  @Column({ type: 'timestamptz', nullable: true })
   reviewDate: Date;
 
-  @Column()
+  @Column({ default: false })
   isUnderContract?: boolean = false;
 
-  @Column({ type: 'timestamptz' })
+  @Column({ type: 'timestamptz', nullable: true })
   contractDate: Date;
 
-  @Column({ type: 'timestamptz' })
+  @Column({ type: 'timestamptz', nullable: true })
   closedDate?: Date;
 
-  @Column()
+  @Column({ nullable: true })
   closedReason?: string;
 
   @Column({
@@ -118,6 +118,6 @@ export class BrokerageTransactionEntity extends BaseEntity {
   })
   status?: TransactionStatus = TransactionStatus.PENDING;
 
-  @Column()
+  @Column({ default: true })
   isActive?: boolean = true;
 }

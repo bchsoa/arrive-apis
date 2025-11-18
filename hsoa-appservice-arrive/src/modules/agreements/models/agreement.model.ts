@@ -1,12 +1,39 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Buyer } from './buyer.model';
-import { Transaction } from './transaction.model';
+import { Agent } from './agent.model';
+import { TransactionAgreement } from './transaction-agreement.model';
+import { TransactionDocument } from './transaction-document.model';
 
 export class Agreement {
-  transaction: Transaction;
+  @ApiProperty({
+    description: 'Unique identifier for the transaction',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  transactionId: string;
+
+  @ApiProperty({
+    description: 'Buyer information',
+    type: () => Buyer,
+  })
   buyer: Buyer;
-  startDate: Date;
-  endDate: Date;
-  state: string;
-  commission: number;
-  additionalTerms?: string;
+
+  @ApiProperty({
+    description: 'Agent information',
+    type: () => Agent,
+  })
+  agent: Agent;
+
+  @ApiProperty({
+    description: 'List of transaction agreements',
+    type: () => [TransactionAgreement],
+    isArray: true,
+  })
+  agreements: TransactionAgreement[];
+
+  @ApiProperty({
+    description: 'List of transaction documents',
+    type: () => [TransactionDocument],
+    isArray: true,
+  })
+  documents: TransactionDocument[];
 }
