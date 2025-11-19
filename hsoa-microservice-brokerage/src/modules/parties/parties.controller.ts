@@ -42,7 +42,6 @@ export class PartiesController implements PartyOperations {
   async findByTransactionId(
     @Param('transactionId') transactionId: string,
   ): Promise<GetPartiesResponse> {
-    console.log('I am getting parties', transactionId);
     return await this.partiesService.findByTransactionId(transactionId);
   }
 

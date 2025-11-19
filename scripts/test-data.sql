@@ -463,7 +463,8 @@ INSERT INTO brokerage.brokerage_transactions (
 );
 
 -- ============================================================================
--- 4. Create 5 Parties (Buyers) linked to transactions and users 1-5
+-- 4. Create BUYER Parties
+-- One buyer party per transaction, linked to users 1-5
 -- ============================================================================
 
 INSERT INTO brokerage.parties (
@@ -648,9 +649,8 @@ INSERT INTO brokerage.brokerage_transaction_agreements (
 );
 
 -- ============================================================================
--- 6. Create Additional Parties with Different PartyType values
--- BUYER_AGENT and SELLER_AGENT parties representing the agents on transactions
--- SELLER parties representing sellers on some transactions
+-- 6. Create BUYER_AGENT Parties
+-- One buyer agent party per transaction, linked to the buyer_agent_id on each transaction
 -- ============================================================================
 
 INSERT INTO brokerage.parties (
@@ -679,40 +679,12 @@ INSERT INTO brokerage.parties (
   false
 ),
 
--- Robert Martinez as SELLER_AGENT for Transaction 1
-(
-  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e2',
-  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
-  'SELLER_AGENT',
-  true,
-  true,
-  'system',
-  NOW(),
-  NOW(),
-  false
-),
-
 -- Lisa Rodriguez as BUYER_AGENT for Transaction 2
 (
   '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e3',
   '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Lisa Rodriguez
   'BUYER_AGENT',
-  true,
-  true,
-  'system',
-  NOW(),
-  NOW(),
-  false
-),
-
--- James Davis as SELLER_AGENT for Transaction 2
-(
-  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e4',
-  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
-  'SELLER_AGENT',
   true,
   true,
   'system',
@@ -735,12 +707,12 @@ INSERT INTO brokerage.parties (
   false
 ),
 
--- Seller party for Transaction 4 (using Sarah Johnson as a seller in this case)
+-- Robert Martinez as BUYER_AGENT for Transaction 4
 (
   '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e6',
   '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b4',  -- Transaction 4
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f2',  -- Sarah Johnson (acting as seller)
-  'SELLER',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
+  'BUYER_AGENT',
   true,
   true,
   'system',
@@ -749,26 +721,12 @@ INSERT INTO brokerage.parties (
   false
 ),
 
--- Title Company party for Transaction 1
-(
-  '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e7',
-  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b1',  -- Transaction 1
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f3',  -- Michael Williams (representing title company)
-  'TITLE_COMPANY',
-  true,
-  true,
-  'system',
-  NOW(),
-  NOW(),
-  false
-),
-
--- Lender party for Transaction 2
+-- James Davis as BUYER_AGENT for Transaction 5
 (
   '01936d1f-c08f-7090-9f5e-f6a7b8c9d0e8',
-  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b2',  -- Transaction 2
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f4',  -- Emily Brown (representing lender)
-  'LENDER',
+  '01936d1c-9e5c-7d60-8f3e-c3d4e5f6a7b5',  -- Transaction 5
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
+  'BUYER_AGENT',
   true,
   true,
   'system',
@@ -939,13 +897,11 @@ INSERT INTO brokerage.brokerage_transaction_documents (
 --   - Each has different property type and status
 --   - Addresses in Portland, Seattle, Eugene, Salem, and Bend
 --
--- 13 Parties (linked to transactions):
+-- 10 Parties (linked to transactions):
 --   - 5 BUYER parties (users 1-5, one per transaction)
---   - 3 BUYER_AGENT parties (Amanda, Lisa, Karen)
---   - 2 SELLER_AGENT parties (Robert, James)
---   - 1 SELLER party (Sarah Johnson)
---   - 1 TITLE_COMPANY party (Michael Williams)
---   - 1 LENDER party (Emily Brown)
+--   - 5 BUYER_AGENT parties (agents 6-10, one per transaction)
+--   - Every transaction has exactly TWO parties: one BUYER and one BUYER_AGENT
+--   - All parties linked to users in auth.auth_users table
 --
 -- 5 Transaction Agreements:
 --   - One agreement per transaction with the buyer agent

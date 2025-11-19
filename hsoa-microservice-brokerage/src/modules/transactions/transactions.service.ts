@@ -60,7 +60,12 @@ export class TransactionsService {
   async findAll(): Promise<GetBrokerageTransactionsResponse> {
     const transactions: BrokerageTransactionEntity[] =
       await this.brokerageTransactionRepository.find({
-        relations: ['buyerAgent', 'sellerAgent'],
+        relations: [
+          'buyerAgent',
+          'sellerAgent',
+          'transactionAgreements',
+          'transactionDocuments',
+        ],
       });
     const response = new GetBrokerageTransactionsResponse();
     response.transactions = convertBrokerageTransactionEntities(transactions);
