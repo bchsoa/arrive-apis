@@ -21,8 +21,16 @@ import {
   PartyType,
   Party as BrokerageParty,
   BrokerageTransaction,
+  CreateBrokerageTransactionRequest,
+  CreateBrokerageTransactionResponse,
+  TransactionType,
 } from '@hsoa/hsoa-api-brokerage';
-import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  CreateUserRequest,
+  CreateUserResponse,
+  GetUserResponse,
+  UserClient,
+} from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 
 @Injectable()
@@ -33,7 +41,34 @@ export class AgreementService {
     private readonly userClient: UserClient,
   ) {}
 
-  create(request: CreateAgreementRequest): Promise<CreateAgreementResponse> {
+  async create(
+    request: CreateAgreementRequest,
+  ): Promise<CreateAgreementResponse> {
+    // create a user
+    // create parties
+    // create transaction
+    //  - create transaction agreement
+    //  - create transaction document
+
+    const createUserRequest = new CreateUserRequest();
+    createUserRequest.firstName = request.buyer.firstName;
+    createUserRequest.lastName = request.buyer.lastName;
+    createUserRequest.email = request.buyer.email;
+    createUserRequest.phone = request.buyer.phone;
+    createUserRequest.username = request.buyer.email;
+    createUserRequest.password = 'temppassword';
+    createUserRequest.provider = 'local';
+    createUserRequest.sourceSystem = 'local';
+    const createUserResponse: CreateUserResponse =
+      await this.userClient.create(createUserRequest);
+
+    console.log(createUserResponse);
+
+    const createTransactionRequest: CreateBrokerageTransactionRequest =
+      new CreateBrokerageTransactionRequest();
+    createTransactionRequest.transactionType = TransactionType.SALE;
+    // createTransactionRequest.city = request.city;
+
     const agreement = new CreateAgreementResponse();
     const transaction = new Transaction();
     transaction.id = randomUUID();
