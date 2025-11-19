@@ -9,7 +9,11 @@ import { BrokerageApiModule } from '@hsoa/hsoa-api-brokerage';
 import { AuthApiModule } from '@hsoa/hsoa-api-auth';
 
 @Module({
-  imports: [ConfigModule.forFeature(docusignConfig), BrokerageApiModule, AuthApiModule],
+  imports: [
+    ConfigModule.forFeature(docusignConfig),
+    BrokerageApiModule,
+    AuthApiModule,
+  ],
   controllers: [AgreementController],
   providers: [AgreementService, DocusignService, DocusignTemplateService],
   exports: [DocusignService, DocusignTemplateService],

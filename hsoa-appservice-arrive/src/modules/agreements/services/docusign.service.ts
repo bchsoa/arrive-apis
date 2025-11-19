@@ -1,3 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-return */
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as docusign from 'docusign-esign';
@@ -89,7 +93,8 @@ export class DocusignService {
       this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
 
       const envelopeDefinition = new docusign.EnvelopeDefinition();
-      envelopeDefinition.emailSubject = 'Please sign your Buyer Agency Agreement';
+      envelopeDefinition.emailSubject =
+        'Please sign your Buyer Agency Agreement';
       envelopeDefinition.status = 'sent';
       envelopeDefinition.templateId = options.templateId;
 

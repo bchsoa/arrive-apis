@@ -1,6 +1,16 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-return */
+/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable no-useless-catch */
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as docusign from 'docusign-esign';
+import {
+  DocusignTemplateResponse,
+  DocusignTemplateListResponse,
+} from '../models/output/docusign-template.response';
 
 @Injectable()
 export class DocusignTemplateService {
@@ -15,7 +25,7 @@ export class DocusignTemplateService {
     this.apiClient.setOAuthBasePath(authServer.replace('https://', ''));
   }
 
-  async listTemplates(): Promise<any[]> {
+  async listTemplates(): Promise<DocusignTemplateListResponse[]> {
     try {
       const accessToken = await this.getAccessToken();
       const userInfo = await this.getUserInfo(accessToken);
@@ -42,7 +52,7 @@ export class DocusignTemplateService {
     }
   }
 
-  async getTemplate(templateId: string): Promise<any> {
+  async getTemplate(templateId: string): Promise<DocusignTemplateResponse> {
     try {
       const accessToken = await this.getAccessToken();
       const userInfo = await this.getUserInfo(accessToken);

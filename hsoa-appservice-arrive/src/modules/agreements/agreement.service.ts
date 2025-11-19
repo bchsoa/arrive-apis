@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
@@ -40,7 +40,9 @@ export class AgreementService {
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
   ) {
-    this.baaTemplateId = this.configService.get<string>('docusign.baaTemplateId')!;
+    this.baaTemplateId = this.configService.get<string>(
+      'docusign.baaTemplateId',
+    )!;
   }
   create(request: CreateAgreementRequest): Promise<CreateAgreementResponse> {
     const agreement = new CreateAgreementResponse();

@@ -8,7 +8,13 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBadRequestResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBadRequestResponse,
+} from '@nestjs/swagger';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
@@ -16,6 +22,10 @@ import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import {
+  DocusignTemplateResponse,
+  DocusignTemplateListResponse,
+} from './models/output/docusign-template.response';
 import { DocusignTemplateService } from './services/docusign-template.service';
 
 @ApiTags('Agreements')
@@ -153,8 +163,9 @@ export class AgreementController {
   @ApiResponse({
     status: 200,
     description: 'List of available DocuSign templates',
+    type: [DocusignTemplateListResponse],
   })
-  async listDocusignTemplates() {
+  async listDocusignTemplates(): Promise<DocusignTemplateListResponse[]> {
     return this.docusignTemplateService.listTemplates();
   }
 
@@ -164,9 +175,12 @@ export class AgreementController {
   @ApiResponse({
     status: 200,
     description: 'Template details',
+    type: DocusignTemplateResponse,
   })
   @ApiResponse({ status: 404, description: 'Template not found' })
-  async getDocusignTemplate(@Param('templateId') templateId: string) {
+  async getDocusignTemplate(
+    @Param('templateId') templateId: string,
+  ): Promise<DocusignTemplateResponse> {
     return this.docusignTemplateService.getTemplate(templateId);
   }
 }
