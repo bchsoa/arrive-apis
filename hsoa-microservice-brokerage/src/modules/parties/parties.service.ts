@@ -56,8 +56,6 @@ export class PartiesService {
       relations: ['transaction'],
     });
 
-    console.log('parties', parties);
-
     const response = new GetPartiesResponse();
     response.parties = convertPartyEntities(parties);
     return response;
