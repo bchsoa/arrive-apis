@@ -5,6 +5,8 @@ import { AgreementController } from './agreement.controller';
 import { DocusignService } from './services/docusign.service';
 import { DocusignTemplateService } from './services/docusign-template.service';
 import docusignConfig from '../../config/docusign.config';
+import { BrokerageApiModule } from '@hsoa/hsoa-api-brokerage';
+import { AuthApiModule } from '@hsoa/hsoa-api-auth';
 
 @Module({
   imports: [ConfigModule.forFeature(docusignConfig), BrokerageApiModule, AuthApiModule],

@@ -25,14 +25,23 @@ import {
 } from '@hsoa/hsoa-api-brokerage';
 import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
+import { DocusignService } from './services/docusign.service';
+import { DocusignSessionResponse } from './models/output/docusign-session.response';
 
 @Injectable()
 export class AgreementService {
+  private readonly logger = new Logger(AgreementService.name);
+  private readonly baaTemplateId: string;
+
   constructor(
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly userClient: UserClient,
-  ) {}
+    private readonly docusignService: DocusignService,
+    private readonly configService: ConfigService,
+  ) {
+    this.baaTemplateId = this.configService.get<string>('docusign.baaTemplateId')!;
+  }
   create(request: CreateAgreementRequest): Promise<CreateAgreementResponse> {
     const agreement = new CreateAgreementResponse();
     const transaction = new Transaction();
@@ -208,5 +217,45 @@ export class AgreementService {
       coBuyers,
       ...rest,
     };
+  }
+
+  async initiateBuyerSigning(
+    agreementId: string,
+    buyerEmail: string,
+    buyerName: string,
+    returnUrl: string,
+  ): Promise<DocusignSessionResponse> {
+    this.logger.log(
+      `Initiating buyer signing for agreement ${agreementId} by ${buyerEmail}`,
+    );
+
+    return this.docusignService.createEmbeddedSigningSession({
+      templateId: this.baaTemplateId,
+      roleName: 'Buyer 1',
+      signerEmail: buyerEmail,
+      signerName: buyerName,
+      signerClientUserId: `buyer-${agreementId}`,
+      returnUrl,
+    });
+  }
+
+  async initiateAgentSigning(
+    agreementId: string,
+    agentEmail: string,
+    agentName: string,
+    returnUrl: string,
+  ): Promise<DocusignSessionResponse> {
+    this.logger.log(
+      `Initiating agent signing for agreement ${agreementId} by ${agentEmail}`,
+    );
+
+    return this.docusignService.createEmbeddedSigningSession({
+      templateId: this.baaTemplateId,
+      roleName: 'Agent',
+      signerEmail: agentEmail,
+      signerName: agentName,
+      signerClientUserId: `agent-${agreementId}`,
+      returnUrl,
+    });
   }
 }

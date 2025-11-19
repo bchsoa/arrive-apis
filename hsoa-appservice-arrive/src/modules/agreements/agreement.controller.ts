@@ -5,12 +5,15 @@ import {
   Body,
   Param,
   Delete,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBadRequestResponse } from '@nestjs/swagger';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
-import { CreateAgreementResponse } from './models/output/create-agreement.response';
-import { GetAgreementsResponse } from './models/output/get-agreements.response';
+import { CreateAgreementResponse } from './models/output/create.agreement.response';
+import { GetAgreementsResponse } from './models/output/get.agreements.response';
+import { GetAgreementResponse } from './models/output/get.agreement.response';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import { DocusignTemplateService } from './services/docusign-template.service';
