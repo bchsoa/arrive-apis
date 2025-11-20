@@ -2,16 +2,13 @@ import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
-import { Transaction } from './models/transaction.model';
-import { randomUUID } from 'node:crypto';
-import { Buyer } from './models/buyer.model';
-import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
 import {
   unhash,
   extractBuyerAndTransaction,
   withMicroserviceErrorHandling,
+  hash,
 } from '@hsoa/hsoa-library-commons';
 import {
   BrokerageTransactionClient,
@@ -22,6 +19,8 @@ import {
   PartyType,
   Party as BrokerageParty,
   BrokerageTransaction,
+  CreateBrokerageTransactionRequest,
+  CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
@@ -44,15 +43,56 @@ export class AgreementService {
       'docusign.baaTemplateId',
     )!;
   }
-  create(request: CreateAgreementRequest): Promise<CreateAgreementResponse> {
-    const agreement = new CreateAgreementResponse();
-    const transaction = new Transaction();
-    transaction.id = randomUUID();
-    agreement.transaction = transaction;
 
-    agreement.buyer = this.convertToBuyer(request.buyer);
+  async create(
+    request: CreateAgreementRequest,
+  ): Promise<CreateAgreementResponse> {
+    const buyerRequest = new CreatePartyRequest();
 
-    return Promise.resolve(agreement);
+    buyerRequest.firstName = request.buyer.firstName;
+    buyerRequest.lastName = request.buyer.lastName;
+    buyerRequest.email = request.buyer.email;
+    buyerRequest.phone = request.buyer.phone;
+    buyerRequest.address = request.buyer.address;
+
+    const createTransactionRequest: CreateBrokerageTransactionRequest =
+      new CreateBrokerageTransactionRequest();
+
+    createTransactionRequest.party = buyerRequest;
+
+    createTransactionRequest.commission = request.commission;
+    createTransactionRequest.startDate = request.startDate;
+    createTransactionRequest.endDate = request.endDate;
+    createTransactionRequest.state = request.state;
+
+    const response = await this.transactionClient.create(
+      createTransactionRequest,
+    );
+
+    if (!response || !response.id) {
+      throw new BadRequestException('Could not create Agreement');
+    }
+
+    // Fetch the created transaction with all its relationships
+    const transactionResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(response.id),
+        `Transaction with ID ${response.id} not found`,
+      );
+
+    // Build the full agreement data
+    const getAgreementResponse = await this.buildAgreementFromTransaction(
+      transactionResponse.transaction,
+    );
+
+    // Convert to CreateAgreementResponse
+    const createAgreementResponse = new CreateAgreementResponse();
+
+    createAgreementResponse.id = hash(
+      `buyerId:${getAgreementResponse.buyer.id}+transactionId:${transactionResponse.transaction.id}`,
+    );
+
+    return createAgreementResponse;
   }
 
   async findAll(): Promise<GetAgreementsResponse> {
@@ -206,19 +246,6 @@ export class AgreementService {
       agentUser.user,
       agentParty.id,
     );
-  }
-  private convertToBuyer(request: CreateBuyerRequest): Buyer {
-    const { coBuyers: requestCoBuyers, ...rest } = request;
-
-    const coBuyers: Buyer[] = requestCoBuyers.map((b) =>
-      this.convertToBuyer(b),
-    );
-
-    return {
-      id: randomUUID(),
-      coBuyers,
-      ...rest,
-    };
   }
 
   async initiateBuyerSigning(

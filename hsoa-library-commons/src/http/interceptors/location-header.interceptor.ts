@@ -19,6 +19,7 @@ export class LocationHeaderInterceptor implements NestInterceptor {
           const response = context.switchToHttp().getResponse<Response>();
           const location = `${this.baseUrl}/${data.id}`;
           response.header('Location', location);
+          return undefined;
         }
         return data;
       }),

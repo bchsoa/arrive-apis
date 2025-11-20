@@ -6,7 +6,7 @@ import {
   Param,
   Delete,
   HttpCode,
-  HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,6 +20,7 @@ import { CreateAgreementRequest } from './models/input/create-agreement.request'
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import {
@@ -37,18 +38,19 @@ export class AgreementController {
   ) {}
 
   @Post()
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(201)
+  @UseInterceptors(new LocationHeaderInterceptor('/api/v1/agreements'))
   @ApiOperation({
     summary: 'Create a new agreement',
     description: 'Creates a new agreement with buyer information',
   })
   @ApiResponse({
     status: 201,
-    description: 'Agreement created successfully',
-    type: CreateAgreementResponse,
+    description:
+      'Agreement created successfully. Location header contains the URL of the created resource.',
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
-  create(
+  async create(
     @Body() request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
     return this.agreementsService.create(request);
