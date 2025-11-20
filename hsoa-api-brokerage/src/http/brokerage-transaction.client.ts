@@ -25,7 +25,10 @@ export class BrokerageTransactionClient extends BrokerageTransactionOperations {
     request: CreateBrokerageTransactionRequest,
   ): Promise<CreateBrokerageTransactionResponse> {
     const response = await firstValueFrom(
-      this.http.post<void>(`${this.serviceUrl}/transactions`, request),
+      this.http.post<void>(
+        `${this.serviceUrl}/api/v1/brokerages/transactions`,
+        request,
+      ),
     );
 
     const location = response.headers['location'] as string | undefined;

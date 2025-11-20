@@ -39,16 +39,28 @@ export class CreateUserRequest {
   @IsNotEmpty()
   phone: string;
 
+  @ApiProperty({ description: 'Address' })
+  @IsNotEmpty()
+  address: string;
+
   @ApiProperty({ description: 'Source system' })
   @IsNotEmpty()
   sourceSystem: string;
 
-  @ApiProperty({ description: 'Whether the user is verified', required: false, default: false })
+  @ApiProperty({
+    description: 'Whether the user is verified',
+    required: false,
+    default: false,
+  })
   @IsOptional()
   @IsBoolean()
   verified?: boolean;
 
-  @ApiProperty({ description: 'Whether the user is enabled', required: false, default: true })
+  @ApiProperty({
+    description: 'Whether the user is enabled',
+    required: false,
+    default: true,
+  })
   @IsOptional()
   @IsBoolean()
   enabled?: boolean;

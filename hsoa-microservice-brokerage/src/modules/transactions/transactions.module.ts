@@ -5,6 +5,9 @@ import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import { BrokerageTransactionDocumentEntity } from './entities/transaction-document.entity';
+import { PartyEntity } from '../parties/entities/party.entity';
+import { AgentEntity } from '../agents/entities/agent.entity';
+import { AuthApiModule } from '@hsoa/hsoa-api-auth';
 
 @Module({
   imports: [
@@ -12,7 +15,10 @@ import { BrokerageTransactionDocumentEntity } from './entities/transaction-docum
       BrokerageTransactionEntity,
       BrokerageTransactionAgreementEntity,
       BrokerageTransactionDocumentEntity,
+      PartyEntity,
+      AgentEntity,
     ]),
+    AuthApiModule,
   ],
   controllers: [TransactionsController],
   providers: [TransactionsService],

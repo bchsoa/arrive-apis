@@ -8,12 +8,12 @@ export class Transaction {
   })
   id: string;
 
-  @ApiProperty({
+  /*@ApiProperty({
     description: 'List of parties involved in the transaction',
     type: () => [Party],
     isArray: true,
   })
-  parties: Party[];
+  parties: Party[];*/
 
   @ApiProperty({
     description: 'Property address for the transaction',
