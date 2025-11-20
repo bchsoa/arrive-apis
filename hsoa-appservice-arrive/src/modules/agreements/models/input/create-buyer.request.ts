@@ -84,4 +84,16 @@ export class CreateBuyerRequest {
   @ValidateNested({ each: true })
   @Type(() => CreateBuyerRequest)
   coBuyers: CreateBuyerRequest[];
+
+  get address(): string {
+    const parts = [this.addressOne];
+
+    if (this.addressTwo) {
+      parts.push(this.addressTwo);
+    }
+
+    parts.push(`${this.city}, ${this.state} ${this.postalCode}`);
+
+    return parts.join(', ');
+  }
 }

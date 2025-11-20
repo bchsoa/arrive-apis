@@ -847,6 +847,9 @@ importers:
 
   hsoa-microservice-brokerage:
     dependencies:
+      '@hsoa/hsoa-api-auth':
+        specifier: workspace:*
+        version: link:../hsoa-api-auth
       '@hsoa/hsoa-api-brokerage':
         specifier: workspace:*
         version: link:../hsoa-api-brokerage

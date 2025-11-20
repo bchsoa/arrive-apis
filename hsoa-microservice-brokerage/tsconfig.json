@@ -15,6 +15,7 @@
     "outDir": "./dist",
     "paths": {
       "@hsoa/hsoa-api-brokerage": ["../hsoa-api-brokerage/dist"],
+      "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"],
       "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"]
     },
     "baseUrl": "./",

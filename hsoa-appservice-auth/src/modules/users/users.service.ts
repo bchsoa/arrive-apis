@@ -9,6 +9,7 @@ import {
   GetUserResponse,
 } from '@hsoa/hsoa-api-auth';
 import { AuthUserEntity } from './entities/user.entity';
+import { UserProfileEntity } from './entities/user-profile.entity';
 import {
   convertUserEntity,
   convertUserEntities,
@@ -20,6 +21,8 @@ export class UsersService {
   constructor(
     @InjectRepository(AuthUserEntity)
     private userRepository: Repository<AuthUserEntity>,
+    @InjectRepository(UserProfileEntity)
+    private userProfileRepository: Repository<UserProfileEntity>,
   ) {}
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
@@ -40,6 +43,14 @@ export class UsersService {
 
     await this.userRepository.save(user);
 
+    // Create UserProfile
+    const userProfile = new UserProfileEntity();
+    userProfile.createdBy = 'system'; // TODO: Replace with actual user context
+    userProfile.user = user;
+    userProfile.address = request.address;
+
+    await this.userProfileRepository.save(userProfile);
+
     const response = new CreateUserResponse();
     response.id = user.id;
     return response;
@@ -53,10 +64,28 @@ export class UsersService {
   }
 
   async findOne(id: string): Promise<GetUserResponse> {
-    const user = await this.userRepository.findOne({ where: { id } });
+    const user = await this.userRepository.findOne({
+      where: { id },
+      relations: ['profile'],
+    });
 
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);
+    }
+
+    const response = new GetUserResponse();
+    response.user = convertUserEntity(user);
+    return response;
+  }
+
+  async findByEmail(email: string): Promise<GetUserResponse> {
+    const user = await this.userRepository.findOne({
+      where: { email },
+      relations: ['profile'],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with email ${email} not found`);
     }
 
     const response = new GetUserResponse();

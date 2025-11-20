@@ -1,5 +1,6 @@
-import { Column, Entity } from 'typeorm';
+import { Column, Entity, OneToOne } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
+import { UserProfileEntity } from './user-profile.entity';
 
 @Entity('auth_users')
 export class AuthUserEntity extends BaseEntity {
@@ -38,4 +39,7 @@ export class AuthUserEntity extends BaseEntity {
 
   @Column({ default: true })
   enabled: boolean;
+
+  @OneToOne(() => UserProfileEntity, (profile) => profile.user)
+  profile: UserProfileEntity;
 }

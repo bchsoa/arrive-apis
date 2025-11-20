@@ -1,16 +1,13 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
-import { Transaction } from './models/transaction.model';
-import { randomUUID } from 'node:crypto';
-import { Buyer } from './models/buyer.model';
-import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
 import {
   unhash,
   extractBuyerAndTransaction,
   withMicroserviceErrorHandling,
+  hash,
 } from '@hsoa/hsoa-library-commons';
 import {
   BrokerageTransactionClient,
@@ -22,15 +19,9 @@ import {
   Party as BrokerageParty,
   BrokerageTransaction,
   CreateBrokerageTransactionRequest,
-  CreateBrokerageTransactionResponse,
-  TransactionType,
+  CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
-import {
-  CreateUserRequest,
-  CreateUserResponse,
-  GetUserResponse,
-  UserClient,
-} from '@hsoa/hsoa-api-auth';
+import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 
 @Injectable()
@@ -39,44 +30,58 @@ export class AgreementService {
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly userClient: UserClient,
+    private readonly brokerageClient: BrokerageTransactionClient,
   ) {}
 
   async create(
     request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
-    // create a user
-    // create parties
-    // create transaction
-    //  - create transaction agreement
-    //  - create transaction document
+    const buyerRequest = new CreatePartyRequest();
 
-    const createUserRequest = new CreateUserRequest();
-    createUserRequest.firstName = request.buyer.firstName;
-    createUserRequest.lastName = request.buyer.lastName;
-    createUserRequest.email = request.buyer.email;
-    createUserRequest.phone = request.buyer.phone;
-    createUserRequest.username = request.buyer.email;
-    createUserRequest.password = 'temppassword';
-    createUserRequest.provider = 'local';
-    createUserRequest.sourceSystem = 'local';
-    const createUserResponse: CreateUserResponse =
-      await this.userClient.create(createUserRequest);
-
-    console.log(createUserResponse);
+    buyerRequest.firstName = request.buyer.firstName;
+    buyerRequest.lastName = request.buyer.lastName;
+    buyerRequest.email = request.buyer.email;
+    buyerRequest.phone = request.buyer.phone;
+    buyerRequest.address = request.buyer.address;
 
     const createTransactionRequest: CreateBrokerageTransactionRequest =
       new CreateBrokerageTransactionRequest();
-    createTransactionRequest.transactionType = TransactionType.SALE;
-    // createTransactionRequest.city = request.city;
 
-    const agreement = new CreateAgreementResponse();
-    const transaction = new Transaction();
-    transaction.id = randomUUID();
-    agreement.transaction = transaction;
+    createTransactionRequest.party = buyerRequest;
 
-    agreement.buyer = this.convertToBuyer(request.buyer);
+    createTransactionRequest.commission = request.commission;
+    createTransactionRequest.startDate = request.startDate;
+    createTransactionRequest.endDate = request.endDate;
+    createTransactionRequest.state = request.state;
 
-    return Promise.resolve(agreement);
+    const response = await this.brokerageClient.create(
+      createTransactionRequest,
+    );
+
+    if (!response || !response.id) {
+      throw new BadRequestException('Could not create Agreement');
+    }
+
+    // Fetch the created transaction with all its relationships
+    const transactionResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(response.id),
+        `Transaction with ID ${response.id} not found`,
+      );
+
+    // Build the full agreement data
+    const getAgreementResponse = await this.buildAgreementFromTransaction(
+      transactionResponse.transaction,
+    );
+
+    // Convert to CreateAgreementResponse
+    const createAgreementResponse = new CreateAgreementResponse();
+
+    createAgreementResponse.id = hash(
+      `buyerId:${getAgreementResponse.buyer.id}+transactionId:${transactionResponse.transaction.id}`,
+    );
+
+    return createAgreementResponse;
   }
 
   async findAll(): Promise<GetAgreementsResponse> {
@@ -231,19 +236,5 @@ export class AgreementService {
       agentUser.user,
       agentParty.id,
     );
-  }
-
-  private convertToBuyer(request: CreateBuyerRequest): Buyer {
-    const { coBuyers: requestCoBuyers, ...rest } = request;
-
-    const coBuyers: Buyer[] = requestCoBuyers.map((b) =>
-      this.convertToBuyer(b),
-    );
-
-    return {
-      id: randomUUID(),
-      coBuyers,
-      ...rest, // all other fields
-    };
   }
 }

@@ -1,3 +1,5 @@
+import { UserProfile } from './user-profile.model';
+
 export class User {
   id!: string;
   createdBy!: string;
@@ -17,4 +19,5 @@ export class User {
   sourceSystem!: string;
   verified!: boolean;
   enabled!: boolean;
+  profile?: UserProfile;
 }

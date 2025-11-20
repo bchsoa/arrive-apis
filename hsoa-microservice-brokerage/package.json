@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@hsoa/hsoa-api-brokerage": "workspace:*",
+    "@hsoa/hsoa-api-auth": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/config": "catalog:appservice",

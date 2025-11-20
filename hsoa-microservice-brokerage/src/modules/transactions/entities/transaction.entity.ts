@@ -5,7 +5,7 @@ import {
   TransactionType,
   PropertyType,
 } from '@hsoa/hsoa-api-brokerage';
-import { Column, Entity, JoinColumn, OneToMany, OneToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { AgentEntity } from '../../agents/entities/agent.entity';
 import { PartyEntity } from '../../parties/entities/party.entity';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
@@ -14,14 +14,14 @@ import { BrokerageTransactionDocumentEntity } from './transaction-document.entit
 
 @Entity('brokerage_transactions')
 export class BrokerageTransactionEntity extends BaseEntity {
-  @OneToOne(() => AgentEntity)
+  @ManyToOne(() => AgentEntity)
   @JoinColumn({
     name: 'buyer_agent_id',
     foreignKeyConstraintName: 'fk_agents_buyer_agent_id',
   })
   buyerAgent: AgentEntity;
 
-  @OneToOne(() => AgentEntity)
+  @ManyToOne(() => AgentEntity)
   @JoinColumn({
     name: 'seller_agent_id',
     foreignKeyConstraintName: 'fk_agents_seller_agent_id',
@@ -43,31 +43,31 @@ export class BrokerageTransactionEntity extends BaseEntity {
   )
   transactionDocuments: BrokerageTransactionDocumentEntity[];
 
-  @Column()
+  @Column({ nullable: true })
   title: string;
 
   @Column({ nullable: true })
   photo?: string;
 
-  @Column()
+  @Column({ nullable: true })
   streetDirectionPrefix: string;
 
-  @Column()
+  @Column({ nullable: true })
   streetName: string;
 
-  @Column()
+  @Column({ nullable: true })
   streetSuffix: string;
 
-  @Column()
+  @Column({ nullable: true })
   unitNumber: string;
 
-  @Column()
+  @Column({ nullable: true })
   city: string;
 
-  @Column()
+  @Column({ nullable: true })
   state: string;
 
-  @Column()
+  @Column({ nullable: true })
   postalCode: string;
 
   @Column({ type: 'timestamptz', nullable: true })
@@ -95,6 +95,7 @@ export class BrokerageTransactionEntity extends BaseEntity {
   @Column({
     type: 'enum',
     enum: PropertyType,
+    nullable: true,
   })
   propertyType: PropertyType;
 

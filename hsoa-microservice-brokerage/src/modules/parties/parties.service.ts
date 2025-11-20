@@ -24,7 +24,7 @@ export class PartiesService {
   async create(request: CreatePartyRequest): Promise<CreatePartyResponse> {
     const party = new PartyEntity();
     party.createdBy = 'system'; // TODO: Replace with actual user context
-    party.userId = request.userId;
+    // party.userId = request.userId;
     party.partyType = request.partyType;
     party.verified = request.verified ?? true;
     party.enabled = request.enabled ?? true;
