@@ -140,6 +140,41 @@ export class DocusignService {
     }
   }
 
+  async createResponsiveHtmlPreview(
+    envelopeId: string,
+    documentId: string = '1',
+  ): Promise<string> {
+    try {
+      const accessToken = await this.getAccessToken();
+      const userInfo = await this.getUserInfo(accessToken);
+      const accountId = userInfo.accounts[0].accountId;
+      const baseUri = userInfo.accounts[0].baseUri;
+
+      this.apiClient.setBasePath(`${baseUri}/restapi`);
+      this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
+
+      const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
+
+      // Create responsive HTML preview
+      const htmlDefinitions = new docusign.DocumentHtmlDefinition();
+      htmlDefinitions.documentId = documentId;
+
+      const result = await envelopesApi.createResponsiveHtmlPreview(
+        accountId,
+        envelopeId,
+        {
+          documentHtmlDefinition: htmlDefinitions,
+        },
+      );
+
+      return result.htmlDefinitions[0];
+    } catch (error) {
+      throw new Error(
+        `Failed to create responsive HTML preview: ${error.message}`,
+      );
+    }
+  }
+
   async getEnvelopeStatus(envelopeId: string): Promise<any> {
     try {
       const accessToken = await this.getAccessToken();

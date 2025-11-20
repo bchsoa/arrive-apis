@@ -28,6 +28,10 @@ import {
   DocusignTemplateListResponse,
 } from './models/output/docusign-template.response';
 import { DocusignTemplateService } from './services/docusign-template.service';
+<<<<<<< Updated upstream
+=======
+import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
+>>>>>>> Stashed changes
 import { SendLinkRequest } from './models/input/send-link.request';
 
 @ApiTags('Agreements')
@@ -201,5 +205,22 @@ export class AgreementController {
     @Param('templateId') templateId: string,
   ): Promise<DocusignTemplateResponse> {
     return this.docusignTemplateService.getTemplate(templateId);
+  }
+
+  @Get('docusign/preview/:envelopeId')
+  @ApiOperation({
+    summary: 'Get responsive HTML preview verisons of agreement documnet',
+  })
+  @ApiParam({ name: 'evelopeId', description: 'DocuSign Envelope ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'HTML preview generated successfully',
+    type: DocusignEnvelopePreviewResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Agreement not found' })
+  async getDocusignEvelopePreview(
+    @Param('evelopeId') envelopeId: string,
+  ): Promise<DocusignEnvelopePreviewResponse> {
+    return this.agreementsService.getAgreementPreview(envelopeId);
   }
 }

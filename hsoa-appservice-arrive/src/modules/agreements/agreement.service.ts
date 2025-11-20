@@ -26,6 +26,7 @@ import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 import { DocusignService } from './services/docusign.service';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
 
 @Injectable()
 export class AgreementService {
@@ -286,5 +287,19 @@ export class AgreementService {
       signerClientUserId: `agent-${agreementId}`,
       returnUrl,
     });
+  }
+
+  async getAgreementPreview(
+    envelopeId: string,
+  ): Promise<DocusignEnvelopePreviewResponse> {
+    this.logger.log(`Getting preview for envelopeId: ${envelopeId}`);
+
+    const htmlPreview =
+      await this.docusignService.createResponsiveHtmlPreview(envelopeId);
+
+    return {
+      envelopeId,
+      htmlPreview,
+    };
   }
 }
