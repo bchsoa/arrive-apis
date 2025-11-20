@@ -28,6 +28,7 @@ import {
   DocusignTemplateListResponse,
 } from './models/output/docusign-template.response';
 import { DocusignTemplateService } from './services/docusign-template.service';
+import { SendLinkRequest } from './models/input/send-link.request';
 
 @ApiTags('Agreements')
 @Controller('/api/v1/agreements')
@@ -54,6 +55,22 @@ export class AgreementController {
     @Body() request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
     return this.agreementsService.create(request);
+  }
+
+  @Post('send-link')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Send a link to the buyer',
+    description: 'Sends a link to the buyer so they can sign documents',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Link sent successfully',
+  })
+  @ApiBadRequestResponse({ description: 'Invalid input data' })
+  sendLink(@Body() request: SendLinkRequest): void {
+    // TODO send the link when the messaging service exists
+    console.log(request); // remove me
   }
 
   @Get()
