@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AgreementController } from './agreement.controller';
 import { AgreementService } from './agreement.service';
+import { DocusignTemplateService } from './services/docusign-template.service';
 import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 
@@ -15,6 +16,11 @@ describe('AgreementController', () => {
     remove: jest.fn(),
   };
 
+  const mockDocusignTemplateService = {
+    listTemplates: jest.fn(),
+    getTemplate: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AgreementController],
@@ -22,6 +28,10 @@ describe('AgreementController', () => {
         {
           provide: AgreementService,
           useValue: mockAgreementService,
+        },
+        {
+          provide: DocusignTemplateService,
+          useValue: mockDocusignTemplateService,
         },
       ],
     }).compile();

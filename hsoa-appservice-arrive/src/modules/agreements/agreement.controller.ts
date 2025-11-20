@@ -20,11 +20,21 @@ import { CreateAgreementRequest } from './models/input/create-agreement.request'
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
+import { InitiateESignRequest } from './models/input/initiate-esign.request';
+import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import {
+  DocusignTemplateResponse,
+  DocusignTemplateListResponse,
+} from './models/output/docusign-template.response';
+import { DocusignTemplateService } from './services/docusign-template.service';
 
 @ApiTags('Agreements')
 @Controller('/api/v1/agreements')
 export class AgreementController {
-  constructor(private readonly agreementsService: AgreementService) {}
+  constructor(
+    private readonly agreementsService: AgreementService,
+    private readonly docusignTemplateService: DocusignTemplateService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -98,5 +108,79 @@ export class AgreementController {
   })
   remove(@Param('id') id: string) {
     return this.agreementsService.remove(+id);
+  }
+
+  @Post(':id/esign/buyer/initiate')
+  @ApiOperation({ summary: 'Initiate DocuSign embedded signing for buyer' })
+  @ApiParam({ name: 'id', description: 'Agreement ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Signing session created successfully',
+    type: DocusignSessionResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Agreement not found' })
+  async initiateBuyerSigning(
+    @Param('id') agreementId: string,
+    @Body() request: InitiateESignRequest,
+  ): Promise<DocusignSessionResponse> {
+    const buyerEmail = 'buyer@example.com';
+    const buyerName = 'John Buyer';
+
+    return this.agreementsService.initiateBuyerSigning(
+      agreementId,
+      buyerEmail,
+      buyerName,
+      request.returnUrl,
+    );
+  }
+
+  @Post(':id/esign/agent/initiate')
+  @ApiOperation({ summary: 'Initiate DocuSign embedded signing for agent' })
+  @ApiParam({ name: 'id', description: 'Agreement ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Signing session created successfully',
+    type: DocusignSessionResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Agreement not found' })
+  async initiateAgentSigning(
+    @Param('id') agreementId: string,
+    @Body() request: InitiateESignRequest,
+  ): Promise<DocusignSessionResponse> {
+    const agentEmail = 'agent@example.com';
+    const agentName = 'Jane Agent';
+
+    return this.agreementsService.initiateAgentSigning(
+      agreementId,
+      agentEmail,
+      agentName,
+      request.returnUrl,
+    );
+  }
+
+  @Get('docusign/templates')
+  @ApiOperation({ summary: 'List all DocuSign templates' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of available DocuSign templates',
+    type: [DocusignTemplateListResponse],
+  })
+  async listDocusignTemplates(): Promise<DocusignTemplateListResponse[]> {
+    return this.docusignTemplateService.listTemplates();
+  }
+
+  @Get('docusign/templates/:templateId')
+  @ApiOperation({ summary: 'Get details of a specific DocuSign template' })
+  @ApiParam({ name: 'templateId', description: 'DocuSign Template ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Template details',
+    type: DocusignTemplateResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  async getDocusignTemplate(
+    @Param('templateId') templateId: string,
+  ): Promise<DocusignTemplateResponse> {
+    return this.docusignTemplateService.getTemplate(templateId);
   }
 }
