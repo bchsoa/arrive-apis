@@ -65,7 +65,7 @@ export class AgreementService {
     createTransactionRequest.endDate = request.endDate;
     createTransactionRequest.state = request.state;
 
-    const response = await this.brokerageClient.create(
+    const response = await this.transactionClient.create(
       createTransactionRequest,
     );
 
