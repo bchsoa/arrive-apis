@@ -50,7 +50,6 @@ export class TransactionsService {
       );
       buyerUserId = existingUser.user.id;
     } catch (error) {
-      console.log(error); // remove this later
       // User doesn't exist, create new user in auth.users
       const createUserRequest = new CreateUserRequest();
       createUserRequest.provider = 'local';
