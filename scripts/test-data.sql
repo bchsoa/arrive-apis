@@ -221,6 +221,165 @@ INSERT INTO auth.auth_users (
 );
 
 -- ============================================================================
+-- 1b. Create User Profiles for all 10 Users
+-- Each user gets a profile with an address
+-- ============================================================================
+
+INSERT INTO auth.user_profiles (
+  id,
+  user_id,
+  address,
+  preferred_username,
+  gender,
+  birthday,
+  locale,
+  created_by,
+  created_at,
+  updated_at,
+  deleted
+) VALUES
+-- Profile for John Smith
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f1',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f1',  -- John Smith
+  '456 Riverside Drive, Portland, OR 97205',
+  'jsmith',
+  'male',
+  '1985-03-15',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Sarah Johnson
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f2',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f2',  -- Sarah Johnson
+  '789 Sunset Boulevard, Seattle, WA 98105',
+  'sjohnson',
+  'female',
+  '1990-07-22',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Michael Williams
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f3',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f3',  -- Michael Williams
+  '123 University Street, Eugene, OR 97403',
+  'mwilliams',
+  'male',
+  '1988-11-08',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Emily Brown
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f4',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f4',  -- Emily Brown
+  '321 Capitol Way, Salem, OR 97302',
+  'ebrown',
+  'female',
+  '1992-05-30',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for David Jones
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f5',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f5',  -- David Jones
+  '654 Mountain View Road, Bend, OR 97702',
+  'djones',
+  'male',
+  '1980-09-12',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Amanda Garcia (Agent)
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f6',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Amanda Garcia
+  '100 Pearl District Ave, Portland, OR 97209',
+  'agarcia',
+  'female',
+  '1987-01-25',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Robert Martinez (Agent)
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f7',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
+  '200 Downtown Plaza, Portland, OR 97201',
+  'rmartinez',
+  'male',
+  '1982-04-18',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Lisa Rodriguez (Agent)
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f8',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Lisa Rodriguez
+  '350 Waterfront Park Way, Seattle, WA 98101',
+  'lrodriguez',
+  'female',
+  '1991-12-05',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for James Davis (Agent)
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f9',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
+  '425 Lake Oswego Drive, Lake Oswego, OR 97034',
+  'jdavis',
+  'male',
+  '1979-08-28',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Karen Miller (Agent)
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f0',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Karen Miller
+  '550 West Hills Boulevard, Portland, OR 97221',
+  'kmiller',
+  'female',
+  '1984-06-10',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+);
+
+-- ============================================================================
 -- 2. Create 5 Agents in brokerage schema (linked to users 6-10)
 -- ============================================================================
 
@@ -888,6 +1047,10 @@ INSERT INTO brokerage.brokerage_transaction_documents (
 -- 10 Users:
 --   - Users 1-5: Buyers (John Smith, Sarah Johnson, Michael Williams, Emily Brown, David Jones)
 --   - Users 6-10: Agents (Amanda Garcia, Robert Martinez, Lisa Rodriguez, James Davis, Karen Miller)
+--
+-- 10 User Profiles (one per user):
+--   - Each profile includes an address matching the user's general location
+--   - Profiles include preferred_username, gender, birthday, and locale
 --
 -- 5 Agents (linked to users 6-10):
 --   - Each agent has their own agent record
