@@ -28,6 +28,7 @@
     "debug:auth": "pnpm --filter hsoa-appservice-auth run start:debug",
     "debug:brokerage": "pnpm --filter hsoa-microservice-brokerage run start:debug",
     "debug:consumer": "pnpm --filter hsoa-microservice-consumer run start:debug",
+    "debug:messaging": "pnpm --filter hsoa-microservice-messaging run start:debug",
     "hash": "ts-node scripts/generate-hash.ts"
   },
   "dependencies": {
