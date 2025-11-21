@@ -1,7 +1,12 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
+<<<<<<<< HEAD:hsoa-microservice-brokerage/src/db/migrations/1763719416092-db-init.ts
+export class DbInit1763719416092 implements MigrationInterface {
+    name = 'DbInit1763719416092'
+========
 export class DbInit1763751987103 implements MigrationInterface {
     name = 'DbInit1763751987103'
+>>>>>>>> develop:hsoa-microservice-brokerage/src/db/migrations/1763751987103-db-init.ts
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`CREATE TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum" AS ENUM('PENDING', 'ACTIVE', 'UNDER_CONTRACT', 'CLOSED', 'CANCELLED', 'EXPIRED')`);

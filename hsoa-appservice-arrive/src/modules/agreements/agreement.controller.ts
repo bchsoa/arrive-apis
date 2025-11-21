@@ -7,7 +7,9 @@ import {
   Delete,
   HttpCode,
   UseInterceptors,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -28,6 +30,7 @@ import {
   DocusignTemplateListResponse,
 } from './models/output/docusign-template.response';
 import { DocusignTemplateService } from './services/docusign-template.service';
+import { CreateDraftPreviewRequest } from './models/input/create-draft-preview.request';
 import { SendLinkRequest } from './models/input/send-link.request';
 
 @ApiTags('Agreements')
@@ -201,5 +204,66 @@ export class AgreementController {
     @Param('templateId') templateId: string,
   ): Promise<DocusignTemplateResponse> {
     return this.docusignTemplateService.getTemplate(templateId);
+  }
+
+  @Post('docusign/preview-draft')
+  @ApiOperation({
+    summary: 'Create draft envelope and get preview info',
+    description:
+      'Creates a draft DocuSign envelope and returns the envelope ID for PDF preview',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Draft created successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        envelopeId: { type: 'string' },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: 'Invalid request' })
+  async createDraftPreview(
+    @Body() request: CreateDraftPreviewRequest,
+  ): Promise<{ envelopeId: string }> {
+    return this.agreementsService.createDraftPreview(request);
+  }
+
+  @Get('docusign/preview/:envelopeId/pdf')
+  @ApiOperation({
+    summary: 'Get PDF preview of draft envelope',
+    description: 'Returns the PDF document for the given envelope ID',
+  })
+  @ApiParam({
+    name: 'envelopeId',
+    description: 'DocuSign Envelope ID',
+    example: 'abc123-def456-ghi789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'PDF document',
+    content: {
+      'application/pdf': {
+        schema: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'Envelope not found' })
+  async getPreviewPdf(
+    @Param('envelopeId') envelopeId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const pdfBuffer =
+      await this.agreementsService.getEnvelopeDocument(envelopeId);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'inline; filename="agreement-preview.pdf"',
+    );
+    res.send(pdfBuffer);
   }
 }
