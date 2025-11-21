@@ -102,6 +102,8 @@ export class AgreementService {
       `buyerId:${getAgreementResponse.buyer.id}+transactionId:${transactionResponse.transaction.id}`,
     );
 
+    await this.sendLink(createAgreementResponse.id);
+
     return createAgreementResponse;
   }
 
@@ -127,8 +129,10 @@ export class AgreementService {
         );
       }
     }
+
     const response = new GetAgreementsResponse();
     response.agreements = agreements;
+
     return response;
   }
 
