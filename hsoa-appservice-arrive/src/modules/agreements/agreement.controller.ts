@@ -7,6 +7,7 @@ import {
   Delete,
   HttpCode,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -14,13 +15,14 @@ import {
   ApiResponse,
   ApiParam,
   ApiBadRequestResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
-import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
+import { LocationHeaderInterceptor, JwtAuthGuard } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import {
@@ -31,6 +33,8 @@ import { DocusignTemplateService } from './services/docusign-template.service';
 import { SendLinkRequest } from './models/input/send-link.request';
 
 @ApiTags('Agreements')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('/api/v1/agreements')
 export class AgreementController {
   constructor(

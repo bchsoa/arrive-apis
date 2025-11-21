@@ -14,7 +14,9 @@
     "baseUrl": ".",
     "paths": {
       "@hsoa/hsoa-library-commons": ["hsoa-library-commons/dist"],
-      "@hsoa/hsoa-library-commons/*": ["hsoa-library-commons/dist/*"]
+      "@hsoa/hsoa-library-commons/*": ["hsoa-library-commons/dist/*"],
+      "@hsoa/hsoa-library-config": ["hsoa-library-config/dist"],
+      "@hsoa/hsoa-library-config/*": ["hsoa-library-config/dist/*"]
     }
   },
   "exclude": ["node_modules", "**/dist", "**/node_modules"]
