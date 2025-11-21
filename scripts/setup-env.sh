@@ -58,9 +58,9 @@ setup_env "$ROOT_DIR/templates/appservice.env.tpl" "$ROOT_DIR/hsoa-appservice-ar
 setup_env "$ROOT_DIR/templates/appservice.env.tpl" "$ROOT_DIR/hsoa-appservice-auth/.env" "3001"
 
 # 3. hsoa-microservice-brokerage
-setup_env "$ROOT_DIR/templates/microservice.env.tpl" "$ROOT_DIR/hsoa-microservice-brokerage/.env" "3100"
+setup_env "$ROOT_DIR/templates/microservice.env.tpl" "$ROOT_DIR/hsoa-microservice-brokerage/.env" "3002"
 
 # 4. hsoa-microservice-consumer
-setup_env "$ROOT_DIR/templates/microservice.env.tpl" "$ROOT_DIR/hsoa-microservice-consumer/.env" "3101"
+setup_env "$ROOT_DIR/templates/microservice.env.tpl" "$ROOT_DIR/hsoa-microservice-consumer/.env" "3003"
 
 echo "Environment setup complete."
