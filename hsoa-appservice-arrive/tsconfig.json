@@ -18,7 +18,8 @@
       "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"],
       "@hsoa/hsoa-library-config": ["../hsoa-library-config/dist"],
       "@hsoa/hsoa-api-brokerage": ["../hsoa-api-brokerage/dist"],
-      "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"]
+      "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"],
+      "@hsoa/hsoa-api-messaging": ["../hsoa-api-messaging/dist"]
     },
     "incremental": true,
     "skipLibCheck": true,

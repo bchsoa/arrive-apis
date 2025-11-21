@@ -23,6 +23,13 @@ import {
   CreateBrokerageTransactionRequest,
   CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
+import {
+  EmailClient,
+  SendEmailTemplateRequest,
+  EmailRecipientModel,
+  SendEmailResponse,
+  EmailTemplate,
+} from '@hsoa/hsoa-api-messaging';
 import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 import { DocusignService } from './services/docusign.service';
@@ -40,6 +47,7 @@ export class AgreementService {
     private readonly userClient: UserClient,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
+    private readonly emailClient: EmailClient,
   ) {
     this.baaTemplateId = this.configService.get<string>(
       'docusign.baaTemplateId',
@@ -196,6 +204,39 @@ export class AgreementService {
 
   remove(id: number) {
     return `This action removes a #${id} agreement`;
+  }
+
+  async sendLink(hashedId: string): Promise<void> {
+    console.log(hashedId);
+    const expandedId = extractBuyerAndTransaction(unhash(hashedId));
+
+    const transaction = await this.transactionClient.findOne(expandedId[1]);
+    const agreement = await this.buildAgreementFromTransaction(
+      transaction.transaction,
+    );
+
+    const recipient = new EmailRecipientModel();
+    recipient.firstName = agreement.buyer.firstName;
+    recipient.lastName = agreement.buyer.lastName;
+    recipient.emailAddress = agreement.buyer.email;
+    recipient.partyId = agreement.buyer.id;
+
+    const sender = new EmailRecipientModel();
+    sender.firstName = agreement.agent.firstName;
+    sender.lastName = agreement.agent.lastName;
+    sender.emailAddress = agreement.agent.email;
+
+    const sendEmailRequest = new SendEmailTemplateRequest();
+    sendEmailRequest.recipient = recipient;
+    sendEmailRequest.sender = sender;
+    sendEmailRequest.template = EmailTemplate.BUYER_ARRIVE_APP_LINK;
+    sendEmailRequest.data = {
+      url: `http://localhost:61823/#/${hashedId}`,
+    };
+
+    const res: SendEmailResponse =
+      await this.emailClient.sendEmailTemplate(sendEmailRequest);
+    console.log(res);
   }
 
   private async buildAgreementFromTransaction(

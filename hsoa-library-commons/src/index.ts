@@ -5,3 +5,4 @@ export * from './http/interceptors/location-header.interceptor';
 export * from './http/errors/microservice-error.handler';
 export * from './utils/encoding.utils';
 export * from './utils/id-extraction.utils';
+export * from './utils/file.utils';

@@ -7,12 +7,14 @@ import { DocusignTemplateService } from './services/docusign-template.service';
 import docusignConfig from '../../config/docusign.config';
 import { BrokerageApiModule } from '@hsoa/hsoa-api-brokerage';
 import { AuthApiModule } from '@hsoa/hsoa-api-auth';
+import { MessagingApiModule } from '@hsoa/hsoa-api-messaging';
 
 @Module({
   imports: [
     ConfigModule.forFeature(docusignConfig),
     BrokerageApiModule,
     AuthApiModule,
+    MessagingApiModule,
   ],
   controllers: [AgreementController],
   providers: [AgreementService, DocusignService, DocusignTemplateService],
