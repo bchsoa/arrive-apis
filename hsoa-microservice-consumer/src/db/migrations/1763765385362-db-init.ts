@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class DbInit1763762031068 implements MigrationInterface {
-    name = 'DbInit1763762031068'
+export class DbInit1763765385362 implements MigrationInterface {
+    name = 'DbInit1763765385362'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`CREATE TABLE "consumer"."client_transactions" ("id" uuid NOT NULL, "created_by" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "deleted" boolean NOT NULL DEFAULT false, "global_transaction_id" character varying NOT NULL, "client_id" uuid, CONSTRAINT "PK_affbc9a9a22aa18f40b1bf7a9b3" PRIMARY KEY ("id"))`);

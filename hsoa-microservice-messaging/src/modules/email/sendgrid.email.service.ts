@@ -5,6 +5,7 @@ import { fileTypeFromFile } from 'file-type';
 import { SendEmailRequest, SendEmailResponse } from '@hsoa/hsoa-api-messaging';
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
 import { SendGridAttachment } from '../../models/send-grid-attachment.model';
+import { randomUUID } from 'crypto';
 
 //https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send
 
@@ -15,6 +16,7 @@ import { SendGridAttachment } from '../../models/send-grid-attachment.model';
 export class SendgridEmailService {
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
+    response.id = randomUUID();
     const apiKey: string | undefined = process.env.SENDGRID_API_KEY;
     if (!apiKey) {
       throw new Error('SENDGRID_API_KEY is not defined in the configuration');
