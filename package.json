@@ -31,6 +31,7 @@
     "hash": "ts-node scripts/generate-hash.ts"
   },
   "dependencies": {
-    "ts-node": "^10.9.2"
+    "ts-node": "^10.9.2",
+    "@nestjs/mapped-types": "*"
   }
 }

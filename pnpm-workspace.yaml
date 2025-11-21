@@ -13,6 +13,7 @@ catalogs:
     rxjs: ^7.8.1
     uuid: ^13.0.0
     uuidv7: ^1.0.2
+    file-type: ^21.1.0
 
   # Development dependencies (shared across all projects)
   dev:
