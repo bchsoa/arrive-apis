@@ -68,9 +68,9 @@ export class AgreementController {
     description: 'Link sent successfully',
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
-  sendLink(@Body() request: SendLinkRequest): void {
-    // TODO send the link when the messaging service exists
-    console.log(request); // remove me
+  async sendLink(@Body() request: SendLinkRequest): Promise<void> {
+    const res = await this.agreementsService.sendLink(request.id);
+    console.log(res);
   }
 
   @Get()

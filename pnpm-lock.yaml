@@ -529,6 +529,9 @@ importers:
       '@hsoa/hsoa-api-brokerage':
         specifier: workspace:*
         version: link:../hsoa-api-brokerage
+      '@hsoa/hsoa-api-messaging':
+        specifier: workspace:*
+        version: link:../hsoa-api-messaging
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons
