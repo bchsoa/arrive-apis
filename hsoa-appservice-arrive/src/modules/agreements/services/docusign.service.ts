@@ -140,6 +140,73 @@ export class DocusignService {
     }
   }
 
+  async createDraftEnvelope(options: CreateEnvelopeOptions): Promise<string> {
+    try {
+      const accessToken = await this.getAccessToken();
+      const userInfo = await this.getUserInfo(accessToken);
+      const accountId = userInfo.accounts[0].accountId;
+      const baseUri = userInfo.accounts[0].baseUri;
+
+      this.apiClient.setBasePath(`${baseUri}/restapi`);
+      this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
+
+      const envelopeDefinition = new docusign.EnvelopeDefinition();
+      envelopeDefinition.emailSubject = 'Buyer Agency Agreement - Draft';
+      envelopeDefinition.status = 'created'; // Draft status
+      envelopeDefinition.templateId = options.templateId;
+
+      const templateRole = new docusign.TemplateRole();
+      templateRole.email = options.signerEmail;
+      templateRole.name = options.signerName;
+      templateRole.roleName = options.roleName;
+
+      envelopeDefinition.templateRoles = [templateRole];
+
+      const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
+      const envelopeResults = await envelopesApi.createEnvelope(accountId, {
+        envelopeDefinition,
+      });
+
+      return envelopeResults.envelopeId;
+    } catch (error) {
+      throw new Error(`Failed to create draft envelope: ${error.message}`);
+    }
+  }
+
+  async updateDraftEnvelope(
+    envelopeId: string,
+    signerName: string,
+    signerEmail: string,
+  ): Promise<void> {
+    try {
+      const accessToken = await this.getAccessToken();
+      const userInfo = await this.getUserInfo(accessToken);
+      const accountId = userInfo.accounts[0].accountId;
+      const baseUri = userInfo.accounts[0].baseUri;
+
+      this.apiClient.setBasePath(`${baseUri}/restapi`);
+      this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
+
+      const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
+
+      // Update recipient information
+      const signer = new docusign.Signer();
+      signer.email = signerEmail;
+      signer.name = signerName;
+      signer.recipientId = '1';
+      signer.roleName = 'Buyer 1';
+
+      const recipients = new docusign.Recipients();
+      recipients.signers = [signer];
+
+      await envelopesApi.updateRecipients(accountId, envelopeId, {
+        recipients,
+      });
+    } catch (error) {
+      throw new Error(`Failed to update draft envelope: ${error.message}`);
+    }
+  }
+
   async createResponsiveHtmlPreview(
     envelopeId: string,
     documentId: string = '1',
@@ -196,7 +263,7 @@ export class DocusignService {
 
   async getDocument(
     envelopeId: string,
-    documentId: string = '1',
+    documentId: string = 'combined',
   ): Promise<Buffer> {
     try {
       const accessToken = await this.getAccessToken();
@@ -208,15 +275,20 @@ export class DocusignService {
       this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
 
       const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
+
+      // Use 'combined' to get all documents as a single PDF
+      // Correct parameter order: accountId, envelopeId, documentId
       const document = await envelopesApi.getDocument(
         accountId,
-        documentId,
         envelopeId,
+        documentId,
       );
 
       return Buffer.from(document);
     } catch (error) {
-      throw new Error(`Failed to download document: ${error.message}`);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to download document: ${errorMessage}`);
     }
   }
 }
