@@ -3,3 +3,4 @@
 # Current assignments: arrive=3000, auth=3001
 # Set this to the next available port number
 PORT=3002
+DOCUSIGN_BAA_TEMPLATE_ID=1
