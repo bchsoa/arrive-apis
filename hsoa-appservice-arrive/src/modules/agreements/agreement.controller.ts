@@ -146,12 +146,12 @@ export class AgreementController {
     @Body() request: InitiateESignRequest,
   ): Promise<DocusignSessionResponse> {
     const buyerEmail = 'buyer@example.com';
-    const buyerName = 'John Buyer';
 
     return this.agreementsService.initiateBuyerSigning(
       agreementId,
       buyerEmail,
-      buyerName,
+      request.firstName,
+      request.lastName,
       request.returnUrl,
     );
   }
