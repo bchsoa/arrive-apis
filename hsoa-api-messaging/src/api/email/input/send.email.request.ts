@@ -71,4 +71,12 @@ export class SendEmailRequest {
   })
   @IsOptional()
   partyId?: string;
+
+  @ApiProperty({
+    description: 'Disable click tracking for links in this email',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  disableClickTracking?: boolean;
 }

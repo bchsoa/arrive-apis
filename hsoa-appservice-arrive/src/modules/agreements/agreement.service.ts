@@ -235,7 +235,7 @@ export class AgreementService {
     sendEmailRequest.sender = sender;
     sendEmailRequest.template = EmailTemplate.BUYER_ARRIVE_APP_LINK;
     sendEmailRequest.data = {
-      url: `http://localhost::59334/#/${hashedId}`,
+      url: `http://localhost:59335/#/${hashedId}`,
     };
 
     const res: SendEmailResponse =
