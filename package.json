@@ -21,6 +21,14 @@
     "dev:auth": "pnpm --filter hsoa-appservice-auth run start:dev",
     "dev:brokerage": "pnpm --filter hsoa-microservice-brokerage run start:dev",
     "dev:consumer": "pnpm --filter hsoa-microservice-consumer run start:dev",
+    "debug:all": "pnpm --filter 'hsoa-appservice-*' --filter 'hsoa-microservice-*' --parallel run start:debug",
+    "debug:appservices": "pnpm --filter 'hsoa-appservice-*' --parallel run start:debug",
+    "debug:microservices": "pnpm --filter 'hsoa-microservice-*' --parallel run start:debug",
+    "debug:arrive": "pnpm --filter hsoa-appservice-arrive run start:debug",
+    "debug:auth": "pnpm --filter hsoa-appservice-auth run start:debug",
+    "debug:brokerage": "pnpm --filter hsoa-microservice-brokerage run start:debug",
+    "debug:consumer": "pnpm --filter hsoa-microservice-consumer run start:debug",
+    "debug:messaging": "pnpm --filter hsoa-microservice-messaging run start:debug",
     "setup:env": "chmod +x scripts/setup-env.sh && ./scripts/setup-env.sh",
     "kill:ports": "bash scripts/kill-ports.sh",
     "reset:local": "bash scripts/reset-database-auto.sh",
@@ -29,6 +37,7 @@
     "hash": "ts-node scripts/generate-hash.ts"
   },
   "dependencies": {
-    "ts-node": "^10.9.2"
+    "ts-node": "^10.9.2",
+    "@nestjs/mapped-types": "*"
   }
 }

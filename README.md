@@ -287,6 +287,68 @@ pnpm dev:auth
 pnpm dev:brokerage
 ```
 
+### Debugging Services
+
+Each service has a dedicated debug port to allow debugging multiple services simultaneously.
+
+#### Debug Port Assignments
+
+| Service | Debug Port | Command |
+|---------|------------|---------|
+| hsoa-appservice-arrive | 9229 | `pnpm debug:arrive` |
+| hsoa-appservice-auth | 9230 | `pnpm debug:auth` |
+| hsoa-microservice-brokerage | 9231 | `pnpm debug:brokerage` |
+| hsoa-microservice-consumer | 9232 | `pnpm debug:consumer` |
+
+#### Starting Services in Debug Mode
+
+**Start all services in debug mode:**
+```bash
+pnpm debug:all
+```
+
+**Start all appservices in debug mode:**
+```bash
+pnpm debug:appservices
+```
+
+**Start all microservices in debug mode:**
+```bash
+pnpm debug:microservices
+```
+
+**Start individual services in debug mode:**
+```bash
+pnpm debug:arrive      # Debug on port 9229
+pnpm debug:auth        # Debug on port 9230
+pnpm debug:brokerage   # Debug on port 9231
+pnpm debug:consumer    # Debug on port 9232
+```
+
+#### Attaching IntelliJ IDEA Debugger
+
+1. **Create a debug configuration:**
+   - Go to **Run > Edit Configurations...**
+   - Click **+** and select **Attach to Node.js/Chrome**
+   - Configure:
+     - **Name**: Give it a descriptive name (e.g., "Debug: Arrive")
+     - **Host**: `localhost`
+     - **Port**: The debug port for the service (e.g., `9229` for arrive)
+   - Click **OK**
+
+2. **Start debugging:**
+   - Start the service in debug mode (e.g., `pnpm debug:arrive`)
+   - Select your debug configuration from the dropdown
+   - Click the **Debug** button (bug icon) or press `Shift+F9`
+   - You should see "Debugger attached" in the terminal
+
+3. **Debugging multiple services:**
+   - Create a separate debug configuration for each service/port
+   - Optionally, create a **Compound** run configuration:
+     - Click **+** and select **Compound**
+     - Add all your individual debug configurations
+     - This allows attaching to multiple services with one click
+
 #### Notes
 - If Grafana is running on the machine, npm run commands must specify PORT=3001
 ` PORT=3001 npm run start:dev `

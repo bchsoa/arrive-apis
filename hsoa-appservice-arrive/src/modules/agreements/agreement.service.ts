@@ -1,6 +1,7 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { CreateDraftPreviewRequest } from './models/input/create-draft-preview.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
@@ -22,10 +23,18 @@ import {
   CreateBrokerageTransactionRequest,
   CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
+import {
+  EmailClient,
+  SendEmailTemplateRequest,
+  EmailRecipientModel,
+  SendEmailResponse,
+  EmailTemplate,
+} from '@hsoa/hsoa-api-messaging';
 import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 import { DocusignService } from './services/docusign.service';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
 
 @Injectable()
 export class AgreementService {
@@ -38,6 +47,7 @@ export class AgreementService {
     private readonly userClient: UserClient,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
+    private readonly emailClient: EmailClient,
   ) {
     this.baaTemplateId = this.configService.get<string>(
       'docusign.baaTemplateId',
@@ -92,6 +102,8 @@ export class AgreementService {
       `buyerId:${getAgreementResponse.buyer.id}+transactionId:${transactionResponse.transaction.id}`,
     );
 
+    await this.sendLink(createAgreementResponse.id);
+
     return createAgreementResponse;
   }
 
@@ -117,8 +129,10 @@ export class AgreementService {
         );
       }
     }
+
     const response = new GetAgreementsResponse();
     response.agreements = agreements;
+
     return response;
   }
 
@@ -196,6 +210,39 @@ export class AgreementService {
     return `This action removes a #${id} agreement`;
   }
 
+  async sendLink(hashedId: string): Promise<void> {
+    console.log(hashedId);
+    const expandedId = extractBuyerAndTransaction(unhash(hashedId));
+
+    const transaction = await this.transactionClient.findOne(expandedId[1]);
+    const agreement = await this.buildAgreementFromTransaction(
+      transaction.transaction,
+    );
+
+    const recipient = new EmailRecipientModel();
+    recipient.firstName = agreement.buyer.firstName;
+    recipient.lastName = agreement.buyer.lastName;
+    recipient.emailAddress = agreement.buyer.email;
+    recipient.partyId = agreement.buyer.id;
+
+    const sender = new EmailRecipientModel();
+    sender.firstName = agreement.agent.firstName;
+    sender.lastName = agreement.agent.lastName;
+    sender.emailAddress = agreement.agent.email;
+
+    const sendEmailRequest = new SendEmailTemplateRequest();
+    sendEmailRequest.recipient = recipient;
+    sendEmailRequest.sender = sender;
+    sendEmailRequest.template = EmailTemplate.BUYER_ARRIVE_APP_LINK;
+    sendEmailRequest.data = {
+      url: `http://localhost:59335/#/${hashedId}`,
+    };
+
+    const res: SendEmailResponse =
+      await this.emailClient.sendEmailTemplate(sendEmailRequest);
+    console.log(res);
+  }
+
   private async buildAgreementFromTransaction(
     transaction: BrokerageTransaction,
   ): Promise<GetAgreementResponse> {
@@ -251,7 +298,8 @@ export class AgreementService {
   async initiateBuyerSigning(
     agreementId: string,
     buyerEmail: string,
-    buyerName: string,
+    firstName: string,
+    lastName: string,
     returnUrl: string,
   ): Promise<DocusignSessionResponse> {
     this.logger.log(
@@ -262,9 +310,11 @@ export class AgreementService {
       templateId: this.baaTemplateId,
       roleName: 'Buyer 1',
       signerEmail: buyerEmail,
-      signerName: buyerName,
+      signerName: `${firstName} ${lastName}`,
       signerClientUserId: `buyer-${agreementId}`,
       returnUrl,
+      firstName,
+      lastName,
     });
   }
 
@@ -286,5 +336,87 @@ export class AgreementService {
       signerClientUserId: `agent-${agreementId}`,
       returnUrl,
     });
+  }
+
+  async getAgreementPreview(
+    envelopeId: string,
+  ): Promise<DocusignEnvelopePreviewResponse> {
+    this.logger.log(`Getting preview for envelopeId: ${envelopeId}`);
+
+    const htmlPreview =
+      await this.docusignService.createResponsiveHtmlPreview(envelopeId);
+
+    return {
+      envelopeId,
+      htmlPreview,
+    };
+  }
+
+  async createDraftPreview(
+    request: CreateDraftPreviewRequest,
+  ): Promise<{ envelopeId: string }> {
+    const { buyerName, lastName, buyerEmail, existingEnvelopeId, dataChanged } =
+      request;
+
+    const fullName = `${buyerName} ${lastName}`.trim();
+
+    this.logger.log(
+      `Draft preview for: ${fullName} (${buyerEmail}), existing: ${existingEnvelopeId}, changed: ${dataChanged}`,
+    );
+
+    let envelopeId: string;
+
+    if (existingEnvelopeId) {
+      if (dataChanged) {
+        // Data changed - update existing draft
+        try {
+          await this.docusignService.updateDraftEnvelope(
+            existingEnvelopeId,
+            fullName,
+            buyerEmail,
+          );
+          envelopeId = existingEnvelopeId;
+          this.logger.log(`Updated draft envelope: ${envelopeId}`);
+        } catch (error) {
+          // Update failed, create new
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
+          this.logger.warn(
+            `Could not update envelope, creating new: ${errorMessage}`,
+          );
+          envelopeId = await this.docusignService.createDraftEnvelope({
+            templateId: this.baaTemplateId,
+            roleName: 'Buyer 1',
+            signerEmail: buyerEmail,
+            signerName: fullName,
+            signerClientUserId: `buyer-draft-${Date.now()}`,
+            returnUrl: '',
+          });
+          this.logger.log(`Created new draft: ${envelopeId}`);
+        }
+      } else {
+        // No changes - reuse existing
+        envelopeId = existingEnvelopeId;
+        this.logger.log(`Reusing envelope: ${envelopeId}`);
+      }
+    } else {
+      // No existing envelope - create new
+      envelopeId = await this.docusignService.createDraftEnvelope({
+        templateId: this.baaTemplateId,
+        roleName: 'Buyer 1',
+        signerEmail: buyerEmail,
+        signerName: fullName,
+        signerClientUserId: `buyer-draft-${Date.now()}`,
+        returnUrl: '',
+      });
+      this.logger.log(`Created new draft: ${envelopeId}`);
+    }
+
+    return { envelopeId };
+  }
+
+  async getEnvelopeDocument(envelopeId: string): Promise<Buffer> {
+    this.logger.log(`Getting PDF for envelope: ${envelopeId}`);
+    return this.docusignService.getDocument(envelopeId);
   }
 }
