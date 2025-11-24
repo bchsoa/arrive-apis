@@ -235,7 +235,7 @@ export class AgreementService {
     sendEmailRequest.sender = sender;
     sendEmailRequest.template = EmailTemplate.BUYER_ARRIVE_APP_LINK;
     sendEmailRequest.data = {
-      url: `http://localhost:64753/#/${hashedId}`,
+      url: `http://localhost:59335/#/${hashedId}`,
     };
 
     const res: SendEmailResponse =
@@ -298,7 +298,8 @@ export class AgreementService {
   async initiateBuyerSigning(
     agreementId: string,
     buyerEmail: string,
-    buyerName: string,
+    firstName: string,
+    lastName: string,
     returnUrl: string,
   ): Promise<DocusignSessionResponse> {
     this.logger.log(
@@ -309,9 +310,11 @@ export class AgreementService {
       templateId: this.baaTemplateId,
       roleName: 'Buyer 1',
       signerEmail: buyerEmail,
-      signerName: buyerName,
+      signerName: `${firstName} ${lastName}`,
       signerClientUserId: `buyer-${agreementId}`,
       returnUrl,
+      firstName,
+      lastName,
     });
   }
 

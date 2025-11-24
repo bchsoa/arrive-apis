@@ -8,6 +8,7 @@ import {
   HttpCode,
   UseInterceptors,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -16,13 +17,14 @@ import {
   ApiResponse,
   ApiParam,
   ApiBadRequestResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
-import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
+import { LocationHeaderInterceptor, JwtAuthGuard } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import {
@@ -43,6 +45,8 @@ export class AgreementController {
 
   @Post()
   @HttpCode(201)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/agreements'))
   @ApiOperation({
     summary: 'Create a new agreement',
@@ -62,6 +66,8 @@ export class AgreementController {
 
   @Post('send-link')
   @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Send a link to the buyer',
     description: 'Sends a link to the buyer so they can sign documents',
@@ -77,6 +83,8 @@ export class AgreementController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get all agreements',
     description: 'Retrieves a list of all agreements',
@@ -114,6 +122,8 @@ export class AgreementController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete agreement',
     description: 'Removes an agreement by ID',
@@ -133,6 +143,8 @@ export class AgreementController {
   }
 
   @Post(':id/esign/buyer/initiate')
+  // @UseGuards(JwtAuthGuard)
+  // @ApiBearerAuth()
   @ApiOperation({ summary: 'Initiate DocuSign embedded signing for buyer' })
   @ApiParam({ name: 'id', description: 'Agreement ID' })
   @ApiResponse({
@@ -146,17 +158,19 @@ export class AgreementController {
     @Body() request: InitiateESignRequest,
   ): Promise<DocusignSessionResponse> {
     const buyerEmail = 'buyer@example.com';
-    const buyerName = 'John Buyer';
 
     return this.agreementsService.initiateBuyerSigning(
       agreementId,
       buyerEmail,
-      buyerName,
+      request.firstName,
+      request.lastName,
       request.returnUrl,
     );
   }
 
   @Post(':id/esign/agent/initiate')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Initiate DocuSign embedded signing for agent' })
   @ApiParam({ name: 'id', description: 'Agreement ID' })
   @ApiResponse({
@@ -181,6 +195,8 @@ export class AgreementController {
   }
 
   @Get('docusign/templates')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'List all DocuSign templates' })
   @ApiResponse({
     status: 200,
@@ -192,6 +208,8 @@ export class AgreementController {
   }
 
   @Get('docusign/templates/:templateId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get details of a specific DocuSign template' })
   @ApiParam({ name: 'templateId', description: 'DocuSign Template ID' })
   @ApiResponse({
@@ -207,6 +225,8 @@ export class AgreementController {
   }
 
   @Post('docusign/preview-draft')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Create draft envelope and get preview info',
     description:
@@ -230,6 +250,8 @@ export class AgreementController {
   }
 
   @Get('docusign/preview/:envelopeId/pdf')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get PDF preview of draft envelope',
     description: 'Returns the PDF document for the given envelope ID',

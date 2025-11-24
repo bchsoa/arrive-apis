@@ -16,4 +16,10 @@ export class ConfigService {
   getCurrentServicePort(current: ServiceName): number {
     return this.getServicePort(current);
   }
+
+  get<T>(path: string): T | undefined {
+    return path
+      .split('.')
+      .reduce((obj, key) => obj && obj[key], this.config) as T;
+  }
 }

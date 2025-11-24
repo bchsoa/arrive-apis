@@ -29,6 +29,11 @@
     "debug:brokerage": "pnpm --filter hsoa-microservice-brokerage run start:debug",
     "debug:consumer": "pnpm --filter hsoa-microservice-consumer run start:debug",
     "debug:messaging": "pnpm --filter hsoa-microservice-messaging run start:debug",
+    "setup:env": "chmod +x scripts/setup-env.sh && ./scripts/setup-env.sh",
+    "kill:ports": "bash scripts/kill-ports.sh",
+    "reset:local": "bash scripts/reset-database-auto.sh",
+    "start:local": "pnpm run kill:ports && pnpm run setup:env && docker-compose up -d && pnpm build:all && pnpm migrate:all && pnpm dev:all",
+    "start:clean": "pnpm run kill:ports && pnpm run setup:env && pnpm run reset:local && pnpm build:all && pnpm dev:all",
     "hash": "ts-node scripts/generate-hash.ts"
   },
   "dependencies": {
