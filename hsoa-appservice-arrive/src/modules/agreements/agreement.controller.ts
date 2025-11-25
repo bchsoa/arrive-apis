@@ -24,6 +24,8 @@ import { CreateAgreementRequest } from './models/input/create-agreement.request'
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
+import { OptionalJwtAuthGuard } from '../../guards/optional-jwt-auth.guard';
 import { LocationHeaderInterceptor, JwtAuthGuard } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';

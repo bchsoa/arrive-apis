@@ -12,6 +12,7 @@ import {
   SourceSystem,
   TransactionType,
   TransactionStatus,
+  CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { UserClient, CreateUserRequest } from '@hsoa/hsoa-api-auth';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
@@ -41,35 +42,54 @@ export class TransactionsService {
   async create(
     request: CreateBrokerageTransactionRequest,
   ): Promise<CreateBrokerageTransactionResponse> {
-    // Step 1: Find or create the buyer user
-    let buyerUserId: string;
-    try {
-      // Try to find existing user by email
-      const existingUser = await this.userClient.findByEmail(
-        request.party.email,
-      );
-      buyerUserId = existingUser.user.id;
-    } catch (error) {
-      // User doesn't exist, create new user in auth.users
-      const createUserRequest = new CreateUserRequest();
-      createUserRequest.provider = 'local';
-      createUserRequest.username = request.party.email.split('@')[0]; // Simple username from email
-      createUserRequest.password = 'TempPassword123!'; // TODO: Generate secure temporary password
-      createUserRequest.firstName = request.party.firstName;
-      createUserRequest.middleName = request.party.middleName;
-      createUserRequest.lastName = request.party.lastName;
-      createUserRequest.email = request.party.email;
-      createUserRequest.phone = request.party.phone;
-      createUserRequest.address = request.party.address;
-      createUserRequest.sourceSystem = 'ARRIVE';
-      createUserRequest.verified = false;
-      createUserRequest.enabled = true;
+    // Step 1: Validate parties array
+    const buyers = request.parties.filter(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+    const cobuyers = request.parties.filter(
+      (p) => p.partyType === PartyType.COBUYER,
+    );
 
-      const createdUser = await this.userClient.create(createUserRequest);
-      buyerUserId = createdUser.id;
+    if (buyers.length !== 1) {
+      throw new Error('Exactly one BUYER party is required');
     }
 
-    // Step 2: Find an agent from the database (pick the first one for now)
+    // Step 2: Find or create users for all buyer/cobuyer parties
+    const partyUserMappings: Array<{
+      party: CreatePartyRequest;
+      userId: string;
+    }> = [];
+
+    for (const party of [...buyers, ...cobuyers]) {
+      let userId: string;
+      try {
+        // Try to find existing user by email
+        const existingUser = await this.userClient.findByEmail(party.email!);
+        userId = existingUser.user.id;
+      } catch (error) {
+        // User doesn't exist, create new user in auth.users
+        const createUserRequest = new CreateUserRequest();
+        createUserRequest.provider = 'local';
+        createUserRequest.username = party.email!.split('@')[0]; // Simple username from email
+        createUserRequest.password = 'TempPassword123!'; // TODO: Generate secure temporary password
+        createUserRequest.firstName = party.firstName!;
+        createUserRequest.middleName = party.middleName;
+        createUserRequest.lastName = party.lastName!;
+        createUserRequest.email = party.email!;
+        createUserRequest.phone = party.phone!;
+        createUserRequest.address = party.address!;
+        createUserRequest.sourceSystem = 'ARRIVE';
+        createUserRequest.verified = false;
+        createUserRequest.enabled = true;
+
+        const createdUser = await this.userClient.create(createUserRequest);
+        userId = createdUser.id;
+      }
+
+      partyUserMappings.push({ party, userId });
+    }
+
+    // Step 3: Find an agent from the database (pick the first one for now)
     const agent = await this.agentRepository.findOne({
       where: {},
       order: { createdAt: 'ASC' },
@@ -79,10 +99,10 @@ export class TransactionsService {
       throw new NotFoundException('No agents available in the system');
     }
 
-    // Step 3-6: Create transaction, parties, and agreement in a single transaction
+    // Step 4-7: Create transaction, parties, and agreement in a single transaction
     const transactionId = await this.dataSource.transaction(
       async (entityManager) => {
-        // Step 3: Create the transaction with minimal information
+        // Step 4: Create the transaction with minimal information
         const transaction = new BrokerageTransactionEntity();
         transaction.createdBy = 'system'; // TODO: Replace with actual authenticated user
         transaction.state = request.state;
@@ -97,18 +117,20 @@ export class TransactionsService {
         // Save transaction first to get the ID
         await entityManager.save(transaction);
 
-        // Step 4: Create BUYER party
-        const buyerParty = new PartyEntity();
-        buyerParty.createdBy = 'system';
-        buyerParty.userId = buyerUserId;
-        buyerParty.partyType = PartyType.BUYER;
-        buyerParty.verified = request.party.verified ?? true;
-        buyerParty.enabled = request.party.enabled ?? true;
-        buyerParty.transaction = transaction;
+        // Step 5: Create BUYER and COBUYER party entities
+        for (const mapping of partyUserMappings) {
+          const partyEntity = new PartyEntity();
+          partyEntity.createdBy = 'system';
+          partyEntity.userId = mapping.userId;
+          partyEntity.partyType = mapping.party.partyType;
+          partyEntity.verified = mapping.party.verified ?? true;
+          partyEntity.enabled = mapping.party.enabled ?? true;
+          partyEntity.transaction = transaction;
 
-        await entityManager.save(buyerParty);
+          await entityManager.save(partyEntity);
+        }
 
-        // Step 5: Create BUYER_AGENT party
+        // Step 6: Create BUYER_AGENT party
         const agentParty = new PartyEntity();
         agentParty.createdBy = 'system';
         agentParty.userId = agent.userId;
@@ -119,7 +141,7 @@ export class TransactionsService {
 
         await entityManager.save(agentParty);
 
-        // Step 6: Create BrokerageTransactionAgreement
+        // Step 7: Create BrokerageTransactionAgreement
         const agreement = new BrokerageTransactionAgreementEntity();
         agreement.createdBy = 'system';
         agreement.agent = agent;

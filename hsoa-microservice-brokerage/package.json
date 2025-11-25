@@ -87,6 +87,7 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^@hsoa/hsoa-api-brokerage$": "<rootDir>/../../hsoa-api-brokerage/src",
+      "^@hsoa/hsoa-api-auth$": "<rootDir>/../../hsoa-api-auth/src",
       "^@hsoa/hsoa-library-commons$": "<rootDir>/../../hsoa-library-commons/src"
     }
   }

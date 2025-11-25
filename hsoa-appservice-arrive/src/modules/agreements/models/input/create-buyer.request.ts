@@ -8,6 +8,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CreateCoBuyerRequest } from './create-cobuyer.request';
 
 export class CreateBuyerRequest {
   @ApiProperty({
@@ -78,12 +79,14 @@ export class CreateBuyerRequest {
 
   @ApiProperty({
     description: 'Co-buyers',
-    example: '',
+    type: [CreateCoBuyerRequest],
+    required: false,
   })
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => CreateBuyerRequest)
-  coBuyers: CreateBuyerRequest[];
+  @Type(() => CreateCoBuyerRequest)
+  coBuyers?: CreateCoBuyerRequest[];
 
   get address(): string {
     const parts = [this.addressOne];

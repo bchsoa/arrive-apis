@@ -1,12 +1,27 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { CompaniesService } from './companies.service';
+import { CompanyEntity } from './entities/company.entity';
 
 describe('CompaniesService', () => {
   let service: CompaniesService;
 
+  const mockRepository = {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    save: jest.fn(),
+    create: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [CompaniesService],
+      providers: [
+        CompaniesService,
+        {
+          provide: getRepositoryToken(CompanyEntity),
+          useValue: mockRepository,
+        },
+      ],
     }).compile();
 
     service = module.get<CompaniesService>(CompaniesService);
