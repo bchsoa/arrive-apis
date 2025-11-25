@@ -1217,6 +1217,124 @@ importers:
         specifier: catalog:dev
         version: 8.46.4(eslint@9.39.1)(typescript@5.9.3)
 
+  hsoa-microservice-documents:
+    dependencies:
+      '@hsoa/hsoa-library-commons':
+        specifier: workspace:*
+        version: link:../hsoa-library-commons
+      '@nestjs/common':
+        specifier: 'catalog:'
+        version: 11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/config':
+        specifier: catalog:appservice
+        version: 4.0.2(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 'catalog:'
+        version: 11.1.8(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@11.1.8)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/mapped-types':
+        specifier: '*'
+        version: 2.1.0(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)
+      '@nestjs/platform-express':
+        specifier: 'catalog:'
+        version: 11.1.8(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.8)
+      '@nestjs/swagger':
+        specifier: catalog:api
+        version: 11.2.1(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.8)(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)
+      '@nestjs/typeorm':
+        specifier: catalog:microservice
+        version: 11.0.0(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.8)(reflect-metadata@0.2.2)(rxjs@7.8.2)(typeorm@0.3.27(pg@8.16.3)(reflect-metadata@0.2.2)(ts-node@10.9.2(@types/node@22.19.0)(typescript@5.9.3)))
+      class-transformer:
+        specifier: 'catalog:'
+        version: 0.5.1
+      class-validator:
+        specifier: 'catalog:'
+        version: 0.14.2
+      dotenv:
+        specifier: catalog:microservice
+        version: 17.2.3
+      pg:
+        specifier: catalog:microservice
+        version: 8.16.3
+      reflect-metadata:
+        specifier: 'catalog:'
+        version: 0.2.2
+      rxjs:
+        specifier: 'catalog:'
+        version: 7.8.2
+      typeorm:
+        specifier: catalog:microservice
+        version: 0.3.27(pg@8.16.3)(reflect-metadata@0.2.2)(ts-node@10.9.2(@types/node@22.19.0)(typescript@5.9.3))
+      typeorm-naming-strategies:
+        specifier: catalog:microservice
+        version: 4.1.0(typeorm@0.3.27(pg@8.16.3)(reflect-metadata@0.2.2)(ts-node@10.9.2(@types/node@22.19.0)(typescript@5.9.3)))
+    devDependencies:
+      '@eslint/eslintrc':
+        specifier: catalog:dev
+        version: 3.3.1
+      '@eslint/js':
+        specifier: catalog:dev
+        version: 9.39.1
+      '@nestjs/cli':
+        specifier: catalog:dev
+        version: 11.0.10(@types/node@22.19.0)
+      '@nestjs/schematics':
+        specifier: catalog:dev
+        version: 11.0.9(chokidar@4.0.3)(typescript@5.9.3)
+      '@nestjs/testing':
+        specifier: catalog:dev
+        version: 11.1.8(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.8)(@nestjs/platform-express@11.1.8)
+      '@types/express':
+        specifier: catalog:dev
+        version: 5.0.5
+      '@types/jest':
+        specifier: catalog:dev
+        version: 30.0.0
+      '@types/node':
+        specifier: catalog:dev
+        version: 22.19.0
+      '@types/supertest':
+        specifier: catalog:dev
+        version: 6.0.3
+      eslint:
+        specifier: catalog:dev
+        version: 9.39.1
+      eslint-config-prettier:
+        specifier: catalog:dev
+        version: 10.1.8(eslint@9.39.1)
+      eslint-plugin-prettier:
+        specifier: catalog:dev
+        version: 5.5.4(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@9.39.1))(eslint@9.39.1)(prettier@3.6.2)
+      globals:
+        specifier: catalog:dev
+        version: 16.5.0
+      jest:
+        specifier: catalog:dev
+        version: 30.2.0(@types/node@22.19.0)(ts-node@10.9.2(@types/node@22.19.0)(typescript@5.9.3))
+      prettier:
+        specifier: catalog:dev
+        version: 3.6.2
+      source-map-support:
+        specifier: catalog:dev
+        version: 0.5.21
+      supertest:
+        specifier: catalog:dev
+        version: 7.1.4
+      ts-jest:
+        specifier: catalog:dev
+        version: 29.4.5(@babel/core@7.28.5)(@jest/transform@30.2.0)(@jest/types@30.2.0)(babel-jest@30.2.0(@babel/core@7.28.5))(jest-util@30.2.0)(jest@30.2.0(@types/node@22.19.0)(ts-node@10.9.2(@types/node@22.19.0)(typescript@5.9.3)))(typescript@5.9.3)
+      ts-loader:
+        specifier: catalog:dev
+        version: 9.5.4(typescript@5.9.3)(webpack@5.100.2)
+      ts-node:
+        specifier: catalog:dev
+        version: 10.9.2(@types/node@22.19.0)(typescript@5.9.3)
+      tsconfig-paths:
+        specifier: catalog:dev
+        version: 4.2.0
+      typescript-eslint:
+        specifier: catalog:dev
+        version: 8.46.4(eslint@9.39.1)(typescript@5.9.3)
+
   hsoa-microservice-messaging:
     dependencies:
       '@hsoa/hsoa-api-messaging':
