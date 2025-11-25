@@ -133,7 +133,6 @@ describe('AgreementController', () => {
             city: 'Topeka',
             state: 'Kansas',
             postalCode: '66603',
-            coBuyers: [],
           },
         ];
 
@@ -378,7 +377,7 @@ describe('AgreementController', () => {
         );
       });
 
-      it('should pass with nested co-buyers (co-buyer of co-buyer)', async () => {
+      it('should pass with multiple co-buyers', async () => {
         const request = createValidRequest();
         request.buyer.coBuyers = [
           {
@@ -390,54 +389,39 @@ describe('AgreementController', () => {
             city: 'Topeka',
             state: 'Kansas',
             postalCode: '66603',
-            coBuyers: [
-              {
-                firstName: 'Bob',
-                lastName: 'Johnson',
-                email: 'bob.johnson@example.com',
-                phone: '+15035551236',
-                addressOne: '789 Pine Rd',
-                city: 'Lawrence',
-                state: 'Kansas',
-                postalCode: '66044',
-                coBuyers: [],
-              },
-            ],
+          },
+          {
+            firstName: 'Bob',
+            lastName: 'Johnson',
+            email: 'bob.johnson@example.com',
+            phone: '+15035551236',
+            addressOne: '789 Pine Rd',
+            city: 'Lawrence',
+            state: 'Kansas',
+            postalCode: '66044',
           },
         ];
 
         const validated = await validateRequest(request);
 
         expect(validated).toBeDefined();
-        expect(validated.buyer.coBuyers[0].coBuyers).toHaveLength(1);
-        expect(validated.buyer.coBuyers[0].coBuyers[0].firstName).toBe('Bob');
+        expect(validated.buyer.coBuyers).toHaveLength(2);
+        expect(validated.buyer.coBuyers[0].firstName).toBe('Jane');
+        expect(validated.buyer.coBuyers[1].firstName).toBe('Bob');
       });
 
-      it('should fail when nested co-buyer has invalid data', async () => {
+      it('should fail when co-buyer has invalid data', async () => {
         const request = createValidRequest();
         request.buyer.coBuyers = [
           {
             firstName: 'Jane',
-            lastName: 'Smith',
+            // Missing lastName
             email: 'jane.smith@example.com',
             phone: '+15035551235',
             addressOne: '456 Oak Ave',
             city: 'Topeka',
             state: 'Kansas',
             postalCode: '66603',
-            coBuyers: [
-              {
-                firstName: 'Bob',
-                // Missing lastName
-                email: 'bob.johnson@example.com',
-                phone: '+15035551236',
-                addressOne: '789 Pine Rd',
-                city: 'Lawrence',
-                state: 'Kansas',
-                postalCode: '66044',
-                coBuyers: [],
-              },
-            ],
           },
         ];
 

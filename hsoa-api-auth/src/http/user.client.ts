@@ -38,11 +38,15 @@ export class UserClient extends UserOperations {
   }
 
   async findAll(): Promise<GetUsersResponse> {
-    return this.getData<GetUsersResponse>(`${this.serviceUrl}/api/v1/auth/users`);
+    return this.getData<GetUsersResponse>(
+      `${this.serviceUrl}/api/v1/auth/users`,
+    );
   }
 
   async findOne(id: string): Promise<GetUserResponse> {
-    return this.getData<GetUserResponse>(`${this.serviceUrl}/api/v1/auth/users/${id}`);
+    return this.getData<GetUserResponse>(
+      `${this.serviceUrl}/api/v1/auth/users/${id}`,
+    );
   }
 
   async findByEmail(email: string): Promise<GetUserResponse> {
@@ -53,7 +57,10 @@ export class UserClient extends UserOperations {
 
   async update(id: string, request: UpdateUserRequest): Promise<void> {
     await firstValueFrom(
-      this.http.patch<void>(`${this.serviceUrl}/api/v1/auth/users/${id}`, request),
+      this.http.patch<void>(
+        `${this.serviceUrl}/api/v1/auth/users/${id}`,
+        request,
+      ),
     );
   }
 

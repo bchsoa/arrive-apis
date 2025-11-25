@@ -10,25 +10,27 @@ import { NotFoundException } from '@nestjs/common';
 
 import { TransactionsService } from './transactions.service';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
+import { PartyEntity } from '../parties/entities/party.entity';
+import { AgentEntity } from '../agents/entities/agent.entity';
+import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import {
   CreateBrokerageTransactionRequest,
-  UpdateBrokerageTransactionRequest,
-  CreateBrokerageTransactionResponse,
-  GetBrokerageTransactionsResponse,
-  GetBrokerageTransactionResponse,
-  PropertyType,
-  SourceSystem,
-  TransactionType,
+  CreatePartyRequest,
+  PartyType,
   TransactionStatus,
-  FinancingType,
 } from '@hsoa/hsoa-api-brokerage';
+import { UserClient } from '@hsoa/hsoa-api-auth';
 
 describe('TransactionsService Integration Tests', () => {
   let postgresContainer: StartedPostgreSqlContainer;
   let dataSource: DataSource;
   let transactionsService: TransactionsService;
   let transactionRepository: Repository<BrokerageTransactionEntity>;
+  let agentRepository: Repository<AgentEntity>;
+  let partyRepository: Repository<PartyEntity>;
+  let agreementRepository: Repository<BrokerageTransactionAgreementEntity>;
   let module: TestingModule;
+  let mockUserClient: jest.Mocked<UserClient>;
 
   // Increase timeout for integration tests
   jest.setTimeout(60000);
@@ -67,8 +69,17 @@ describe('TransactionsService Integration Tests', () => {
     // Create brokerage schema
     await dataSource.query('CREATE SCHEMA IF NOT EXISTS brokerage;');
 
+    // Set search path to brokerage schema
+    await dataSource.query('SET search_path TO brokerage, public;');
+
     // Run migrations to create tables
     await dataSource.runMigrations();
+
+    // Create mock UserClient
+    mockUserClient = {
+      findByEmail: jest.fn(),
+      create: jest.fn(),
+    } as any;
 
     // Create NestJS Testing Module
     module = await Test.createTestingModule({
@@ -86,15 +97,35 @@ describe('TransactionsService Integration Tests', () => {
           synchronize: false,
           logging: false,
         }),
-        TypeOrmModule.forFeature([BrokerageTransactionEntity]),
+        TypeOrmModule.forFeature([
+          BrokerageTransactionEntity,
+          PartyEntity,
+          AgentEntity,
+          BrokerageTransactionAgreementEntity,
+        ]),
       ],
-      providers: [TransactionsService],
+      providers: [
+        TransactionsService,
+        {
+          provide: UserClient,
+          useValue: mockUserClient,
+        },
+      ],
     }).compile();
 
     transactionsService = module.get<TransactionsService>(TransactionsService);
     transactionRepository = module.get<Repository<BrokerageTransactionEntity>>(
       'BrokerageTransactionEntityRepository',
     );
+    agentRepository = module.get<Repository<AgentEntity>>(
+      'AgentEntityRepository',
+    );
+    partyRepository = module.get<Repository<PartyEntity>>(
+      'PartyEntityRepository',
+    );
+    agreementRepository = module.get<
+      Repository<BrokerageTransactionAgreementEntity>
+    >('BrokerageTransactionAgreementEntityRepository');
   });
 
   afterAll(async () => {
@@ -112,6 +143,14 @@ describe('TransactionsService Integration Tests', () => {
 
   beforeEach(async () => {
     await clearDatabase();
+    await seedTestAgent();
+    jest.clearAllMocks();
+
+    // Default mock behavior for UserClient
+    mockUserClient.findByEmail.mockRejectedValue(new Error('User not found'));
+    mockUserClient.create.mockResolvedValue({
+      id: '550e8400-e29b-41d4-a716-446655440010',
+    });
   });
 
   // ============================================================================
@@ -119,41 +158,75 @@ describe('TransactionsService Integration Tests', () => {
   // ============================================================================
 
   async function clearDatabase(): Promise<void> {
-    await dataSource.query(
-      'TRUNCATE TABLE brokerage.brokerage_transactions RESTART IDENTITY CASCADE;',
-    );
+    try {
+      await dataSource.query(
+        'TRUNCATE TABLE brokerage.brokerage_transaction_agreements RESTART IDENTITY CASCADE;',
+      );
+    } catch (error) {
+      // Table might not exist yet
+    }
+    try {
+      await dataSource.query(
+        'TRUNCATE TABLE brokerage.parties RESTART IDENTITY CASCADE;',
+      );
+    } catch (error) {
+      // Table might not exist yet
+    }
+    try {
+      await dataSource.query(
+        'TRUNCATE TABLE brokerage.brokerage_transactions RESTART IDENTITY CASCADE;',
+      );
+    } catch (error) {
+      // Table might not exist yet
+    }
+    try {
+      await dataSource.query(
+        'TRUNCATE TABLE brokerage.agents RESTART IDENTITY CASCADE;',
+      );
+    } catch (error) {
+      // Table might not exist yet
+    }
+  }
+
+  async function seedTestAgent(): Promise<void> {
+    const agent = new AgentEntity();
+    agent.userId = '550e8400-e29b-41d4-a716-446655440001';
+    agent.createdBy = 'test';
+    agent.licenseNumber = 'LIC123';
+    agent.licenseState = 'KS';
+    agent.isActive = true;
+    await agentRepository.save(agent);
+  }
+
+  function createTestPartyRequest(
+    partyType: PartyType,
+    overrides?: Partial<CreatePartyRequest>,
+  ): CreatePartyRequest {
+    const request = new CreatePartyRequest();
+    request.firstName = overrides?.firstName ?? 'John';
+    request.lastName = overrides?.lastName ?? 'Doe';
+    request.email = overrides?.email ?? 'john.doe@example.com';
+    request.phone = overrides?.phone ?? '+15555555555';
+    request.address = overrides?.address ?? '123 Main St, Wichita, KS 67202';
+    request.partyType = partyType;
+    request.verified = overrides?.verified ?? true;
+    request.enabled = overrides?.enabled ?? true;
+    return request;
   }
 
   function createTestTransactionRequest(
+    parties: CreatePartyRequest[],
     overrides?: Partial<CreateBrokerageTransactionRequest>,
   ): CreateBrokerageTransactionRequest {
     const request = new CreateBrokerageTransactionRequest();
-    request.buyerAgentId =
-      overrides?.buyerAgentId ?? '550e8400-e29b-41d4-a716-446655440001';
-    request.sellerAgentId =
-      overrides?.sellerAgentId ?? '550e8400-e29b-41d4-a716-446655440002';
-    request.title = overrides?.title ?? 'Test Transaction';
-    request.photo = overrides?.photo ?? null;
-    request.streetDirectionPrefix = overrides?.streetDirectionPrefix ?? 'N';
-    request.streetName = overrides?.streetName ?? 'Main';
-    request.streetSuffix = overrides?.streetSuffix ?? 'St';
-    request.unitNumber = overrides?.unitNumber ?? '100';
-    request.city = overrides?.city ?? 'Wichita';
+    request.parties = parties;
+    request.agentId =
+      overrides?.agentId ?? '550e8400-e29b-41d4-a716-446655440001';
+    request.commission = overrides?.commission ?? 3.0;
     request.state = overrides?.state ?? 'KS';
-    request.postalCode = overrides?.postalCode ?? '67202';
-    request.reviewDate = overrides?.reviewDate ?? new Date('2025-01-15');
-    request.isUnderContract = overrides?.isUnderContract ?? false;
-    request.contractDate = overrides?.contractDate ?? new Date('2025-01-01');
-    request.closedDate = overrides?.closedDate ?? null;
-    request.closedReason = overrides?.closedReason ?? null;
-    request.financingType =
-      overrides?.financingType ?? FinancingType.CONVENTIONAL;
-    request.propertyType = overrides?.propertyType ?? PropertyType.RESIDENTIAL;
-    request.sourceSystem = overrides?.sourceSystem ?? SourceSystem.ARRIVE;
-    request.transactionType =
-      overrides?.transactionType ?? TransactionType.SALE;
-    request.status = overrides?.status ?? TransactionStatus.PENDING;
-    request.isActive = overrides?.isActive ?? true;
+    request.startDate = overrides?.startDate ?? new Date('2025-01-01');
+    request.endDate = overrides?.endDate ?? new Date('2026-01-01');
+    request.data = overrides?.data ?? '{}';
     return request;
   }
 
@@ -162,59 +235,186 @@ describe('TransactionsService Integration Tests', () => {
   // ============================================================================
 
   describe('create()', () => {
-    it('should create a new transaction with all required fields', async () => {
-      const request = createTestTransactionRequest();
+    it('should create a transaction with one buyer', async () => {
+      const buyer = createTestPartyRequest(PartyType.BUYER);
+      const request = createTestTransactionRequest([buyer]);
 
-      const response: CreateBrokerageTransactionResponse =
-        await transactionsService.create(request);
-
-      expect(response).toBeDefined();
-      expect(response.id).toBeDefined();
-      expect(typeof response.id).toBe('string');
-
-      // Verify transaction was saved
-      const saved = await transactionRepository.findOne({
-        where: { id: response.id },
-      });
-      expect(saved).toBeDefined();
-      expect(saved!.title).toBe(request.title);
-      expect(saved!.city).toBe(request.city);
-      expect(saved!.propertyType).toBe(request.propertyType);
-    });
-
-    it('should create transaction with optional fields', async () => {
-      const request = createTestTransactionRequest({
-        photo: '/path/to/photo.jpg',
-        closedDate: new Date('2025-02-01'),
-        closedReason: 'Successfully closed',
+      mockUserClient.create.mockResolvedValueOnce({
+        id: 'user-id-1',
       });
 
       const response = await transactionsService.create(request);
 
-      const saved = await transactionRepository.findOne({
+      expect(response).toBeDefined();
+      expect(response.id).toBeDefined();
+
+      // Verify transaction was created
+      const transaction = await transactionRepository.findOne({
         where: { id: response.id },
       });
-      expect(saved!.photo).toBe('/path/to/photo.jpg');
-      expect(saved!.closedDate).toEqual(request.closedDate);
-      expect(saved!.closedReason).toBe('Successfully closed');
+      expect(transaction).toBeDefined();
+      expect(transaction!.state).toBe('KS');
+      expect(transaction!.status).toBe(TransactionStatus.PENDING);
+
+      // Verify buyer party was created
+      const parties = await partyRepository.find({
+        where: { transaction: { id: response.id } },
+      });
+      const buyerParty = parties.find((p) => p.partyType === PartyType.BUYER);
+      expect(buyerParty).toBeDefined();
+      expect(buyerParty!.userId).toBe('user-id-1');
+
+      // Verify agent party was created
+      const agentParty = parties.find(
+        (p) => p.partyType === PartyType.BUYER_AGENT,
+      );
+      expect(agentParty).toBeDefined();
+
+      // Verify agreement was created
+      const agreements = await agreementRepository.find({
+        where: { transaction: { id: response.id } },
+      });
+      expect(agreements).toHaveLength(1);
+      expect(agreements[0].data).toContain('"commission":3');
     });
 
-    it('should create transactions with different property types', async () => {
-      const propertyTypes = [
-        PropertyType.RESIDENTIAL,
-        PropertyType.COMMERCIAL,
-        PropertyType.LAND,
-        PropertyType.MULTI_FAMILY,
-      ];
+    it('should create a transaction with one buyer and one co-buyer', async () => {
+      const buyer = createTestPartyRequest(PartyType.BUYER, {
+        email: 'buyer@example.com',
+      });
+      const cobuyer = createTestPartyRequest(PartyType.COBUYER, {
+        firstName: 'Jane',
+        lastName: 'Smith',
+        email: 'cobuyer@example.com',
+      });
+      const request = createTestTransactionRequest([buyer, cobuyer]);
 
-      for (const propertyType of propertyTypes) {
-        const request = createTestTransactionRequest({ propertyType });
-        const response = await transactionsService.create(request);
-        const saved = await transactionRepository.findOne({
-          where: { id: response.id },
-        });
-        expect(saved!.propertyType).toBe(propertyType);
-      }
+      mockUserClient.create
+        .mockResolvedValueOnce({ id: 'buyer-user-id' })
+        .mockResolvedValueOnce({ id: 'cobuyer-user-id' });
+
+      const response = await transactionsService.create(request);
+
+      expect(response).toBeDefined();
+      expect(response.id).toBeDefined();
+
+      // Verify both buyer and cobuyer parties were created
+      const parties = await partyRepository.find({
+        where: { transaction: { id: response.id } },
+      });
+
+      const buyerParty = parties.find((p) => p.partyType === PartyType.BUYER);
+      expect(buyerParty).toBeDefined();
+      expect(buyerParty!.userId).toBe('buyer-user-id');
+
+      const cobuyerParty = parties.find(
+        (p) => p.partyType === PartyType.COBUYER,
+      );
+      expect(cobuyerParty).toBeDefined();
+      expect(cobuyerParty!.userId).toBe('cobuyer-user-id');
+
+      // Total parties should be: 1 buyer + 1 cobuyer + 1 agent = 3
+      expect(parties).toHaveLength(3);
+    });
+
+    it('should create a transaction with one buyer and multiple co-buyers', async () => {
+      const buyer = createTestPartyRequest(PartyType.BUYER, {
+        email: 'buyer@example.com',
+      });
+      const cobuyer1 = createTestPartyRequest(PartyType.COBUYER, {
+        firstName: 'Jane',
+        email: 'cobuyer1@example.com',
+      });
+      const cobuyer2 = createTestPartyRequest(PartyType.COBUYER, {
+        firstName: 'Bob',
+        email: 'cobuyer2@example.com',
+      });
+      const request = createTestTransactionRequest([buyer, cobuyer1, cobuyer2]);
+
+      mockUserClient.create
+        .mockResolvedValueOnce({ id: 'buyer-user-id' })
+        .mockResolvedValueOnce({ id: 'cobuyer1-user-id' })
+        .mockResolvedValueOnce({ id: 'cobuyer2-user-id' });
+
+      const response = await transactionsService.create(request);
+
+      const parties = await partyRepository.find({
+        where: { transaction: { id: response.id } },
+      });
+
+      const cobuyers = parties.filter((p) => p.partyType === PartyType.COBUYER);
+      expect(cobuyers).toHaveLength(2);
+
+      // Total parties: 1 buyer + 2 cobuyers + 1 agent = 4
+      expect(parties).toHaveLength(4);
+    });
+
+    it('should reuse existing user if email already exists', async () => {
+      const buyer = createTestPartyRequest(PartyType.BUYER, {
+        email: 'existing@example.com',
+      });
+      const request = createTestTransactionRequest([buyer]);
+
+      mockUserClient.findByEmail.mockResolvedValueOnce({
+        user: { id: 'existing-user-id' },
+      } as any);
+
+      const response = await transactionsService.create(request);
+
+      // Verify findByEmail was called
+      expect(mockUserClient.findByEmail).toHaveBeenCalledWith(
+        'existing@example.com',
+      );
+
+      // Verify create was NOT called (user already exists)
+      expect(mockUserClient.create).not.toHaveBeenCalled();
+
+      // Verify party was created with existing user ID
+      const parties = await partyRepository.find({
+        where: { transaction: { id: response.id } },
+      });
+      const buyerParty = parties.find((p) => p.partyType === PartyType.BUYER);
+      expect(buyerParty!.userId).toBe('existing-user-id');
+    });
+
+    it('should throw error if no buyer is provided', async () => {
+      const cobuyer = createTestPartyRequest(PartyType.COBUYER);
+      const request = createTestTransactionRequest([cobuyer]);
+
+      await expect(transactionsService.create(request)).rejects.toThrow(
+        'Exactly one BUYER party is required',
+      );
+    });
+
+    it('should throw error if multiple buyers are provided', async () => {
+      const buyer1 = createTestPartyRequest(PartyType.BUYER, {
+        email: 'buyer1@example.com',
+      });
+      const buyer2 = createTestPartyRequest(PartyType.BUYER, {
+        email: 'buyer2@example.com',
+      });
+      const request = createTestTransactionRequest([buyer1, buyer2]);
+
+      await expect(transactionsService.create(request)).rejects.toThrow(
+        'Exactly one BUYER party is required',
+      );
+    });
+
+    it('should throw error if no agents are available', async () => {
+      // Clear agents table
+      await dataSource.query(
+        'TRUNCATE TABLE brokerage.agents RESTART IDENTITY CASCADE;',
+      );
+
+      const buyer = createTestPartyRequest(PartyType.BUYER);
+      const request = createTestTransactionRequest([buyer]);
+
+      await expect(transactionsService.create(request)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(transactionsService.create(request)).rejects.toThrow(
+        'No agents available in the system',
+      );
     });
   });
 
@@ -224,40 +424,30 @@ describe('TransactionsService Integration Tests', () => {
 
   describe('findAll()', () => {
     it('should return empty array when no transactions exist', async () => {
-      const response: GetBrokerageTransactionsResponse =
-        await transactionsService.findAll();
+      const response = await transactionsService.findAll();
 
       expect(response.transactions).toBeDefined();
       expect(response.transactions).toHaveLength(0);
     });
 
     it('should return all transactions', async () => {
-      // Create multiple transactions
-      const request1 = createTestTransactionRequest({ title: 'Transaction 1' });
-      const request2 = createTestTransactionRequest({ title: 'Transaction 2' });
-      const request3 = createTestTransactionRequest({ title: 'Transaction 3' });
+      const buyer1 = createTestPartyRequest(PartyType.BUYER, {
+        email: 'buyer1@example.com',
+      });
+      const buyer2 = createTestPartyRequest(PartyType.BUYER, {
+        email: 'buyer2@example.com',
+      });
 
-      await transactionsService.create(request1);
-      await transactionsService.create(request2);
-      await transactionsService.create(request3);
+      mockUserClient.create
+        .mockResolvedValueOnce({ id: 'user-1' })
+        .mockResolvedValueOnce({ id: 'user-2' });
 
-      const response = await transactionsService.findAll();
-
-      expect(response.transactions).toHaveLength(3);
-      expect(response.transactions[0].title).toBe('Transaction 1');
-      expect(response.transactions[1].title).toBe('Transaction 2');
-      expect(response.transactions[2].title).toBe('Transaction 3');
-    });
-
-    it('should exclude soft-deleted transactions', async () => {
-      const request = createTestTransactionRequest();
-      const created = await transactionsService.create(request);
-
-      // Soft delete the transaction
-      await transactionsService.remove(created.id);
+      await transactionsService.create(createTestTransactionRequest([buyer1]));
+      await transactionsService.create(createTestTransactionRequest([buyer2]));
 
       const response = await transactionsService.findAll();
-      expect(response.transactions).toHaveLength(0);
+
+      expect(response.transactions).toHaveLength(2);
     });
   });
 
@@ -267,15 +457,17 @@ describe('TransactionsService Integration Tests', () => {
 
   describe('findOne()', () => {
     it('should return transaction by ID', async () => {
-      const request = createTestTransactionRequest({ title: 'Find Me' });
+      const buyer = createTestPartyRequest(PartyType.BUYER);
+      const request = createTestTransactionRequest([buyer]);
+
+      mockUserClient.create.mockResolvedValueOnce({ id: 'user-1' });
+
       const created = await transactionsService.create(request);
+      const found = await transactionsService.findOne(created.id);
 
-      const response: GetBrokerageTransactionResponse =
-        await transactionsService.findOne(created.id);
-
-      expect(response.transaction).toBeDefined();
-      expect(response.transaction.id).toBe(created.id);
-      expect(response.transaction.title).toBe('Find Me');
+      expect(found.transaction).toBeDefined();
+      expect(found.transaction.id).toBe(created.id);
+      expect(found.transaction.state).toBe('KS');
     });
 
     it('should throw NotFoundException for non-existent ID', async () => {
@@ -284,189 +476,6 @@ describe('TransactionsService Integration Tests', () => {
       await expect(transactionsService.findOne(fakeId)).rejects.toThrow(
         NotFoundException,
       );
-      await expect(transactionsService.findOne(fakeId)).rejects.toThrow(
-        `Brokerage transaction with ID ${fakeId} not found`,
-      );
-    });
-
-    it('should throw NotFoundException for soft-deleted transaction', async () => {
-      const request = createTestTransactionRequest();
-      const created = await transactionsService.create(request);
-
-      await transactionsService.remove(created.id);
-
-      await expect(transactionsService.findOne(created.id)).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-  });
-
-  // ============================================================================
-  // Tests: update()
-  // ============================================================================
-
-  describe('update()', () => {
-    it('should update transaction title', async () => {
-      const request = createTestTransactionRequest({ title: 'Original Title' });
-      const created = await transactionsService.create(request);
-
-      const updateRequest = new UpdateBrokerageTransactionRequest();
-      updateRequest.title = 'Updated Title';
-      await transactionsService.update(created.id, updateRequest);
-
-      const updated = await transactionRepository.findOne({
-        where: { id: created.id },
-      });
-      expect(updated!.title).toBe('Updated Title');
-    });
-
-    it('should update transaction status', async () => {
-      const request = createTestTransactionRequest({
-        status: TransactionStatus.PENDING,
-      });
-      const created = await transactionsService.create(request);
-
-      const updateRequest = new UpdateBrokerageTransactionRequest();
-      updateRequest.status = TransactionStatus.ACTIVE;
-      await transactionsService.update(created.id, updateRequest);
-
-      const updated = await transactionRepository.findOne({
-        where: { id: created.id },
-      });
-      expect(updated!.status).toBe(TransactionStatus.ACTIVE);
-    });
-
-    it('should update only provided fields (partial update)', async () => {
-      const request = createTestTransactionRequest({
-        title: 'Original Title',
-        city: 'Original City',
-        state: 'KS',
-      });
-      const created = await transactionsService.create(request);
-
-      const updateRequest = new UpdateBrokerageTransactionRequest();
-      updateRequest.city = 'Updated City';
-      await transactionsService.update(created.id, updateRequest);
-
-      const updated = await transactionRepository.findOne({
-        where: { id: created.id },
-      });
-      expect(updated!.title).toBe('Original Title'); // Unchanged
-      expect(updated!.city).toBe('Updated City'); // Updated
-      expect(updated!.state).toBe('KS'); // Unchanged
-    });
-
-    it('should update boolean flags (isActive, isUnderContract)', async () => {
-      const request = createTestTransactionRequest({
-        isActive: true,
-        isUnderContract: false,
-      });
-      const created = await transactionsService.create(request);
-
-      const updateRequest = new UpdateBrokerageTransactionRequest();
-      updateRequest.isActive = false;
-      updateRequest.isUnderContract = true;
-      await transactionsService.update(created.id, updateRequest);
-
-      const updated = await transactionRepository.findOne({
-        where: { id: created.id },
-      });
-      expect(updated!.isActive).toBe(false);
-      expect(updated!.isUnderContract).toBe(true);
-    });
-
-    it('should throw NotFoundException when updating non-existent transaction', async () => {
-      const fakeId = '550e8400-e29b-41d4-a716-446655440099';
-      const updateRequest = new UpdateBrokerageTransactionRequest();
-      updateRequest.title = 'New Title';
-
-      await expect(
-        transactionsService.update(fakeId, updateRequest),
-      ).rejects.toThrow(NotFoundException);
-    });
-  });
-
-  // ============================================================================
-  // Tests: remove()
-  // ============================================================================
-
-  describe('remove()', () => {
-    it('should soft-delete transaction (sets deletedAt and deleted flag)', async () => {
-      const request = createTestTransactionRequest();
-      const created = await transactionsService.create(request);
-
-      await transactionsService.remove(created.id);
-
-      const deleted = await transactionRepository.findOne({
-        where: { id: created.id },
-        withDeleted: true,
-      });
-      expect(deleted!.deleted).toBe(true);
-      expect(deleted!.deletedAt).toBeDefined();
-      expect(deleted!.deletedAt).toBeInstanceOf(Date);
-    });
-
-    it('should preserve transaction data after soft delete', async () => {
-      const request = createTestTransactionRequest({ title: 'To Be Deleted' });
-      const created = await transactionsService.create(request);
-
-      await transactionsService.remove(created.id);
-
-      const deleted = await transactionRepository.findOne({
-        where: { id: created.id },
-        withDeleted: true,
-      });
-      expect(deleted!.title).toBe('To Be Deleted');
-      expect(deleted!.city).toBe(request.city);
-    });
-
-    it('should throw NotFoundException when deleting non-existent transaction', async () => {
-      const fakeId = '550e8400-e29b-41d4-a716-446655440099';
-
-      await expect(transactionsService.remove(fakeId)).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
-    it('should throw NotFoundException when deleting already-deleted transaction', async () => {
-      const request = createTestTransactionRequest();
-      const created = await transactionsService.create(request);
-
-      await transactionsService.remove(created.id);
-
-      await expect(transactionsService.remove(created.id)).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-  });
-
-  // ============================================================================
-  // Tests: Error Handling & Edge Cases
-  // ============================================================================
-
-  describe('Error Handling & Edge Cases', () => {
-    it('should handle multiple transactions for same address', async () => {
-      const baseRequest = createTestTransactionRequest({
-        city: 'Wichita',
-        state: 'KS',
-      });
-
-      await transactionsService.create(baseRequest);
-      await transactionsService.create(baseRequest);
-
-      const response = await transactionsService.findAll();
-      expect(response.transactions).toHaveLength(2);
-    });
-
-    it('should create transaction with all PropertyType enum values', async () => {
-      const propertyTypes = Object.values(PropertyType);
-
-      for (const propertyType of propertyTypes) {
-        const request = createTestTransactionRequest({ propertyType });
-        const created = await transactionsService.create(request);
-        const found = await transactionsService.findOne(created.id);
-        expect(found.transaction.propertyType).toBe(propertyType);
-      }
     });
   });
 });

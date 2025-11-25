@@ -10,7 +10,8 @@ describe('JwtStrategy', () => {
   const mockConfigService = {
     get: jest.fn((key: string) => {
       const config = {
-        'cognito.authority': 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
+        'cognito.authority':
+          'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
         'cognito.clientId': 'test-client-id-12345',
       };
       return config[key];
@@ -177,11 +178,11 @@ describe('JwtStrategy', () => {
       // The constructor is called during module initialization
       // We can verify the config was accessed
       expect(configService.get).toHaveBeenCalledWith('cognito.authority');
-      
+
       // The JWKS URI should be: authority + /.well-known/jwks.json
       const authority = mockConfigService.get('cognito.authority');
       const expectedJwksUri = `${authority}/.well-known/jwks.json`;
-      
+
       expect(expectedJwksUri).toBe(
         'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool/.well-known/jwks.json',
       );

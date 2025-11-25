@@ -82,7 +82,8 @@
     "moduleNameMapper": {
       "@hsoa/hsoa-library-commons": "<rootDir>/../node_modules/@hsoa/hsoa-library-commons/dist",
       "@hsoa/hsoa-api-brokerage": "<rootDir>/../node_modules/@hsoa/hsoa-api-brokerage/dist",
-      "@hsoa/hsoa-api-auth": "<rootDir>/../node_modules/@hsoa/hsoa-api-auth/dist"
+      "@hsoa/hsoa-api-auth": "<rootDir>/../node_modules/@hsoa/hsoa-api-auth/dist",
+      "@hsoa/hsoa-api-messaging": "<rootDir>/../node_modules/@hsoa/hsoa-api-messaging/dist"
     }
   }
 }

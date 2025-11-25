@@ -63,6 +63,9 @@ describe('PartiesService Integration Tests', () => {
     // Create brokerage schema
     await dataSource.query('CREATE SCHEMA IF NOT EXISTS brokerage;');
 
+    // Set search path to brokerage schema
+    await dataSource.query('SET search_path TO brokerage, public;');
+
     // Run migrations to create tables
     await dataSource.runMigrations();
 
@@ -124,7 +127,7 @@ describe('PartiesService Integration Tests', () => {
     overrides?: Partial<CreatePartyRequest>,
   ): CreatePartyRequest {
     const request = new CreatePartyRequest();
-    request.userId = overrides?.userId ?? `user_${Date.now()}`;
+    request.userId = overrides?.userId ?? `user_${Date.now()}_${Math.random()}`;
     request.partyType = overrides?.partyType ?? PartyType.BUYER;
     request.verified = overrides?.verified;
     request.enabled = overrides?.enabled;

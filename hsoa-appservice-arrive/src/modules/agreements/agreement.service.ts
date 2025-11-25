@@ -57,18 +57,34 @@ export class AgreementService {
   async create(
     request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
+    // Create the primary buyer party request
     const buyerRequest = new CreatePartyRequest();
-
     buyerRequest.firstName = request.buyer.firstName;
     buyerRequest.lastName = request.buyer.lastName;
     buyerRequest.email = request.buyer.email;
     buyerRequest.phone = request.buyer.phone;
     buyerRequest.address = request.buyer.address;
+    buyerRequest.partyType = PartyType.BUYER;
+
+    // Create party requests for all co-buyers
+    const coBuyerRequests: CreatePartyRequest[] = (
+      request.buyer.coBuyers || []
+    ).map((coBuyer) => {
+      const coBuyerRequest = new CreatePartyRequest();
+      coBuyerRequest.firstName = coBuyer.firstName;
+      coBuyerRequest.lastName = coBuyer.lastName;
+      coBuyerRequest.email = coBuyer.email;
+      coBuyerRequest.phone = coBuyer.phone;
+      coBuyerRequest.address = coBuyer.address;
+      coBuyerRequest.partyType = PartyType.COBUYER;
+      return coBuyerRequest;
+    });
 
     const createTransactionRequest: CreateBrokerageTransactionRequest =
       new CreateBrokerageTransactionRequest();
 
-    createTransactionRequest.party = buyerRequest;
+    // Combine buyer and co-buyers into parties array
+    createTransactionRequest.parties = [buyerRequest, ...coBuyerRequests];
 
     createTransactionRequest.commission = request.commission;
     createTransactionRequest.startDate = request.startDate;

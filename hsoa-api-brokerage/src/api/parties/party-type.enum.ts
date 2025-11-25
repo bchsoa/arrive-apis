@@ -1,5 +1,6 @@
 export enum PartyType {
   BUYER = 'BUYER',
+  COBUYER = 'COBUYER',
   SELLER = 'SELLER',
   BUYER_AGENT = 'BUYER_AGENT',
   SELLER_AGENT = 'SELLER_AGENT',
