@@ -6,3 +6,6 @@ export * from './http/errors/microservice-error.handler';
 export * from './utils/encoding.utils';
 export * from './utils/id-extraction.utils';
 export * from './utils/file.utils';
+export * from './auth/auth.module';
+export * from './auth/jwt-auth.guard';
+export * from './auth/jwt.strategy';

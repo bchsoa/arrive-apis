@@ -72,7 +72,7 @@ export class SendgridEmailService {
       categories: messageCategoryArray,
       trackingSettings: {
         clickTracking: {
-          enable: true,
+          enable: payload.disableClickTracking !== true,
           enableText: false,
         },
         openTracking: {

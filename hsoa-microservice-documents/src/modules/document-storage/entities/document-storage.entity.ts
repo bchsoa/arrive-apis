@@ -1,16 +1,18 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
+import { DocumentEntity } from '../../documents/entities/document.entity';
 
 @Entity('document-storage')
 export class DocumentStorageEntity extends BaseEntity {
-  @Column({ name: 'document_id' })
-  documentId: string;
+  @ManyToOne(() => DocumentEntity, (document) => document.documentSigners)
+  @JoinColumn({
+    name: 'document_id',
+    foreignKeyConstraintName: 'document_document_storage_fk',
+  })
+  documentId: DocumentEntity;
 
   @Column({ name: 'file_name' })
   fileName: string;
-
-  @Column({ name: 'file_path' })
-  filePath: string;
 
   @Column({ name: 'file_size' })
   fileSize: number;

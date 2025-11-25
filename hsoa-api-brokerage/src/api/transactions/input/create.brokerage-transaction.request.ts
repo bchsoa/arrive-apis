@@ -1,7 +1,7 @@
 import { CreatePartyRequest } from '../../parties/input/create.party.request';
 
 export class CreateBrokerageTransactionRequest {
-  party: CreatePartyRequest;
+  parties: CreatePartyRequest[];
   agentId: string;
   commission: number;
   state: string;

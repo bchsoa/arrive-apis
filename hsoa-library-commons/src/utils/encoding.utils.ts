@@ -37,7 +37,8 @@ export function unhash(hash: string): string {
     const buffer = Buffer.from(base64, 'base64');
     return buffer.toString('utf-8');
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    const errorMessage =
+      error instanceof Error ? error.message : 'Unknown error';
     throw new Error(`Failed to unhash value: ${errorMessage}`);
   }
 }

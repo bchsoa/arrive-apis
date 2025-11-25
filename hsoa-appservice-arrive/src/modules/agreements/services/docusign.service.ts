@@ -19,6 +19,8 @@ export interface CreateEnvelopeOptions {
   roleName: string;
   templateId: string;
   returnUrl: string;
+  firstName?: string;
+  lastName?: string;
 }
 
 @Injectable()
@@ -103,6 +105,31 @@ export class DocusignService {
       templateRole.name = options.signerName;
       templateRole.clientUserId = options.signerClientUserId;
       templateRole.roleName = options.roleName;
+
+      // Pre-fill firstName and lastName tabs if provided
+      if (options.firstName || options.lastName) {
+        const tabs = new docusign.Tabs();
+        const textTabs: docusign.Text[] = [];
+
+        if (options.firstName) {
+          const firstNameTab = new docusign.Text();
+          firstNameTab.tabLabel = 'firstName';
+          firstNameTab.value = options.firstName;
+          textTabs.push(firstNameTab);
+        }
+
+        if (options.lastName) {
+          const lastNameTab = new docusign.Text();
+          lastNameTab.tabLabel = 'lastName';
+          lastNameTab.value = options.lastName;
+          textTabs.push(lastNameTab);
+        }
+
+        if (textTabs.length > 0) {
+          tabs.textTabs = textTabs;
+          templateRole.tabs = tabs;
+        }
+      }
 
       envelopeDefinition.templateRoles = [templateRole];
 

@@ -1,5 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
+import { DocumentEntity } from '../../documents/entities/document.entity';
 
 @Entity('document-templates')
 export class DocumentTemplateEntity extends BaseEntity {
@@ -24,12 +25,15 @@ export class DocumentTemplateEntity extends BaseEntity {
   @Column({ name: 'template_url' })
   templateUrl: string;
 
-  @Column({ name: 'context_text' })
-  contextText: string;
+  @Column({ name: 'content_text', nullable: true })
+  contentText?: string;
 
-  @Column({ name: 'variables_json' })
-  variablesJson: string;
+  @Column({ name: 'variables_json', nullable: true })
+  variablesJson?: string;
 
   @Column({ name: 'enabled', default: true })
   enabled: boolean;
+
+  @OneToMany(() => DocumentEntity, (document) => document.documentTemplateCode)
+  documents: DocumentEntity[];
 }

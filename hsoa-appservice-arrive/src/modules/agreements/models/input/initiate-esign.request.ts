@@ -9,4 +9,20 @@ export class InitiateESignRequest {
   @IsString()
   @IsNotEmpty()
   returnUrl: string;
+
+  @ApiProperty({
+    description: 'First name of the signer',
+    example: 'John',
+  })
+  @IsString()
+  @IsNotEmpty()
+  firstName: string;
+
+  @ApiProperty({
+    description: 'Last name of the signer',
+    example: 'Test',
+  })
+  @IsString()
+  @IsNotEmpty()
+  lastName: string;
 }

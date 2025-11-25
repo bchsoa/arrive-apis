@@ -1,10 +1,15 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
+import { DocumentEntity } from '../../documents/entities/document.entity';
 
 @Entity('document-signers')
 export class DocumentSignerEntity extends BaseEntity {
-  @Column({ name: 'document_id' })
-  documentId: string;
+  @ManyToOne(() => DocumentEntity, (document) => document.documentSigners)
+  @JoinColumn({
+    name: 'document_id',
+    foreignKeyConstraintName: 'document_document_signer_fk',
+  })
+  documentId: DocumentEntity;
 
   @Column({ name: 'party_id' })
   partyId: string;

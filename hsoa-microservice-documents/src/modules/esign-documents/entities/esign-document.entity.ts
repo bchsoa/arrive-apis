@@ -1,9 +1,11 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, JoinColumn, OneToOne } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
+import { DocumentEntity } from '../../documents/entities/document.entity';
 
 @Entity('esign-documents')
 export class EsignDocumentEntity extends BaseEntity {
-  @Column({ name: 'document_id' })
+  @OneToOne(() => DocumentEntity, (document) => document.id)
+  @JoinColumn({ name: 'document_id' })
   documentId: string;
 
   @Column({ name: 'esign_provider_code' })
