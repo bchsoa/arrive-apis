@@ -11,6 +11,9 @@ export class EsignDocumentEntity extends BaseEntity {
   @Column({ name: 'esign_provider_code' })
   eSignProviderCode: string;
 
+  @Column({ name: 'provider_envelope_id' })
+  providerEnvelopeId: string;
+
   @Column({ name: 'status' })
   status: string;
 

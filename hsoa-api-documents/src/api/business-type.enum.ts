@@ -1,0 +1,6 @@
+export enum BusinessType {
+  BROKERAGE = 'BROKERAGE',
+  INSURANCE = 'INSURANCE',
+  MORTGAGE = 'MORTGAGE',
+  TITLE = 'TITLE',
+}

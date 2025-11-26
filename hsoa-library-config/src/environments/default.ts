@@ -12,6 +12,7 @@ export default {
     brokerage: { url: 'http://localhost:3002', port: 3002 },
     consumer: { url: 'http://localhost:3003', port: 3003 },
     messaging: { url: 'http://localhost:3004', port: 3004 },
+    documents: { url: 'http://localhost:3005', port: 3005 },
   },
   cognito: {
     userPoolId,
