@@ -93,6 +93,21 @@ export class UsersService {
     return response;
   }
 
+  async findBySub(sub: string): Promise<GetUserResponse> {
+    const user = await this.userRepository.findOne({
+      where: { sub },
+      relations: ['profile'],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with SUB ${sub} not found`);
+    }
+
+    const response = new GetUserResponse();
+    response.user = convertUserEntity(user);
+    return response;
+  }
+
   async update(id: string, request: UpdateUserRequest): Promise<void> {
     const user = await this.userRepository.findOne({ where: { id } });
 

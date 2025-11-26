@@ -34,6 +34,9 @@ export class AuthUserEntity extends BaseEntity {
   @Column()
   sourceSystem: string;
 
+  @Column({ nullable: true })
+  sub?: string;
+
   @Column({ default: false })
   verified: boolean;
 

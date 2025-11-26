@@ -17,6 +17,7 @@ export class User {
   email!: string;
   phone!: string;
   sourceSystem!: string;
+  sub?: string;
   verified!: boolean;
   enabled!: boolean;
   profile?: UserProfile;

@@ -47,6 +47,10 @@ export class CreateUserRequest {
   @IsNotEmpty()
   sourceSystem: string;
 
+  @ApiProperty({ description: 'ID from Auth Provider', required: false })
+  @IsOptional()
+  sub?: string;
+
   @ApiProperty({
     description: 'Whether the user is verified',
     required: false,

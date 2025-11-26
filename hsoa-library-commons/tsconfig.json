@@ -15,7 +15,8 @@
     "baseUrl": "./",
     "paths": {
       "@hsoa/hsoa-library-config": ["../hsoa-library-config/dist"],
-      "@hsoa/hsoa-library-config/*": ["../hsoa-library-config/dist/*"]
+      "@hsoa/hsoa-library-config/*": ["../hsoa-library-config/dist/*"], // TODO is this necessary?
+      "@hsoa/hsoa-library-auth/*": ["../hsoa-library-auth/dist"]
     },
     "incremental": true,
     "skipLibCheck": true,
