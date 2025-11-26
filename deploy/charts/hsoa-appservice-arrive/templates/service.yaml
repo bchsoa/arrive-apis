@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hsoa-appservice-arrive.fullname" . }}
+  labels:
+    {{- include "hsoa-appservice-arrive.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "hsoa-appservice-arrive.selectorLabels" . | nindent 4 }}
+

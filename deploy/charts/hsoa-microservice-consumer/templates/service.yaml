@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hsoa-microservice-consumer.fullname" . }}
+  labels:
+    {{- include "hsoa-microservice-consumer.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "hsoa-microservice-consumer.selectorLabels" . | nindent 4 }}
+
