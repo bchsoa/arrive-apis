@@ -5,12 +5,12 @@ import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('JwtStrategy', () => {
   let strategy: JwtStrategy;
-  let configService: ConfigService;
 
   const mockConfigService = {
-    get: jest.fn((key: string) => {
-      const config = {
-        'cognito.authority': 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
+    get: jest.fn((key: string): string | undefined => {
+      const config: Record<string, string> = {
+        'cognito.authority':
+          'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
         'cognito.clientId': 'test-client-id-12345',
       };
       return config[key];
@@ -29,7 +29,6 @@ describe('JwtStrategy', () => {
     }).compile();
 
     strategy = module.get<JwtStrategy>(JwtStrategy);
-    configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {
@@ -164,22 +163,22 @@ describe('JwtStrategy', () => {
 
       await strategy.validate(payload);
 
-      expect(configService.get).toHaveBeenCalledWith('cognito.clientId');
+      expect(mockConfigService.get).toHaveBeenCalledWith('cognito.clientId');
     });
   });
 
   describe('constructor', () => {
     it('should retrieve cognito configuration on initialization', () => {
-      expect(configService.get).toHaveBeenCalledWith('cognito.authority');
+      expect(mockConfigService.get).toHaveBeenCalledWith('cognito.authority');
     });
 
     it('should construct correct JWKS URI from authority', () => {
       // The constructor is called during module initialization
       // We can verify the config was accessed
-      expect(configService.get).toHaveBeenCalledWith('cognito.authority');
-      
+      expect(mockConfigService.get).toHaveBeenCalledWith('cognito.authority');
+
       // The JWKS URI should be: authority + /.well-known/jwks.json
-      const authority = mockConfigService.get('cognito.authority');
+      const authority = mockConfigService.get('cognito.authority') as string;
       const expectedJwksUri = `${authority}/.well-known/jwks.json`;
       
       expect(expectedJwksUri).toBe(

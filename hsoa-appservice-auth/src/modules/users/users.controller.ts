@@ -44,6 +44,11 @@ export class UsersController implements UserOperations {
     return this.usersService.findByEmail(email);
   }
 
+  @Get('sub/:sub')
+  async findBySub(@Param('sub') sub: string): Promise<GetUserResponse> {
+    return this.usersService.findBySub(sub);
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<GetUserResponse> {
     return this.usersService.findOne(id);

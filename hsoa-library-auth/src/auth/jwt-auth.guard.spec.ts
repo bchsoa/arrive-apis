@@ -18,7 +18,7 @@ describe('JwtAuthGuard', () => {
   });
 
   it('should have canActivate method', () => {
-    expect(guard.canActivate).toBeDefined();
+    expect(guard.canActivate.bind(guard)).toBeDefined();
     expect(typeof guard.canActivate).toBe('function');
   });
 
