@@ -1,0 +1,1026 @@
+{
+	"info": {
+		"_postman_id": "arrive-apis-collection",
+		"name": "Arrive APIs Collection",
+		"description": "Complete API endpoints for HSOA Arrive, Auth, and Brokerage services",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{jwt_token}}",
+				"type": "string"
+			}
+		]
+	},
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Cognito Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.AuthenticationResult) {",
+									"        pm.environment.set('jwt_token', jsonData.AuthenticationResult.IdToken);",
+									"        console.log('JWT Token saved to environment');",
+									"    } else if (jsonData.ChallengeName === 'NEW_PASSWORD_REQUIRED') {",
+									"        pm.environment.set('cognito_session', jsonData.Session);",
+									"        pm.environment.set('cognito_user_id', jsonData.ChallengeParameters.USER_ID_FOR_SRP);",
+									"        console.log('NEW_PASSWORD_REQUIRED challenge - use Set New Password request');",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-Amz-Target",
+								"value": "AWSCognitoIdentityProviderService.InitiateAuth",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/x-amz-json-1.1",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"AuthFlow\": \"USER_PASSWORD_AUTH\",\n  \"ClientId\": \"{{cognito_client_id}}\",\n  \"AuthParameters\": {\n    \"USERNAME\": \"{{cognito_username}}\",\n    \"PASSWORD\": \"{{cognito_password}}\"\n  }\n}"
+						},
+						"url": {
+							"raw": "https://cognito-idp.{{cognito_region}}.amazonaws.com/",
+							"protocol": "https",
+							"host": [
+								"cognito-idp",
+								"{{cognito_region}}",
+								"amazonaws",
+								"com"
+							],
+							"path": [
+								""
+							]
+						},
+						"description": "Login to AWS Cognito and automatically save the JWT token to environment variables"
+					},
+					"response": []
+				},
+				{
+					"name": "Set New Password",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.AuthenticationResult) {",
+									"        pm.environment.set('jwt_token', jsonData.AuthenticationResult.IdToken);",
+									"        console.log('Password changed and JWT Token saved to environment');",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-Amz-Target",
+								"value": "AWSCognitoIdentityProviderService.RespondToAuthChallenge",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/x-amz-json-1.1",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"ChallengeName\": \"NEW_PASSWORD_REQUIRED\",\n  \"ClientId\": \"{{cognito_client_id}}\",\n  \"ChallengeResponses\": {\n    \"USERNAME\": \"{{cognito_user_id}}\",\n    \"NEW_PASSWORD\": \"{{cognito_new_password}}\"\n  },\n  \"Session\": \"{{cognito_session}}\"\n}"
+						},
+						"url": {
+							"raw": "https://cognito-idp.{{cognito_region}}.amazonaws.com/",
+							"protocol": "https",
+							"host": [
+								"cognito-idp",
+								"{{cognito_region}}",
+								"amazonaws",
+								"com"
+							],
+							"path": [
+								""
+							]
+						},
+						"description": "Respond to NEW_PASSWORD_REQUIRED challenge. The session and user_id are automatically captured from the login response."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Profile (Arrive Service)",
+			"item": [
+				{
+					"name": "Complete Profile",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userId\": \"{{cognito_user_id}}\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Anderson\",\n  \"email\": \"john@longrealty.com\",\n  \"phone\": \"312-659-8741\",\n  \"address\": \"123 Personal Address St\",\n  \"companyId\": \"{{company_id}}\",\n  \"licenseNumber\": \"72091802010\",\n  \"licenseState\": \"AZ\",\n  \"commissionPercentage\": 3.0\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/v1/profile/complete",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								"complete"
+							]
+						},
+						"description": "Complete agent profile - creates/updates user in auth service and creates agent with license in brokerage service"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Users (Auth Service)",
+			"item": [
+				{
+					"name": "Create User",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"provider\": \"cognito\",\n  \"username\": \"testuser\",\n  \"password\": \"TempPassword123!\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"phone\": \"+12065551234\",\n  \"address\": \"123 Main St, Seattle, WA 98101\",\n  \"sourceSystem\": \"ARRIVE\",\n  \"sub\": \"cognito-sub-id-here\",\n  \"verified\": false,\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users"
+							]
+						},
+						"description": "Create a new user (profile is created automatically with the user)"
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Users",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get User by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{user_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get User by Email",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users/email/:email",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users",
+								"email",
+								":email"
+							],
+							"variable": [
+								{
+									"key": "email",
+									"value": "test@example.com"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get User by Sub",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users/sub/:sub",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users",
+								"sub",
+								":sub"
+							],
+							"variable": [
+								{
+									"key": "sub",
+									"value": "{{cognito_user_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update User",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"phoneNumber\": \"+12065555678\",\n  \"profile\": {\n    \"preferredUsername\": \"newusername\"\n  }\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{user_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete User",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3001/api/v1/auth/users/:id",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3001",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"users",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{user_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Profile (Arrive Service)",
+			"item": [
+				{
+					"name": "Complete Profile",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201 || pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    if (jsonData.agentId) {",
+									"        pm.environment.set('agent_id', jsonData.agentId);",
+									"        console.log('Agent ID saved:', jsonData.agentId);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userId\": \"{{cognito_user_id}}\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Anderson\",\n  \"email\": \"john@longrealty.com\",\n  \"phone\": \"312-659-8741\",\n  \"address\": \"123 Main St, Phoenix, AZ 85001\",\n  \"companyId\": \"{{company_id}}\",\n  \"licenseNumber\": \"72091802010\",\n  \"licenseState\": \"AZ\",\n  \"commissionPercentage\": 3.0\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/v1/profile/complete",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								"complete"
+							]
+						},
+						"description": "Complete user profile by creating/updating user in auth service and creating agent record in brokerage service. This orchestrates across multiple services."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Agents (Brokerage Service)",
+			"item": [
+				{
+					"name": "Create Agent",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const location = pm.response.headers.get('Location');",
+									"    if (location) {",
+									"        const agentId = location.split('/').pop();",
+									"        pm.environment.set('agent_id', agentId);",
+									"        console.log('Agent ID saved:', agentId);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userId\": \"{{cognito_user_id}}\",\n  \"companyId\": \"{{company_id}}\",\n  \"commissionPercentage\": 3.0,\n  \"licenseNumber\": \"72091802010\",\n  \"licenseState\": \"AZ\"\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3100/api/v1/brokerages/agents",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3100",
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"agents"
+							]
+						},
+						"description": "Create an agent record in the brokerage service (direct call, not orchestrated)"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Companies",
+			"item": [
+				{
+					"name": "Create Company",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Example Realty Group\",\n  \"address\": \"123 Main St\",\n  \"city\": \"Seattle\",\n  \"state\": \"WA\",\n  \"zip\": \"98101\",\n  \"phone\": \"206-555-0100\",\n  \"email\": \"info@examplerealty.com\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/companies",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"companies"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Companies",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/companies",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"companies"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Company by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/companies/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"companies",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{company_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Company",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Realty Group\",\n  \"phone\": \"206-555-0200\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/companies/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"companies",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{company_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Company",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/companies/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"companies",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{company_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Transactions",
+			"item": [
+				{
+					"name": "Create Transaction",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"transactionType\": \"PURCHASE\",\n  \"transactionStatus\": \"ACTIVE\",\n  \"propertyAddress\": \"456 Oak Ave\",\n  \"propertyCity\": \"Bellevue\",\n  \"propertyState\": \"WA\",\n  \"propertyZip\": \"98004\",\n  \"listPrice\": 750000,\n  \"sourceSystem\": \"ARRIVE\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/transactions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"transactions"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Transactions",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/transactions",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"transactions"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Transaction by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/transactions/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"transactions",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{transaction_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Transaction",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"transactionStatus\": \"CLOSED\",\n  \"closingDate\": \"2025-12-15\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/transactions/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"transactions",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{transaction_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Transaction",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/transactions/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"transactions",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{transaction_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Parties",
+			"item": [
+				{
+					"name": "Create Party",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"brokerageTransactionId\": \"{{transaction_id}}\",\n  \"userId\": \"user-123\",\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"phone\": \"206-555-1234\",\n  \"address\": \"789 Pine St, Seattle, WA 98101\",\n  \"partyType\": \"BUYER\",\n  \"verified\": true,\n  \"enabled\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/parties",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"parties"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Parties",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/parties",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"parties"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Parties by Transaction ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/parties/transaction/:transactionId",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"parties",
+								"transaction",
+								":transactionId"
+							],
+							"variable": [
+								{
+									"key": "transactionId",
+									"value": "{{transaction_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Party by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/parties/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"parties",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{party_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Party",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"phone\": \"206-555-5678\",\n  \"verified\": true\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/parties/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"parties",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{party_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Party",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/brokerages/parties/:id",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"parties",
+								":id"
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "{{party_id}}"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:3001",
+			"type": "string"
+		},
+		{
+			"key": "jwt_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "cognito_region",
+			"value": "us-east-1",
+			"type": "string"
+		},
+		{
+			"key": "cognito_client_id",
+			"value": "5kqcsouepncgsp05gihsdscosi",
+			"type": "string"
+		},
+		{
+			"key": "cognito_username",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "cognito_password",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "cognito_new_password",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "cognito_session",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "cognito_user_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "company_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "transaction_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "party_id",
+			"value": "",
+			"type": "string"
+		}
+	]
+}
