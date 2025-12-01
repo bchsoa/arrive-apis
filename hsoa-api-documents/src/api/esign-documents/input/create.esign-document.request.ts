@@ -23,7 +23,7 @@ export class CreateEsignDocumentRequest {
     example: 'envelope-12345-abcde',
   })
   @IsString()
-  provider_envelope_id!: string;
+  providerEnvelopeId!: string;
 
   @ApiProperty({
     description:

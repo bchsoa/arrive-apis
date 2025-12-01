@@ -11,46 +11,63 @@ import { BusinessType } from '../../business-type.enum';
 
 export class UpdateDocumentTypeRequest {
   @ApiProperty({
-    description:
-      'Current status of the document (DRAFT, SENT, SIGNED, EXECUTED, etc.)',
-    example: 'DRAFT',
+    description: 'Human-readable name for this document type',
+    example: 'Lease Agreement',
   })
   @IsString()
-  status!: string;
+  documentTypeName!: string;
 
   @ApiProperty({
-    description: 'Number of pages in the document',
-    example: 5,
-    required: false,
+    description: 'Description of what this document type is used for',
+    example:
+      'A legal agreement between landlord and tenant for property rental',
   })
-  @IsNumber()
-  @IsOptional()
-  documentPages?: number;
+  @IsString()
+  documentTypeDescription!: string;
 
   @ApiProperty({
-    description: 'JSON string containing document data/variables',
-    example: '{"buyer": "John Smith", "agent": "Jane Doe", "amount": "2500"}',
-    required: false,
+    description: 'Business type this document applies to',
+    enum: BusinessType,
+    example: BusinessType.BROKERAGE,
   })
-  @IsJSON()
-  @IsOptional()
-  docDataJson?: string;
+  @IsString()
+  businessType!: BusinessType;
 
   @ApiProperty({
-    description: 'Version number of this document',
-    example: 1,
-    required: false,
-  })
-  @IsNumber()
-  @IsOptional()
-  versionNumber?: number;
-
-  @ApiProperty({
-    description: 'Whether this document is hidden from view',
+    description:
+      'Whether multiple documents of this type are allowed per transaction',
     example: false,
     required: false,
   })
   @IsBoolean()
   @IsOptional()
-  hidden?: boolean;
+  multipleAllowed?: boolean;
+
+  @ApiProperty({
+    description: 'Whether this document type is visible to clients',
+    example: true,
+    required: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  clientVisible?: boolean;
+
+  @ApiProperty({
+    description:
+      'Whether electronic signatures are enabled for this document type',
+    example: true,
+    required: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  eSignEnabled?: boolean;
+
+  @ApiProperty({
+    description: 'Whether this document type is enabled/active',
+    example: true,
+    required: false,
+  })
+  @IsBoolean()
+  @IsOptional()
+  enabled?: boolean;
 }

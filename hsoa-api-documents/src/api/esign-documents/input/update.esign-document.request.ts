@@ -20,6 +20,15 @@ export class UpdateEsignDocumentRequest {
 
   @ApiProperty({
     description:
+      'JSON string containing the request sent to the esign provider',
+    example:
+      '{"recipients": [{"email": "signer@example.com", "name": "John Smith"}], "documents": [...]}',
+  })
+  @IsJSON()
+  requestJson!: string;
+
+  @ApiProperty({
+    description:
       'JSON string containing the response received from the esign provider',
     example:
       '{"envelopeId": "envelope-12345-abcde", "status": "sent", "statusDateTime": "2025-01-15T10:30:00Z"}',
