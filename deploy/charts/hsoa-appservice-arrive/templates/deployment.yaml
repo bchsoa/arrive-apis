@@ -14,6 +14,9 @@ spec:
       labels:
         {{- include "hsoa-appservice-arrive.selectorLabels" . | nindent 8 }}
     spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "hsoa-appservice-arrive.serviceAccountName" . }}
+      {{- end }}
       containers:
       - name: {{ .Chart.Name }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -27,6 +30,19 @@ spec:
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
+        {{- range $key, $secret := .Values.secretEnv }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret.secretName }}
+              key: {{ $secret.key }}
+        {{- end }}
+        {{- if .Values.externalSecrets.enabled }}
+        # Cognito/DocuSign credentials from External Secrets (AWS Secrets Manager)
+        envFrom:
+        - secretRef:
+            name: {{ include "hsoa-appservice-arrive.fullname" . }}-secrets
+        {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         {{- if .Values.livenessProbe }}
@@ -37,4 +53,15 @@ spec:
         readinessProbe:
           {{- toYaml .Values.readinessProbe | nindent 10 }}
         {{- end }}
-
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

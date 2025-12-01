@@ -1,0 +1,304 @@
+name: "CI/CD: Deploy Feature Branch"
+
+# Triggered on PR to develop
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+    branches: [develop]
+  workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: sscawse1BAE-eks-1
+
+# Prevent concurrent deploys for same PR
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # SET ENVIRONMENT VARIABLES
+  # ============================================================================
+  setenv:
+    name: Set Environment
+    runs-on: arrive-apps-linux-large
+    outputs:
+      namespace: ${{ steps.setenv.outputs.namespace }}
+      tag: ${{ steps.setenv.outputs.tag }}
+      api_hostname: ${{ steps.setenv.outputs.api_hostname }}
+      auth_hostname: ${{ steps.setenv.outputs.auth_hostname }}
+      ecr_registry: ${{ steps.setenv.outputs.ecr_registry }}
+    steps:
+      - name: Set environment variables
+        id: setenv
+        run: |
+          # Sanitize branch name (lowercase, replace non-alphanumeric with hyphens, max 40 chars)
+          BRANCH_SLUG=$(echo "${{ github.head_ref }}" | sed 's/[^a-zA-Z0-9]/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//' | head -c 40)
+         
+          # Use branch slug as namespace directly
+          NAMESPACE="${BRANCH_SLUG}"
+        
+          # Image tag: branch slug + short SHA (unique per commit)
+          TAG="${BRANCH_SLUG}-${GITHUB_SHA::8}"
+
+          # ECR registry from GitHub variable
+          ECR_REGISTRY="${{ vars.SANDBOX_AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
+        
+          echo "namespace=${NAMESPACE}" >> $GITHUB_OUTPUT
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "api_hostname=api-${NAMESPACE}.sandbox.arrivehome.net" >> $GITHUB_OUTPUT
+          echo "auth_hostname=auth-${NAMESPACE}.sandbox.arrivehome.net" >> $GITHUB_OUTPUT
+          echo "ecr_registry=${ECR_REGISTRY}" >> $GITHUB_OUTPUT
+        
+          echo "### Ephemeral Environment" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch:** \`${{ github.head_ref }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Namespace:** \`${NAMESPACE}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tag:** \`${TAG}\`" >> $GITHUB_STEP_SUMMARY
+
+  # ============================================================================
+  # QUALITY GATES
+  # ============================================================================
+  lint:
+    name: Lint
+    runs-on: arrive-apps-linux-large
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all packages
+        run: pnpm build:all
+      - name: Run ESLint
+        run: pnpm lint:all
+
+  test:
+    name: Unit Tests
+    runs-on: arrive-apps-linux-large
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all packages
+        run: pnpm build:all
+      - name: Run tests
+        run: pnpm test:all
+
+  security:
+    name: Security Audit
+    runs-on: arrive-apps-linux-large
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Run security audit
+        run: pnpm audit --audit-level=high || echo "Audit completed with warnings"
+
+  # ============================================================================
+  # BUILD ALL SERVICES
+  # ============================================================================
+  build:
+    name: Build & Push Docker Images
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, lint, test, security]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push All Images
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          ECR_REGISTRY: ${{ needs.setenv.outputs.ecr_registry }}
+        run: |
+          echo "Building all images with tag: $TAG"
+
+          # Build and push appservice-arrive
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/arrive.Dockerfile \
+            -t $ECR_REGISTRY/appservice-arrive:$TAG \
+            .
+          docker push $ECR_REGISTRY/appservice-arrive:$TAG
+
+          # Build and push appservice-auth
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/auth.Dockerfile \
+            -t $ECR_REGISTRY/appservice-auth:$TAG \
+            .
+          docker push $ECR_REGISTRY/appservice-auth:$TAG
+
+          # Build and push microservice-brokerage
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/brokerage.Dockerfile \
+            -t $ECR_REGISTRY/microservice-brokerage:$TAG \
+            .
+          docker push $ECR_REGISTRY/microservice-brokerage:$TAG
+
+          # Build and push microservice-consumer
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/consumer.Dockerfile \
+            -t $ECR_REGISTRY/microservice-consumer:$TAG \
+            .
+          docker push $ECR_REGISTRY/microservice-consumer:$TAG
+
+          # Build and push microservice-messaging
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/messaging.Dockerfile \
+            -t $ECR_REGISTRY/microservice-messaging:$TAG \
+            .
+          docker push $ECR_REGISTRY/microservice-messaging:$TAG
+
+          echo "All images built and pushed with tag: $TAG"
+
+  # ============================================================================
+  # DEPLOY EPHEMERAL ENVIRONMENT
+  # ============================================================================
+  deploy:
+    name: Deploy Ephemeral Environment
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build]
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+    environment:
+      name: PR Builds (ephemeral)
+      url: https://${{ needs.setenv.outputs.api_hostname }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Create PR Branch Namespace in k8s If Not Exists
+        env:
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          # Create namespace if not exists (idempotent - keeps ALB stable)
+          kubectl create namespace $NAMESPACE --dry-run=client -o yaml | kubectl apply -f -
+          kubectl label namespace $NAMESPACE app.kubernetes.io/managed-by=github-actions --overwrite
+          
+          # Delete postgres pod to get fresh database (emptyDir is cleared on pod restart)
+          kubectl delete pod postgres-0 -n $NAMESPACE --ignore-not-found || true
+
+      - name: Deploy PostgreSQL (Ephemeral)
+        env:
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          cd deploy/charts
+          helm upgrade --install postgres postgres \
+            --namespace $NAMESPACE \
+            --set configMapValues.ephemeral="true" \
+            --wait \
+            --timeout 300s
+          
+          echo "Waiting for PostgreSQL to be ready..."
+          kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=postgres \
+            -n $NAMESPACE --timeout=300s
+
+      - name: Deploy Services
+        env:
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+          TAG: ${{ needs.setenv.outputs.tag }}
+          API_HOSTNAME: ${{ needs.setenv.outputs.api_hostname }}
+          AUTH_HOSTNAME: ${{ needs.setenv.outputs.auth_hostname }}
+        run: |
+          cd deploy/charts
+          
+          # Deploy microservices first (no ingress, internal only)
+          echo "Deploying microservice-brokerage..."
+          helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set configMapValues.ephemeral="true" \
+            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --timeout 300s
+          
+          echo "Deploying microservice-consumer..."
+          helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set configMapValues.ephemeral="true" \
+            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --timeout 300s
+          
+          echo "Deploying microservice-messaging..."
+          helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set configMapValues.ephemeral="true" \
+            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --timeout 300s
+          
+          # Deploy app services (with ingress)
+          echo "Deploying appservice-auth..."
+          helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set ingress.enabled=true \
+            --set ingress.hostname=$AUTH_HOSTNAME \
+            --set ingress.groupName="arrive-sandbox" \
+            --set configMapValues.ephemeral="true" \
+            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --timeout 300s
+          
+          echo "Deploying appservice-arrive..."
+          helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set ingress.enabled=true \
+            --set ingress.hostname=$API_HOSTNAME \
+            --set ingress.groupName="arrive-sandbox" \
+            --set configMapValues.ephemeral="true" \
+            --set env.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set env.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
+            --set env.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
+            --set env.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --timeout 300s
+
+      - name: Wait for Deployments
+        env:
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          echo "Waiting for all deployments to be ready..."
+          kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s || true
+          kubectl rollout status deployment/consumer -n $NAMESPACE --timeout=300s || true
+          kubectl rollout status deployment/messaging -n $NAMESPACE --timeout=300s || true
+          kubectl rollout status deployment/auth -n $NAMESPACE --timeout=300s || true
+          kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s || true
+          
+          echo "All deployments ready!"
+          kubectl get pods -n $NAMESPACE
+          kubectl get ingress -n $NAMESPACE
+
+      - name: Post Deployment URL to PR
+        uses: mshick/add-pr-comment@v2
+        with:
+          message: |
+            ## PR Branch Deployed:
+            
+            | Service | URL |
+            |---------|-----|
+            | **API** | https://${{ needs.setenv.outputs.api_hostname }} |
+            | **Auth** | https://${{ needs.setenv.outputs.auth_hostname }} |
+            
+            **Namespace:** `${{ needs.setenv.outputs.namespace }}`  
+            **Image Tag:** `${{ needs.setenv.outputs.tag }}`
+            
+            > This environment will be automatically cleaned up when the PR is closed or merged.

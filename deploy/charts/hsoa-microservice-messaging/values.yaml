@@ -1,28 +1,73 @@
 replicaCount: 1
 
 image:
-  repository: hsoa-microservice-messaging
+  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/microservice-messaging
   pullPolicy: IfNotPresent
   tag: "latest"
 
+nameOverride: ""
+fullnameOverride: "messaging"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
 service:
   type: ClusterIP
-  port: 3102
+  port: 3004
 
+# Internal service - no ingress needed
+
+# External Secrets (for SendGrid/Twilio credentials from AWS Secrets Manager)
+# - enabled: false for ephemeral PR environments (messaging won't work without real credentials)
+# - enabled: true for production namespaces (sandbox, dev, uat, prod)
+# When enabled, secrets are pulled from AWS Secrets Manager and override env values
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreName: aws-secrets-manager
+  secretStoreKind: ClusterSecretStore
+  # Secret paths in AWS Secrets Manager
+  secrets:
+    SENDGRID_API_KEY:
+      key: arrive/sandbox/sendgrid
+      property: apiKey
+    TWILIO_ACCOUNT_SID:
+      key: arrive/sandbox/twilio
+      property: accountSid
+    TWILIO_AUTH_TOKEN:
+      key: arrive/sandbox/twilio
+      property: authToken
+    TWILIO_PHONE_NUMBER:
+      key: arrive/sandbox/twilio
+      property: phoneNumber
+
+# No database migrations needed - messaging uses SendGrid/Twilio APIs only
+migrations:
+  enabled: false
+
+# Environment variables
 env:
-  PORT: "3102"
+  PORT: "3004"
   NODE_ENV: "production"
-  DATABASE_HOST: "postgres.default.svc.cluster.local"
-  DATABASE_PORT: "5432"
-  DATABASE_NAME: "hsoa_db"
-  DATABASE_SCHEMA: "messaging"
-  DATABASE_USER: "admin"
-  DATABASE_PASSWORD: "admin"
+  # SendGrid/Twilio (empty defaults - won't work without real credentials)
+  # For production, use External Secrets
+  SENDGRID_API_KEY: ""
+  TWILIO_ACCOUNT_SID: ""
+  TWILIO_AUTH_TOKEN: ""
+  TWILIO_PHONE_NUMBER: ""
+
+configMapValues:
+  env: "sandbox"
+  ephemeral: "false"
+
+secretEnv: {}
 
 resources:
   requests:
     memory: "256Mi"
-    cpu: "250m"
+    cpu: "100m"
   limits:
     memory: "512Mi"
     cpu: "500m"
@@ -33,6 +78,7 @@ livenessProbe:
   initialDelaySeconds: 30
   periodSeconds: 10
   timeoutSeconds: 5
+  failureThreshold: 3
 
 readinessProbe:
   tcpSocket:
@@ -40,4 +86,8 @@ readinessProbe:
   initialDelaySeconds: 10
   periodSeconds: 5
   timeoutSeconds: 3
+  failureThreshold: 3
 
+nodeSelector: {}
+tolerations: []
+affinity: {}

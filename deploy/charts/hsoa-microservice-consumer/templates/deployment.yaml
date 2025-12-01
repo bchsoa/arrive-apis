@@ -14,6 +14,35 @@ spec:
       labels:
         {{- include "hsoa-microservice-consumer.selectorLabels" . | nindent 8 }}
     spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "hsoa-microservice-consumer.serviceAccountName" . }}
+      {{- end }}
+      {{- if .Values.migrations.enabled }}
+      initContainers:
+      - name: run-migrations
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+          {{- toYaml .Values.migrations.command | nindent 10 }}
+        env:
+        {{- range $key, $value := .Values.env }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
+        {{- if .Values.externalSecrets.enabled }}
+        # Database credentials from External Secrets (AWS Secrets Manager)
+        envFrom:
+        - secretRef:
+            name: {{ include "hsoa-microservice-consumer.fullname" . }}-secrets
+        {{- end }}
+        {{- range $key, $secret := .Values.secretEnv }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret.secretName }}
+              key: {{ $secret.key }}
+        {{- end }}
+      {{- end }}
       containers:
       - name: {{ .Chart.Name }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -27,6 +56,19 @@ spec:
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
+        {{- range $key, $secret := .Values.secretEnv }}
+        - name: {{ $key }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret.secretName }}
+              key: {{ $secret.key }}
+        {{- end }}
+        {{- if .Values.externalSecrets.enabled }}
+        # Database credentials from External Secrets (AWS Secrets Manager)
+        envFrom:
+        - secretRef:
+            name: {{ include "hsoa-microservice-consumer.fullname" . }}-secrets
+        {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
         {{- if .Values.livenessProbe }}
@@ -37,4 +79,15 @@ spec:
         readinessProbe:
           {{- toYaml .Values.readinessProbe | nindent 10 }}
         {{- end }}
-
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

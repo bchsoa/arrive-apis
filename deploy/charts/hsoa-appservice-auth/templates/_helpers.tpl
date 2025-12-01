@@ -48,3 +48,14 @@ app.kubernetes.io/name: {{ include "hsoa-appservice-auth.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{/*
+Create the name of the service account to use
+*/}}
+{{- define "hsoa-appservice-auth.serviceAccountName" -}}
+{{- if .Values.serviceAccount.create }}
+{{- default (include "hsoa-appservice-auth.fullname" .) .Values.serviceAccount.name }}
+{{- else }}
+{{- default "default" .Values.serviceAccount.name }}
+{{- end }}
+{{- end }}
+

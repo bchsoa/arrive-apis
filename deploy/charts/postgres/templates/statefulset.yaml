@@ -60,6 +60,12 @@ spec:
       - name: init-scripts
         configMap:
           name: {{ include "postgres.fullname" . }}-init
+      {{- if not .Values.postgresql.persistence.enabled }}
+      # Use emptyDir for ephemeral environments (no EBS CSI driver required)
+      - name: data
+        emptyDir: {}
+      {{- end }}
+  {{- if .Values.postgresql.persistence.enabled }}
   volumeClaimTemplates:
   - metadata:
       name: data
@@ -71,4 +77,4 @@ spec:
       resources:
         requests:
           storage: {{ .Values.postgresql.persistence.size }}
-
+  {{- end }}

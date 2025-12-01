@@ -1,0 +1,77 @@
+name: "Cleanup: PR Build"
+
+# Triggered when PR is closed (merged or abandoned)
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      namespace:
+        description: 'Namespace to clean up'
+        required: true
+        type: string
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: sscawse1BAE-eks-1
+
+jobs:
+  cleanup:
+    name: Cleanup Ephemeral Environment
+    runs-on: arrive-apps-linux-large
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Derive Namespace
+        id: namespace
+        run: |
+          if [ -n "${{ github.event.inputs.namespace }}" ]; then
+            NAMESPACE="${{ github.event.inputs.namespace }}"
+          else
+            # Same logic as deploy-pr-branch.yml setenv
+            NAMESPACE=$(echo "${{ github.head_ref }}" | sed 's/[^a-zA-Z0-9]/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//' | head -c 40)
+          fi
+          echo "namespace=${NAMESPACE}" >> $GITHUB_OUTPUT
+          echo "Namespace to cleanup: ${NAMESPACE}"
+
+      - name: Cleanup Ephemeral Environment
+        env:
+          NAMESPACE: ${{ steps.namespace.outputs.namespace }}
+        run: |
+          echo "Cleaning up ephemeral environment: $NAMESPACE"
+
+          # Configure kubectl
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          # Check if namespace exists
+          if kubectl get namespace $NAMESPACE 2>/dev/null; then
+            echo "Namespace $NAMESPACE exists, cleaning up..."
+            
+            # Uninstall all Helm releases in the namespace
+            echo "Uninstalling Helm releases..."
+            helm uninstall -n $NAMESPACE postgres 2>/dev/null || echo "postgres not found"
+            helm uninstall -n $NAMESPACE hsoa-appservice-arrive 2>/dev/null || echo "hsoa-appservice-arrive not found"
+            helm uninstall -n $NAMESPACE hsoa-appservice-auth 2>/dev/null || echo "hsoa-appservice-auth not found"
+            helm uninstall -n $NAMESPACE hsoa-microservice-brokerage 2>/dev/null || echo "hsoa-microservice-brokerage not found"
+            helm uninstall -n $NAMESPACE hsoa-microservice-consumer 2>/dev/null || echo "hsoa-microservice-consumer not found"
+            helm uninstall -n $NAMESPACE hsoa-microservice-messaging 2>/dev/null || echo "hsoa-microservice-messaging not found"
+
+            # Delete the namespace
+            echo "Deleting namespace: $NAMESPACE"
+            kubectl delete namespace $NAMESPACE --wait=true --timeout=300s
+            
+            echo "Cleanup complete for namespace: $NAMESPACE"
+          else
+            echo "Namespace $NAMESPACE not found, nothing to clean up"
+          fi

@@ -10,9 +10,11 @@ postgresql:
   password: admin
   
   persistence:
-    enabled: true
+    # Set to false for ephemeral PR environments (uses emptyDir, no EBS CSI driver needed)
+    # Set to true for persistent environments (requires EBS CSI driver)
+    enabled: false
     size: 10Gi
-    storageClass: ""
+    storageClass: "gp2"
   
   resources:
     requests:

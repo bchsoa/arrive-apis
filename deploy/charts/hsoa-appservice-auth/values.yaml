@@ -1,17 +1,90 @@
 replicaCount: 1
 
 image:
-  repository: hsoa-appservice-auth
+  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/appservice-auth
   pullPolicy: IfNotPresent
   tag: "latest"
+
+nameOverride: ""
+fullnameOverride: "auth"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
 
 service:
   type: ClusterIP
   port: 3001
 
+# Ingress configuration for AWS ALB
+ingress:
+  enabled: false
+  className: alb
+  hostname: ""
+  path: /
+  pathType: Prefix
+  scheme: internet-facing
+  targetType: ip
+  # Wildcard cert for *.sandbox.arrivehome.net
+  certificateArn: "arn:aws:acm:us-east-1:589822094851:certificate/af5d962b-1c02-46a4-832a-26b5e0c4beb1"
+  # Shared ALB group for all sandbox environments (ephemeral + production)
+  groupName: "arrive-sandbox"
+  groupOrder: 200
+  healthCheckPath: /api/v1/auth/users
+  healthCheckIntervalSeconds: 15
+  healthCheckTimeoutSeconds: 5
+  healthyThresholdCount: 2
+  unhealthyThresholdCount: 2
+  annotations: {}
+
+# External Secrets (for RDS credentials from AWS Secrets Manager)
+# - enabled: false for ephemeral PR environments (uses hardcoded postgres creds in env below)
+# - enabled: true for production namespaces (sandbox, dev, uat, prod)
+# When enabled, secrets are pulled from AWS Secrets Manager and override env values
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreName: aws-secrets-manager
+  secretStoreKind: ClusterSecretStore
+  # Secret path in AWS Secrets Manager
+  # Structure: arrive/{environment}/rds contains: host, port, dbname, username, password
+  secrets:
+    DATABASE_HOST:
+      key: arrive/sandbox/rds
+      property: host
+    DATABASE_PORT:
+      key: arrive/sandbox/rds
+      property: port
+    DATABASE_NAME:
+      key: arrive/sandbox/rds
+      property: dbname
+    DATABASE_USER:
+      key: arrive/sandbox/rds
+      property: username
+    DATABASE_PASSWORD:
+      key: arrive/sandbox/rds
+      property: password
+
+# Database migrations via init container
+migrations:
+  enabled: true
+  command:
+    - sh
+    - -c
+    - |
+      cd /app/hsoa-appservice-auth && \
+      node -r tsconfig-paths/register \
+        node_modules/typeorm/cli.js \
+        migration:run \
+        -d dist/db/data-source.js
+
+# Environment variables (defaults for ephemeral environments)
+# These are overridden by External Secrets when externalSecrets.enabled=true
 env:
   PORT: "3001"
   NODE_ENV: "production"
+  # Database defaults (for ephemeral PR environments using postgres pod)
   DATABASE_HOST: "postgres.default.svc.cluster.local"
   DATABASE_PORT: "5432"
   DATABASE_NAME: "hsoa_db"
@@ -19,27 +92,36 @@ env:
   DATABASE_USER: "admin"
   DATABASE_PASSWORD: "admin"
 
+configMapValues:
+  env: "sandbox"
+  ephemeral: "false"
+
+secretEnv: {}
+
 resources:
   requests:
     memory: "256Mi"
-    cpu: "250m"
+    cpu: "100m"
   limits:
     memory: "512Mi"
     cpu: "500m"
 
 livenessProbe:
-  httpGet:
-    path: /api/v1/auth/users
+  tcpSocket:
     port: http
-  initialDelaySeconds: 30
+  initialDelaySeconds: 45
   periodSeconds: 10
   timeoutSeconds: 5
+  failureThreshold: 3
 
 readinessProbe:
-  httpGet:
-    path: /api/v1/auth/users
+  tcpSocket:
     port: http
-  initialDelaySeconds: 10
+  initialDelaySeconds: 15
   periodSeconds: 5
   timeoutSeconds: 3
+  failureThreshold: 3
 
+nodeSelector: {}
+tolerations: []
+affinity: {}

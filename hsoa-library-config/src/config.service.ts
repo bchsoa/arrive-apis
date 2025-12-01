@@ -18,8 +18,10 @@ export class ConfigService {
   }
 
   get<T>(path: string): T | undefined {
+    /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access */
     return path
       .split('.')
-      .reduce((obj, key) => obj && obj[key], this.config) as T;
+      .reduce((obj: any, key) => obj?.[key], this.config) as T;
+    /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access */
   }
 }
