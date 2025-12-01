@@ -2,9 +2,9 @@
 -- Creates sample data for testing the HSOA application
 
 -- ============================================================================
--- 1. Create 10 Users in auth schema
+-- 1. Create 11 Users in auth schema
 -- Users 1-5 will be parties (buyers)
--- Users 6-10 will be agents
+-- Users 6-11 will be agents
 -- ============================================================================
 
 INSERT INTO auth.auth_users (
@@ -129,41 +129,41 @@ INSERT INTO auth.auth_users (
   false
 ),
 
--- Agents (Users 6-10)
+-- Agents (Users 6-11)
 (
-    '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',
-    'local',
-    'gdboling',
-    '$2b$10$abcdefghijklmnopqrstuvwxyz123456',  -- bcrypt hash for 'password123'
-    'Gregg',
-    'Bolinger',
-    'Denton',
-    'Agent One',
-    'gregg+arrive@greggbolinger.com',
-    '+13166506182',
-    'ARRIVE',
-    true,
-    '44e86418-c061-709c-a2e8-2af556fcb22a',
- true,
-    'system',
-    NOW(),
-    NOW(),
-    false
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',
+  'cognito',
+  'greggbolinger',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',  -- bcrypt hash for 'password123'
+  'Gregg',
+  null,
+  'Bolinger',
+  'Gregg Bolinger',
+  'gregg+arrive@greggbolinger.com',
+  '+13166506182',
+  'ARRIVE',
+  true,
+  '44e86418-c061-709c-a2e8-2af556fcb22a',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
 ),
 (
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',
-  'local',
-  'rmartinez',
+  'cognito',
+  'bcgreijnautier',
   '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
-  'Robert',
-  'Carlos',
-  'Martinez',
-  'Robert Martinez',
-  'robert.martinez@realty.com',
+  'Benjamin',
+  null,
+  'Greijn-Lautier',
+  'Benjamin Greijn-Lautier',
+  'bcgreijnautier+arrive@gmail.com',
   '+15035550107',
   'ARRIVE',
   true,
-  null,
+  '04c80418-80d1-70b1-cb5b-a02ec90039ad',
   true,
   'system',
   NOW(),
@@ -172,18 +172,18 @@ INSERT INTO auth.auth_users (
 ),
 (
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',
-  'local',
-  'lrodriguez',
+  'cognito',
+  'raudelvaldes',
   '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
-  'Lisa',
-  'Marie',
-  'Rodriguez',
-  'Lisa Rodriguez',
-  'lisa.rodriguez@realty.com',
+  'Raudel',
+  'Valdes',
+  'Arias',
+  'Raudel Valdes Arias',
+  'raudel.hsoa@gmail.com',
   '+15035550108',
   'ARRIVE',
   true,
-  null,
+  '645884c8-d091-70e0-6bfa-569eb8de6a4b',
   true,
   'system',
   NOW(),
@@ -192,18 +192,18 @@ INSERT INTO auth.auth_users (
 ),
 (
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',
-  'local',
-  'jdavis',
+  'cognito',
+  'johnschearer',
   '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
-  'James',
-  'William',
-  'Davis',
-  'James Davis',
-  'james.davis@realty.com',
+  'John',
+  null,
+  'Schearer',
+  'John Schearer',
+  'johnschearer-arrive@gmail.com',
   '+15035550109',
   'ARRIVE',
   true,
-  null,
+  '94c8b428-a0d1-707a-3900-575bd81d5faf',
   true,
   'system',
   NOW(),
@@ -212,18 +212,38 @@ INSERT INTO auth.auth_users (
 ),
 (
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',
-  'local',
-  'kmiller',
+  'cognito',
+  'brennanchristen',
   '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
-  'Karen',
-  'Anne',
-  'Miller',
-  'Karen Miller',
-  'karen.miller@realty.com',
+  'Brennan',
+  null,
+  'Christien',
+  'Brennan Christien',
+  'brennanchristen@homeservices.com',
   '+15035550110',
   'ARRIVE',
   true,
+  '64d884e8-a041-702f-2a22-4625925517f5',
+  true,
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5fa',
+  'cognito',
+  'drewdennis',
+  '$2b$10$abcdefghijklmnopqrstuvwxyz123456',
+  'Drew',
   null,
+  'Dennis',
+  'Drew Dennis',
+  'dennisdrew+arrive1@gmail.com',
+  '+15035550111',
+  'ARRIVE',
+  true,
+  '44f88448-3051-70b5-60c5-16ebb530c26a',
   true,
   'system',
   NOW(),
@@ -232,7 +252,7 @@ INSERT INTO auth.auth_users (
 );
 
 -- ============================================================================
--- 1b. Create User Profiles for all 10 Users
+-- 1b. Create User Profiles for all 11 Users
 -- Each user gets a profile with an address
 -- ============================================================================
 
@@ -319,70 +339,84 @@ INSERT INTO auth.user_profiles (
   NOW(),
   false
 ),
--- Profile for Amanda Garcia (Agent)
+-- Profile for Gregg Bolinger (Agent)
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f6',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Amanda Garcia
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Gregg Bolinger
   '100 Pearl District Ave, Portland, OR 97209',
-  'agarcia',
-  'female',
-  '1987-01-25',
+  'greggbolinger',
+  'male',
+  '1980-01-15',
   'en-US',
   'system',
   NOW(),
   NOW(),
   false
 ),
--- Profile for Robert Martinez (Agent)
+-- Profile for Benjamin Greijn-Lautier (Agent)
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f7',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Benjamin Greijn-Lautier
   '200 Downtown Plaza, Portland, OR 97201',
-  'rmartinez',
+  'bcgreijnautier',
   'male',
-  '1982-04-18',
+  '1985-03-20',
   'en-US',
   'system',
   NOW(),
   NOW(),
   false
 ),
--- Profile for Lisa Rodriguez (Agent)
+-- Profile for Raudel Valdes Arias (Agent)
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f8',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Lisa Rodriguez
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Raudel Valdes Arias
   '350 Waterfront Park Way, Seattle, WA 98101',
-  'lrodriguez',
-  'female',
-  '1991-12-05',
+  'raudelvaldes',
+  'male',
+  '1988-07-12',
   'en-US',
   'system',
   NOW(),
   NOW(),
   false
 ),
--- Profile for James Davis (Agent)
+-- Profile for John Schearer (Agent)
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f9',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- John Schearer
   '425 Lake Oswego Drive, Lake Oswego, OR 97034',
-  'jdavis',
+  'johnschearer',
   'male',
-  '1979-08-28',
+  '1982-11-08',
   'en-US',
   'system',
   NOW(),
   NOW(),
   false
 ),
--- Profile for Karen Miller (Agent)
+-- Profile for Brennan Christien (Agent)
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f0',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Karen Miller
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Brennan Christien
   '550 West Hills Boulevard, Portland, OR 97221',
-  'kmiller',
-  'female',
-  '1984-06-10',
+  'brennanchristen',
+  'male',
+  '1990-04-25',
+  'en-US',
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+-- Profile for Drew Dennis (Agent)
+(
+  '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5fb',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5fa',  -- Drew Dennis
+  '600 Eastside Plaza, Portland, OR 97214',
+  'drewdennis',
+  'male',
+  '1987-09-18',
   'en-US',
   'system',
   NOW(),
@@ -391,7 +425,7 @@ INSERT INTO auth.user_profiles (
 );
 
 -- ============================================================================
--- 2. Create 5 Agents in brokerage schema (linked to users 6-10)
+-- 2. Create 6 Agents in brokerage schema (linked to users 6-11)
 -- ============================================================================
 
 INSERT INTO brokerage.agents (
@@ -404,7 +438,7 @@ INSERT INTO brokerage.agents (
 ) VALUES
 (
   '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a1',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Amanda Garcia
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Gregg Bolinger
   'system',
   NOW(),
   NOW(),
@@ -412,7 +446,7 @@ INSERT INTO brokerage.agents (
 ),
 (
   '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a2',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Robert Martinez
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Benjamin Greijn-Lautier
   'system',
   NOW(),
   NOW(),
@@ -420,7 +454,7 @@ INSERT INTO brokerage.agents (
 ),
 (
   '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a3',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Lisa Rodriguez
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Raudel Valdes Arias
   'system',
   NOW(),
   NOW(),
@@ -428,7 +462,7 @@ INSERT INTO brokerage.agents (
 ),
 (
   '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a4',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- James Davis
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- John Schearer
   'system',
   NOW(),
   NOW(),
@@ -436,7 +470,15 @@ INSERT INTO brokerage.agents (
 ),
 (
   '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a5',
-  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Karen Miller
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Brennan Christien
+  'system',
+  NOW(),
+  NOW(),
+  false
+),
+(
+  '01936d1b-8d4b-7c50-9f3e-b2c3d4e5f6a6',
+  '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5fa',  -- Drew Dennis
   'system',
   NOW(),
   NOW(),
@@ -1055,15 +1097,15 @@ INSERT INTO brokerage.brokerage_transaction_documents (
 -- ============================================================================
 -- Summary of Created Data
 -- ============================================================================
--- 10 Users:
+-- 11 Users:
 --   - Users 1-5: Buyers (John Smith, Sarah Johnson, Michael Williams, Emily Brown, David Jones)
---   - Users 6-10: Agents (Amanda Garcia, Robert Martinez, Lisa Rodriguez, James Davis, Karen Miller)
+--   - Users 6-11: Agents (Gregg Bolinger, Benjamin Greijn-Lautier, Raudel Valdes Arias, John Schearer, Brennan Christien, Drew Dennis)
 --
--- 10 User Profiles (one per user):
+-- 11 User Profiles (one per user):
 --   - Each profile includes an address matching the user's general location
 --   - Profiles include preferred_username, gender, birthday, and locale
 --
--- 5 Agents (linked to users 6-10):
+-- 6 Agents (linked to users 6-11):
 --   - Each agent has their own agent record
 --
 -- 5 Transactions:
@@ -1073,7 +1115,7 @@ INSERT INTO brokerage.brokerage_transaction_documents (
 --
 -- 10 Parties (linked to transactions):
 --   - 5 BUYER parties (users 1-5, one per transaction)
---   - 5 BUYER_AGENT parties (agents 6-10, one per transaction)
+--   - 5 BUYER_AGENT parties (agents from users 6-11, one per transaction)
 --   - Every transaction has exactly TWO parties: one BUYER and one BUYER_AGENT
 --   - All parties linked to users in auth.auth_users table
 --
