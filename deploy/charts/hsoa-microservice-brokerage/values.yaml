@@ -70,6 +70,7 @@ env:
   DATABASE_SCHEMA: "brokerage"
   DATABASE_USER: "admin"
   DATABASE_PASSWORD: "admin"
+  DATABASE_SSL: "false"  # Set to "true" for RDS (via --set in workflow)
 
 configMapValues:
   env: "sandbox"

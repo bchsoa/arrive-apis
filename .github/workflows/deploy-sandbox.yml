@@ -319,6 +319,7 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname="auth.sandbox.arrivehome.net" \
             --set externalSecrets.enabled=true \
+            --set env.DATABASE_SSL=true \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -400,6 +401,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
+            --set env.DATABASE_SSL=true \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -481,6 +483,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
+            --set env.DATABASE_SSL=true \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
