@@ -1,0 +1,33 @@
+name: 'Test'
+description: 'Run unit tests with coverage on the specified package'
+
+inputs:
+  package-name:
+    description: 'The pnpm package name to test (e.g., hsoa-appservice-arrive)'
+    required: true
+  test-type:
+    description: 'Type of tests to run (unit, integration, all)'
+    required: false
+    default: 'unit'
+
+runs:
+  using: "composite"
+  steps:
+    - name: Build workspace dependencies
+      shell: bash
+      run: pnpm --filter ${{ inputs.package-name }}... build
+
+    - name: Run unit tests
+      if: inputs.test-type == 'unit' || inputs.test-type == 'all'
+      shell: bash
+      run: pnpm --filter ${{ inputs.package-name }} run test -- --testPathIgnorePatterns=integration --coverage
+
+    - name: Run integration tests
+      if: inputs.test-type == 'integration' || inputs.test-type == 'all'
+      shell: bash
+      run: pnpm --filter ${{ inputs.package-name }} run test -- --testPathPatterns=integration --runInBand
+      env:
+        TESTCONTAINERS_RYUK_DISABLED: false
+        TESTCONTAINERS_CHECKS_DISABLE: false
+
+

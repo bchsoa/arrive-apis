@@ -16,6 +16,7 @@ export const AppDataSource = new DataSource({
   password: config.database.password,
   database: config.database.name,
   schema: config.database.schema,
+  ssl: config.database.ssl ? { rejectUnauthorized: false } : false,
   entities: [`${__dirname}/../modules/**/*.entity.{ts,js}`],
   namingStrategy: new SnakeNamingStrategy(),
   migrations: [`${__dirname}/migrations/*.{ts,js}`],

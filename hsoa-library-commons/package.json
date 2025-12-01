@@ -25,6 +25,7 @@
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
+    "express": "catalog:api",
     "@nestjs/typeorm": "catalog:microservice",
     "@hsoa/hsoa-library-config": "workspace:*",
     "@nestjs/passport": "^11.0.1",

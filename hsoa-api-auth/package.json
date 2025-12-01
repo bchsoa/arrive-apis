@@ -2,6 +2,8 @@
   "name": "@hsoa/hsoa-api-auth",
   "version": "0.0.1",
   "description": "API package for authentication service",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

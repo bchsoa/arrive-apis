@@ -9,5 +9,6 @@ export default () => ({
     schema: process.env.DATABASE_SCHEMA || 'auth',
     user: process.env.DATABASE_USER || 'admin',
     password: process.env.DATABASE_PASSWORD || 'admin',
+    ssl: process.env.DATABASE_SSL === 'true',
   },
 });

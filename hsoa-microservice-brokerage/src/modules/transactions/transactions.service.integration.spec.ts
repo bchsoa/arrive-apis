@@ -76,6 +76,7 @@ describe('TransactionsService Integration Tests', () => {
     await dataSource.runMigrations();
 
     // Create mock UserClient
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     mockUserClient = {
       findByEmail: jest.fn(),
       create: jest.fn(),
@@ -162,6 +163,7 @@ describe('TransactionsService Integration Tests', () => {
       await dataSource.query(
         'TRUNCATE TABLE brokerage.brokerage_transaction_agreements RESTART IDENTITY CASCADE;',
       );
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       // Table might not exist yet
     }
@@ -169,6 +171,7 @@ describe('TransactionsService Integration Tests', () => {
       await dataSource.query(
         'TRUNCATE TABLE brokerage.parties RESTART IDENTITY CASCADE;',
       );
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       // Table might not exist yet
     }
@@ -176,6 +179,7 @@ describe('TransactionsService Integration Tests', () => {
       await dataSource.query(
         'TRUNCATE TABLE brokerage.brokerage_transactions RESTART IDENTITY CASCADE;',
       );
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       // Table might not exist yet
     }
@@ -183,6 +187,7 @@ describe('TransactionsService Integration Tests', () => {
       await dataSource.query(
         'TRUNCATE TABLE brokerage.agents RESTART IDENTITY CASCADE;',
       );
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       // Table might not exist yet
     }
@@ -192,9 +197,6 @@ describe('TransactionsService Integration Tests', () => {
     const agent = new AgentEntity();
     agent.userId = '550e8400-e29b-41d4-a716-446655440001';
     agent.createdBy = 'test';
-    agent.licenseNumber = 'LIC123';
-    agent.licenseState = 'KS';
-    agent.isActive = true;
     await agentRepository.save(agent);
   }
 
@@ -362,11 +364,13 @@ describe('TransactionsService Integration Tests', () => {
       const response = await transactionsService.create(request);
 
       // Verify findByEmail was called
+      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(mockUserClient.findByEmail).toHaveBeenCalledWith(
         'existing@example.com',
       );
 
       // Verify create was NOT called (user already exists)
+      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(mockUserClient.create).not.toHaveBeenCalled();
 
       // Verify party was created with existing user ID

@@ -1,6 +1,6 @@
 import { Injectable, ExecutionContext } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtAuthGuard } from '@hsoa/hsoa-library-commons';
+import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
 
 /**
  * Conditional JWT Auth Guard

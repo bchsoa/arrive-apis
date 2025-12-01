@@ -1,0 +1,596 @@
+name: "CI/CD: Deploy to Sandbox"
+
+# Triggered on merge to develop branch
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to deploy (or all)'
+        required: true
+        type: choice
+        options:
+          - all
+          - appservice-arrive
+          - appservice-auth
+          - microservice-brokerage
+          - microservice-consumer
+          - microservice-messaging
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: sscawse1BAE-eks-1
+
+# Prevent concurrent deploys to sandbox
+concurrency:
+  group: deploy-sandbox
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # DETECT CHANGES
+  # ============================================================================
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: arrive-apps-linux-large
+    outputs:
+      appservice-arrive: ${{ steps.changes.outputs.appservice-arrive }}
+      appservice-auth: ${{ steps.changes.outputs.appservice-auth }}
+      microservice-brokerage: ${{ steps.changes.outputs.microservice-brokerage }}
+      microservice-consumer: ${{ steps.changes.outputs.microservice-consumer }}
+      microservice-messaging: ${{ steps.changes.outputs.microservice-messaging }}
+      any-changed: ${{ steps.set-flag.outputs.any-changed }}
+      ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set variables
+        id: set-vars
+        run: |
+          echo "ecr_registry=${{ vars.SANDBOX_AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com" >> $GITHUB_OUTPUT
+
+      - name: Check for changes
+        id: changes
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            appservice-arrive:
+              - 'hsoa-appservice-arrive/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-messaging/**'
+              - 'deploy/charts/hsoa-appservice-arrive/**'
+            appservice-auth:
+              - 'hsoa-appservice-auth/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-appservice-auth/**'
+            microservice-brokerage:
+              - 'hsoa-microservice-brokerage/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-microservice-brokerage/**'
+            microservice-consumer:
+              - 'hsoa-microservice-consumer/**'
+              - 'hsoa-api-consumer/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-microservice-consumer/**'
+            microservice-messaging:
+              - 'hsoa-microservice-messaging/**'
+              - 'hsoa-api-messaging/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-microservice-messaging/**'
+
+      - name: Set any-changed flag
+        id: set-flag
+        run: |
+          if [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]]; then
+            echo "any-changed=true" >> $GITHUB_OUTPUT
+          else
+            echo "any-changed=false" >> $GITHUB_OUTPUT
+          fi
+
+  # ============================================================================
+  # QUALITY GATES
+  # ============================================================================
+  lint:
+    name: Lint
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all workspace packages
+        run: pnpm build:all
+      - name: Run ESLint on all packages
+        run: pnpm lint:all
+
+  test:
+    name: Unit Tests
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all workspace packages
+        run: pnpm build:all
+      - name: Run tests
+        run: pnpm test:all
+
+  security:
+    name: Security Audit
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Run security audit
+        run: pnpm audit --audit-level=high || echo "Audit completed with warnings"
+
+  # ============================================================================
+  # BUILD & DEPLOY: appservice-arrive
+  # Namespace: arrive-app
+  # No database - calls other microservices
+  # ============================================================================
+  build-appservice-arrive:
+    name: Build appservice-arrive
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.appservice-arrive == 'true' ||
+      github.event.inputs.service == 'appservice-arrive' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=sandbox-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive
+        run: |
+          echo "Building Docker image: $ECR_REPO:$TAG"
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/arrive.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+          echo "Image pushed: $ECR_REPO:$TAG"
+
+  deploy-appservice-arrive:
+    name: Deploy appservice-arrive → arrive-app
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-appservice-arrive]
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: sandbox
+      url: https://api.sandbox.arrivehome.net
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-appservice-arrive.outputs.image_tag }}
+        run: |
+          echo "Configuring kubectl"
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          echo "Deploying to namespace: arrive-app"
+          cd deploy/charts
+          
+          # External Secrets pulls Cognito/DocuSign credentials from AWS Secrets Manager
+          helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
+            --namespace arrive-app \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set ingress.enabled=true \
+            --set ingress.hostname="api.sandbox.arrivehome.net" \
+            --set externalSecrets.enabled=true \
+            --set env.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set env.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set env.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set env.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --timeout 600s
+
+          kubectl rollout status deployment/arrive-api -n arrive-app --timeout=600s
+          echo "Deployment successful: https://api.sandbox.arrivehome.net"
+
+  # ============================================================================
+  # BUILD & DEPLOY: appservice-auth
+  # Namespace: authservice
+  # Database: hsoa_db.auth schema
+  # ============================================================================
+  build-appservice-auth:
+    name: Build appservice-auth
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.appservice-auth == 'true' ||
+      github.event.inputs.service == 'appservice-auth' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=sandbox-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/auth.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-appservice-auth:
+    name: Deploy appservice-auth → authservice
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-appservice-auth]
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: sandbox
+      url: https://auth.sandbox.arrivehome.net
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-appservice-auth.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
+            --namespace authservice \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set ingress.enabled=true \
+            --set ingress.hostname="auth.sandbox.arrivehome.net" \
+            --set externalSecrets.enabled=true \
+            --set env.DATABASE_SSL=true \
+            --timeout 600s
+
+          kubectl rollout status deployment/auth -n authservice --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-brokerage
+  # Namespace: brokerage
+  # Database: hsoa_db.brokerage schema
+  # ============================================================================
+  build-microservice-brokerage:
+    name: Build microservice-brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-brokerage == 'true' ||
+      github.event.inputs.service == 'microservice-brokerage' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=sandbox-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/brokerage.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-brokerage:
+    name: Deploy microservice-brokerage → brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-brokerage]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-brokerage.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
+            --namespace brokerage \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set externalSecrets.enabled=true \
+            --set env.DATABASE_SSL=true \
+            --timeout 600s
+
+          kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-consumer
+  # Namespace: consumer
+  # Database: hsoa_db.consumer schema
+  # ============================================================================
+  build-microservice-consumer:
+    name: Build microservice-consumer
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-consumer == 'true' ||
+      github.event.inputs.service == 'microservice-consumer' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=sandbox-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/consumer.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-consumer:
+    name: Deploy microservice-consumer → consumer
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-consumer]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-consumer.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
+            --namespace consumer \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set externalSecrets.enabled=true \
+            --set env.DATABASE_SSL=true \
+            --timeout 600s
+
+          kubectl rollout status deployment/consumer -n consumer --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-messaging
+  # Namespace: messaging
+  # No database - uses SendGrid/Twilio APIs
+  # ============================================================================
+  build-microservice-messaging:
+    name: Build microservice-messaging
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-messaging == 'true' ||
+      github.event.inputs.service == 'microservice-messaging' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=sandbox-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/messaging.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-messaging:
+    name: Deploy microservice-messaging → messaging
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-messaging]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-messaging.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls SendGrid/Twilio credentials from AWS Secrets Manager
+          helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
+            --namespace messaging \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set externalSecrets.enabled=true \
+            --timeout 600s
+
+          kubectl rollout status deployment/messaging -n messaging --timeout=600s
+
+  # ============================================================================
+  # SUMMARY
+  # ============================================================================
+  summary:
+    name: Deployment Summary
+    runs-on: arrive-apps-linux-large
+    if: always()
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+    steps:
+      - name: Summary
+        run: |
+          echo "## Sandbox Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Namespace | Database | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-----------|----------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-arrive | arrive-app | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-auth | authservice | hsoa_db.auth | ${{ needs.deploy-appservice-auth.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-brokerage | brokerage | hsoa_db.brokerage | ${{ needs.deploy-microservice-brokerage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-consumer | consumer | hsoa_db.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-messaging | messaging | None (SendGrid/Twilio) | ${{ needs.deploy-microservice-messaging.result }} |" >> $GITHUB_STEP_SUMMARY

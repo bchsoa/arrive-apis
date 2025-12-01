@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class DbInit1764023009540 implements MigrationInterface {
-  name = 'DbInit1764023009540';
+export class DbInit1763935120124 implements MigrationInterface {
+  name = 'DbInit1763935120124';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
@@ -14,7 +14,7 @@ export class DbInit1764023009540 implements MigrationInterface {
       `CREATE TABLE "agents" ("id" uuid NOT NULL, "created_by" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "deleted" boolean NOT NULL DEFAULT false, "user_id" character varying NOT NULL, CONSTRAINT "PK_9c653f28ae19c5884d5baf6a1d9" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
-      `CREATE TYPE "brokerage"."parties_party_type_enum" AS ENUM('BUYER', 'COBUYER', 'SELLER', 'BUYER_AGENT', 'SELLER_AGENT', 'BROKER', 'ATTORNEY', 'TITLE_COMPANY', 'LENDER')`,
+      `CREATE TYPE "brokerage"."parties_party_type_enum" AS ENUM('BUYER', 'SELLER', 'BUYER_AGENT', 'SELLER_AGENT', 'BROKER', 'ATTORNEY', 'TITLE_COMPANY', 'LENDER')`,
     );
     await queryRunner.query(
       `CREATE TABLE "parties" ("id" uuid NOT NULL, "created_by" character varying NOT NULL, "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "deleted_at" TIMESTAMP WITH TIME ZONE, "deleted" boolean NOT NULL DEFAULT false, "user_id" character varying NOT NULL, "party_type" "brokerage"."parties_party_type_enum", "verified" boolean NOT NULL, "enabled" boolean NOT NULL, "brokerage_transaction_id" uuid, CONSTRAINT "PK_da698299dca60d55f0050dde935" PRIMARY KEY ("id"))`,

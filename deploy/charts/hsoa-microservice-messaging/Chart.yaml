@@ -1,0 +1,7 @@
+apiVersion: v2
+name: hsoa-microservice-messaging
+description: Helm chart for hsoa-microservice-messaging
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+

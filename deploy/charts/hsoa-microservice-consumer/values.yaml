@@ -1,0 +1,107 @@
+replicaCount: 1
+
+image:
+  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/microservice-consumer
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+nameOverride: ""
+fullnameOverride: "consumer"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+service:
+  type: ClusterIP
+  port: 3003
+
+# Internal service - no ingress needed
+
+# External Secrets (for RDS credentials from AWS Secrets Manager)
+# - enabled: false for ephemeral PR environments (uses hardcoded postgres creds in env below)
+# - enabled: true for production namespaces (sandbox, dev, uat, prod)
+# When enabled, secrets are pulled from AWS Secrets Manager and override env values
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreName: aws-secrets-manager
+  secretStoreKind: ClusterSecretStore
+  # Secret path in AWS Secrets Manager
+  secrets:
+    DATABASE_HOST:
+      key: arrive/sandbox/rds
+      property: host
+    DATABASE_PORT:
+      key: arrive/sandbox/rds
+      property: port
+    DATABASE_NAME:
+      key: arrive/sandbox/rds
+      property: dbname
+    DATABASE_USER:
+      key: arrive/sandbox/rds
+      property: username
+    DATABASE_PASSWORD:
+      key: arrive/sandbox/rds
+      property: password
+
+migrations:
+  enabled: true
+  command:
+    - sh
+    - -c
+    - |
+      cd /app/hsoa-microservice-consumer && \
+      node -r tsconfig-paths/register \
+        node_modules/typeorm/cli.js \
+        migration:run \
+        -d dist/db/data-source.js
+
+# Environment variables (defaults for ephemeral environments)
+# These are overridden by External Secrets when externalSecrets.enabled=true
+env:
+  PORT: "3003"
+  NODE_ENV: "production"
+  # Database defaults (for ephemeral PR environments using postgres pod)
+  DATABASE_HOST: "postgres.default.svc.cluster.local"
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "hsoa_db"
+  DATABASE_SCHEMA: "consumer"
+  DATABASE_USER: "admin"
+  DATABASE_PASSWORD: "admin"
+  DATABASE_SSL: "false"  # Set to "true" for RDS (via --set in workflow)
+
+configMapValues:
+  env: "sandbox"
+  ephemeral: "false"
+
+secretEnv: {}
+
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "100m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
+
+livenessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 45
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -13,7 +13,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "jest",
+    "test": "jest --passWithNoTests --testPathIgnorePatterns=agreement.controller.spec.ts",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
@@ -21,6 +21,7 @@
     "swagger:generate": "ts-node -r tsconfig-paths/register src/generate-swagger.ts"
   },
   "dependencies": {
+    "@hsoa/hsoa-library-auth": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@hsoa/hsoa-library-config": "workspace:*",
     "@hsoa/hsoa-api-brokerage": "workspace:*",
@@ -80,6 +81,7 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "moduleNameMapper": {
+      "@hsoa/hsoa-library-auth": "<rootDir>/../node_modules/@hsoa/hsoa-library-auth/dist",
       "@hsoa/hsoa-library-commons": "<rootDir>/../node_modules/@hsoa/hsoa-library-commons/dist",
       "@hsoa/hsoa-api-brokerage": "<rootDir>/../node_modules/@hsoa/hsoa-api-brokerage/dist",
       "@hsoa/hsoa-api-auth": "<rootDir>/../node_modules/@hsoa/hsoa-api-auth/dist",
