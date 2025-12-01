@@ -2,7 +2,7 @@ const userPoolId = process.env.COGNITO_USER_POOL_ID || 'us-east-1_My3Bhs1Oa';
 const clientId =
   process.env.COGNITO_CLIENT_ID ||
   process.env.COGNITO_APP_CLIENT_ID ||
-  '5kqcsouepncgsp05gihsdscosi';
+  '32f8johe38i2lanp3jqspuvgko';
 const region = process.env.COGNITO_REGION || 'us-east-1';
 
 // Service URLs - can be overridden via environment variables for Kubernetes

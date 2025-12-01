@@ -55,6 +55,12 @@ export class UserClient extends UserOperations {
     );
   }
 
+  async findBySub(sub: string): Promise<GetUserResponse> {
+    return this.getData<GetUserResponse>(
+      `${this.serviceUrl}/api/v1/auth/users/sub/${encodeURIComponent(sub)}`,
+    );
+  }
+
   async update(id: string, request: UpdateUserRequest): Promise<void> {
     await firstValueFrom(
       this.http.patch<void>(

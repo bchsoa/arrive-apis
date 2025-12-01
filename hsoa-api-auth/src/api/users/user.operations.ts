@@ -9,6 +9,7 @@ export abstract class UserOperations {
   abstract findAll(): Promise<GetUsersResponse>;
   abstract findOne(id: string): Promise<GetUserResponse>;
   abstract findByEmail(email: string): Promise<GetUserResponse>;
+  abstract findBySub(sub: string): Promise<GetUserResponse>;
   abstract update(id: string, request: UpdateUserRequest): Promise<void>;
   abstract remove(id: string): Promise<void>;
 }
