@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { UserClient } from '@hsoa/hsoa-api-auth';
 
 describe('JwtStrategy', () => {
   let strategy: JwtStrategy;
@@ -17,6 +18,15 @@ describe('JwtStrategy', () => {
     }),
   };
 
+  const mockUserClient = {
+    findBySub: jest.fn().mockResolvedValue({
+      id: 'user-123',
+      email: 'user@example.com',
+      firstName: 'Test',
+      lastName: 'User',
+    }),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -24,6 +34,10 @@ describe('JwtStrategy', () => {
         {
           provide: ConfigService,
           useValue: mockConfigService,
+        },
+        {
+          provide: UserClient,
+          useValue: mockUserClient,
         },
       ],
     }).compile();
@@ -50,6 +64,12 @@ describe('JwtStrategy', () => {
         userId: 'user-123',
         email: 'user@example.com',
         roles: ['Admin', 'User'],
+        user: {
+          id: 'user-123',
+          email: 'user@example.com',
+          firstName: 'Test',
+          lastName: 'User',
+        },
       });
     });
 
@@ -67,6 +87,12 @@ describe('JwtStrategy', () => {
         userId: 'user-456',
         email: 'user@example.com',
         roles: ['User'],
+        user: {
+          id: 'user-123',
+          email: 'user@example.com',
+          firstName: 'Test',
+          lastName: 'User',
+        },
       });
     });
 
@@ -83,6 +109,12 @@ describe('JwtStrategy', () => {
         userId: 'user-789',
         email: 'user@example.com',
         roles: [],
+        user: {
+          id: 'user-123',
+          email: 'user@example.com',
+          firstName: 'Test',
+          lastName: 'User',
+        },
       });
     });
 
@@ -152,6 +184,12 @@ describe('JwtStrategy', () => {
         userId: 'user-123',
         email: undefined,
         roles: [],
+        user: {
+          id: 'user-123',
+          email: 'user@example.com',
+          firstName: 'Test',
+          lastName: 'User',
+        },
       });
     });
 
