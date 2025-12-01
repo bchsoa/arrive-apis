@@ -32,7 +32,9 @@ spec:
         {{- end }}
         env:
         {{- range $key, $value := .Values.env }}
-        {{- if not (and $.Values.externalSecrets.enabled (hasPrefix "DATABASE_" $key)) }}
+        {{- /* Skip DATABASE_* secrets when externalSecrets is enabled, but allow DATABASE_SSL and DATABASE_SCHEMA */ -}}
+        {{- $isDbSecret := and (hasPrefix "DATABASE_" $key) (not (eq $key "DATABASE_SSL")) (not (eq $key "DATABASE_SCHEMA")) }}
+        {{- if not (and $.Values.externalSecrets.enabled $isDbSecret) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
@@ -61,7 +63,9 @@ spec:
         {{- end }}
         env:
         {{- range $key, $value := .Values.env }}
-        {{- if not (and $.Values.externalSecrets.enabled (hasPrefix "DATABASE_" $key)) }}
+        {{- /* Skip DATABASE_* secrets when externalSecrets is enabled, but allow DATABASE_SSL and DATABASE_SCHEMA */ -}}
+        {{- $isDbSecret := and (hasPrefix "DATABASE_" $key) (not (eq $key "DATABASE_SSL")) (not (eq $key "DATABASE_SCHEMA")) }}
+        {{- if not (and $.Values.externalSecrets.enabled $isDbSecret) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
         {{- end }}
