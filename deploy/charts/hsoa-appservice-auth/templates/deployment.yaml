@@ -24,16 +24,18 @@ spec:
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         command:
           {{- toYaml .Values.migrations.command | nindent 10 }}
-        env:
-        {{- range $key, $value := .Values.env }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
-        {{- end }}
         {{- if .Values.externalSecrets.enabled }}
-        # Database credentials from External Secrets (AWS Secrets Manager)
+        # When externalSecrets is enabled, load DATABASE_* from secrets first
         envFrom:
         - secretRef:
             name: {{ include "hsoa-appservice-auth.fullname" . }}-secrets
+        {{- end }}
+        env:
+        {{- range $key, $value := .Values.env }}
+        {{- if not (and $.Values.externalSecrets.enabled (hasPrefix "DATABASE_" $key)) }}
+        - name: {{ $key }}
+          value: {{ $value | quote }}
+        {{- end }}
         {{- end }}
         {{- range $key, $secret := .Values.secretEnv }}
         - name: {{ $key }}
@@ -51,10 +53,18 @@ spec:
         - name: http
           containerPort: {{ .Values.service.port }}
           protocol: TCP
+        {{- if .Values.externalSecrets.enabled }}
+        # When externalSecrets is enabled, load DATABASE_* from secrets first
+        envFrom:
+        - secretRef:
+            name: {{ include "hsoa-appservice-auth.fullname" . }}-secrets
+        {{- end }}
         env:
         {{- range $key, $value := .Values.env }}
+        {{- if not (and $.Values.externalSecrets.enabled (hasPrefix "DATABASE_" $key)) }}
         - name: {{ $key }}
           value: {{ $value | quote }}
+        {{- end }}
         {{- end }}
         {{- range $key, $secret := .Values.secretEnv }}
         - name: {{ $key }}
@@ -62,12 +72,6 @@ spec:
             secretKeyRef:
               name: {{ $secret.secretName }}
               key: {{ $secret.key }}
-        {{- end }}
-        {{- if .Values.externalSecrets.enabled }}
-        # Database credentials from External Secrets (AWS Secrets Manager)
-        envFrom:
-        - secretRef:
-            name: {{ include "hsoa-appservice-auth.fullname" . }}-secrets
         {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}
