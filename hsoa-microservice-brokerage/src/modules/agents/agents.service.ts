@@ -1,4 +1,8 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from './entities/agent.entity';
@@ -26,7 +30,9 @@ export class AgentsService {
     });
 
     if (existing) {
-      throw new ConflictException(`Agent already exists for user ${request.userId}`);
+      throw new ConflictException(
+        `Agent already exists for user ${request.userId}`,
+      );
     }
 
     // Verify company exists
@@ -35,7 +41,9 @@ export class AgentsService {
     });
 
     if (!company) {
-      throw new NotFoundException(`Company with ID ${request.companyId} not found`);
+      throw new NotFoundException(
+        `Company with ID ${request.companyId} not found`,
+      );
     }
 
     // Create agent
@@ -82,8 +90,8 @@ export class AgentsService {
     const response = new GetAgentResponse();
     response.id = agent.id;
     response.userId = agent.userId;
-    response.companyId = agent.company.id;
-    response.commissionPercentage = agent.commissionPercentage;
+    response.companyId = agent.company!.id;
+    response.commissionPercentage = agent.commissionPercentage!;
     response.licenseNumber = license?.licenseNumber || '';
     response.licenseState = license?.licenseState || '';
 

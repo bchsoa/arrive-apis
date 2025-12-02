@@ -1,4 +1,13 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, UseInterceptors, Get, Param } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  UseInterceptors,
+  Get,
+  Param,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { AgentsService } from './agents.service';
@@ -22,7 +31,9 @@ export class AgentsController {
     status: 404,
     description: 'Agent not found',
   })
-  async findByUserId(@Param('userId') userId: string): Promise<GetAgentResponse | null> {
+  async findByUserId(
+    @Param('userId') userId: string,
+  ): Promise<GetAgentResponse | null> {
     return this.agentsService.findByUserId(userId);
   }
 
@@ -35,7 +46,9 @@ export class AgentsController {
     description: 'Agent created successfully',
     type: CreateAgentResponse,
   })
-  async create(@Body() request: CreateAgentRequest): Promise<CreateAgentResponse> {
+  async create(
+    @Body() request: CreateAgentRequest,
+  ): Promise<CreateAgentResponse> {
     return this.agentsService.create(request);
   }
 }

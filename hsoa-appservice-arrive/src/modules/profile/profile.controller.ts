@@ -1,4 +1,13 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, UseInterceptors, Get, Param } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  UseInterceptors,
+  Get,
+  Param,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { ProfileService } from './profile.service';
@@ -22,14 +31,18 @@ export class ProfileController {
     status: 404,
     description: 'User profile not found',
   })
-  async getProfile(@Param('userId') userId: string): Promise<GetProfileResponse | null> {
+  async getProfile(
+    @Param('userId') userId: string,
+  ): Promise<GetProfileResponse | null> {
     return this.profileService.getProfile(userId);
   }
 
   @Post('complete')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/profile'))
-  @ApiOperation({ summary: 'Complete user profile with agent and company details' })
+  @ApiOperation({
+    summary: 'Complete user profile with agent and company details',
+  })
   @ApiResponse({
     status: 201,
     description: 'Profile completed successfully',

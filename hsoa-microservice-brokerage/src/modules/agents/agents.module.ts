@@ -7,7 +7,9 @@ import { AgentLicenseEntity } from './entities/agent-license.entity';
 import { CompanyEntity } from '../companies/entities/company.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AgentEntity, AgentLicenseEntity, CompanyEntity])],
+  imports: [
+    TypeOrmModule.forFeature([AgentEntity, AgentLicenseEntity, CompanyEntity]),
+  ],
   controllers: [AgentsController],
   providers: [AgentsService],
 })

@@ -3,8 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
 import { ConfigService } from '@hsoa/hsoa-library-config';
-import { UserClient } from '@hsoa/hsoa-api-auth';
-import { GetUserResponse } from '@hsoa/hsoa-api-auth/dist';
+import { UserClient, User } from '@hsoa/hsoa-api-auth';
 
 interface CognitoJwtPayload {
   sub: string;
@@ -19,7 +18,7 @@ interface ValidationResponse {
   userId: string;
   email: string;
   roles: string[];
-  user: GetUserResponse;
+  user: User;
 }
 
 @Injectable()
@@ -30,7 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   ) {
     const authority = configService.get<string>('cognito.authority');
     const jwksUri = `${authority}/.well-known/jwks.json`;
-    
+
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -49,7 +48,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: CognitoJwtPayload): Promise<ValidationResponse> {
     const clientId = this.configService.get<string>('cognito.clientId');
-    
+
     // Verify that the token is intended for this client
     // Access Tokens have 'client_id', ID Tokens have 'aud'
     if (payload.client_id !== clientId && payload.aud !== clientId) {
@@ -57,9 +56,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // look up user based on the sub.
-    const user = await this.userClient.findBySub(payload.sub);
+    const userResponse = await this.userClient.findBySub(payload.sub);
 
-    if (!user) {
+    if (!userResponse || !userResponse.user) {
       throw new UnauthorizedException(
         'Could not find authorized user with sub',
       );
@@ -69,7 +68,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       userId: payload.sub,
       email: payload.email,
       roles: payload['cognito:groups'] || [],
-      user: user,
+      user: userResponse.user,
     };
   }
 }

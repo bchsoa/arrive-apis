@@ -9,7 +9,17 @@ import { ConfigModule } from '@hsoa/hsoa-library-config';
 @Module({
   imports: [HttpModule, ConfigModule],
   controllers: [],
-  providers: [CompanyClient, PartyClient, BrokerageTransactionClient, AgentClient],
-  exports: [CompanyClient, PartyClient, BrokerageTransactionClient, AgentClient],
+  providers: [
+    CompanyClient,
+    PartyClient,
+    BrokerageTransactionClient,
+    AgentClient,
+  ],
+  exports: [
+    CompanyClient,
+    PartyClient,
+    BrokerageTransactionClient,
+    AgentClient,
+  ],
 })
 export class BrokerageApiModule {}

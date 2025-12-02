@@ -30,11 +30,12 @@ import {
   SendEmailResponse,
   EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
-import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
+import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 import { DocusignService } from './services/docusign.service';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
+import { AuthContextService } from '@hsoa/hsoa-library-auth';
 
 @Injectable()
 export class AgreementService {
@@ -48,6 +49,7 @@ export class AgreementService {
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
+    private readonly authContextService: AuthContextService,
   ) {
     this.baaTemplateId = this.configService.get<string>(
       'docusign.baaTemplateId',
@@ -57,6 +59,14 @@ export class AgreementService {
   async create(
     request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
+    const user: User | undefined = this.authContextService.getUser();
+
+    if (!user) {
+      throw new BadRequestException(
+        'Current user not found in authentication context',
+      );
+    }
+
     // Create the primary buyer party request
     const buyerRequest = new CreatePartyRequest();
     buyerRequest.firstName = request.buyer.firstName;
@@ -82,6 +92,9 @@ export class AgreementService {
 
     const createTransactionRequest: CreateBrokerageTransactionRequest =
       new CreateBrokerageTransactionRequest();
+
+    // this is the user ID to fetch the agent in the transaction service
+    createTransactionRequest.agentId = user.id;
 
     // Combine buyer and co-buyers into parties array
     createTransactionRequest.parties = [buyerRequest, ...coBuyerRequests];

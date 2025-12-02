@@ -15,14 +15,14 @@ export class ProfileService {
   async getProfile(userId: string): Promise<GetProfileResponse | null> {
     try {
       const userResponse = await this.userClient.findBySub(userId);
-      
+
       if (!userResponse || !userResponse.user) {
         return null;
       }
 
       const user = userResponse.user;
       const agent = await this.agentClient.findByUserId(userId);
-      
+
       return {
         userId: user.sub || userId,
         firstName: user.firstName,
@@ -37,19 +37,19 @@ export class ProfileService {
         commissionPercentage: agent?.commissionPercentage,
         profileCompleted: !!agent,
       };
-    } catch (error) {
+    } catch {
       return null;
     }
   }
 
-  async createOrUpdateProfile(request: CompleteProfileRequest): Promise<CompleteProfileResponse> {
+  async createOrUpdateProfile(
+    request: CompleteProfileRequest,
+  ): Promise<CompleteProfileResponse> {
     try {
-      let authUser;
       try {
-        const userResponse = await this.userClient.findBySub(request.userId);
-        authUser = userResponse.user;
-      } catch (error) {
-        const createResponse = await this.userClient.create({
+        await this.userClient.findBySub(request.userId);
+      } catch {
+        await this.userClient.create({
           provider: 'cognito',
           username: request.email,
           password: 'temp', // Will be managed by Cognito
@@ -62,7 +62,6 @@ export class ProfileService {
           verified: false,
           enabled: true,
         });
-        authUser = createResponse;
       }
 
       const agentResponse = await this.agentClient.createOrUpdate({

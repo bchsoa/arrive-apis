@@ -19,7 +19,9 @@ export class AgentClient extends AgentOperations {
     this.serviceUrl = this.config.getServiceUrl('brokerage');
   }
 
-  async createOrUpdate(request: CreateAgentRequest): Promise<CreateAgentResponse> {
+  async createOrUpdate(
+    request: CreateAgentRequest,
+  ): Promise<CreateAgentResponse> {
     const response = await firstValueFrom(
       this.http.post<void>(
         `${this.serviceUrl}/api/v1/brokerages/agents`,
@@ -46,7 +48,7 @@ export class AgentClient extends AgentOperations {
         ),
       );
       return response.data;
-    } catch (error) {
+    } catch {
       return null;
     }
   }

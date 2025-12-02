@@ -24,8 +24,7 @@ import { CreateAgreementRequest } from './models/input/create-agreement.request'
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
-import { OptionalJwtAuthGuard } from '../../guards/optional-jwt-auth.guard';
-import { LocationHeaderInterceptor, JwtAuthGuard } from '@hsoa/hsoa-library-commons';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import {
@@ -35,6 +34,7 @@ import {
 import { DocusignTemplateService } from './services/docusign-template.service';
 import { CreateDraftPreviewRequest } from './models/input/create-draft-preview.request';
 import { SendLinkRequest } from './models/input/send-link.request';
+import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
 
 @ApiTags('Agreements')
 @Controller('/api/v1/agreements')
@@ -79,8 +79,7 @@ export class AgreementController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   async sendLink(@Body() request: SendLinkRequest): Promise<void> {
-    const res = await this.agreementsService.sendLink(request.id);
-    console.log(res);
+    await this.agreementsService.sendLink(request.id);
   }
 
   @Get()

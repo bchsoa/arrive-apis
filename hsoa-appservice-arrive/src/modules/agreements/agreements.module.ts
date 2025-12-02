@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AgreementService } from './agreement.service';
 import { AgreementController } from './agreement.controller';
@@ -9,6 +9,10 @@ import docusignConfig from '../../config/docusign.config';
 import { BrokerageApiModule } from '@hsoa/hsoa-api-brokerage';
 import { AuthApiModule } from '@hsoa/hsoa-api-auth';
 import { MessagingApiModule } from '@hsoa/hsoa-api-messaging';
+import {
+  AuthContextService,
+  AuthContextMiddleware,
+} from '@hsoa/hsoa-library-auth';
 
 @Module({
   imports: [
@@ -23,7 +27,12 @@ import { MessagingApiModule } from '@hsoa/hsoa-api-messaging';
     DocusignService,
     DocusignTemplateService,
     OptionalJwtAuthGuard,
+    AuthContextService,
   ],
   exports: [DocusignService, DocusignTemplateService],
 })
-export class AgreementsModule {}
+export class AgreementsModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(AuthContextMiddleware).forRoutes('*'); // Apply to all routes
+  }
+}

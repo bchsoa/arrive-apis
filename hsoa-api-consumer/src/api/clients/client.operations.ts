@@ -4,5 +4,5 @@ import express from 'express';
 
 export abstract class ClientOperations {
   abstract findAll(): Promise<GetClientsResponse>;
-  abstract create(request: CreateClientRequest, res: express.Response);
+  abstract create(_request: CreateClientRequest, _res: express.Response);
 }

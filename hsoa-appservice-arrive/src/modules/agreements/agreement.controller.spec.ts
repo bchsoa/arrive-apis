@@ -4,10 +4,13 @@ import { AgreementService } from './agreement.service';
 import { DocusignTemplateService } from './services/docusign-template.service';
 import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { AuthContextService } from '@hsoa/hsoa-library-auth';
+import { User } from '@hsoa/hsoa-api-auth';
 
-// TODO: Fix Jest workspace module resolution for @hsoa/hsoa-library-commons
-describe.skip('AgreementController', () => {
+describe('AgreementController', () => {
+  let controller: AgreementController;
   let validationPipe: ValidationPipe;
+  let mockAuthContextService: jest.Mocked<AuthContextService>;
 
   // Mock service - we don't need it to do anything for validation tests
   const mockAgreementService = {
@@ -15,6 +18,11 @@ describe.skip('AgreementController', () => {
     findAll: jest.fn(),
     findOne: jest.fn(),
     remove: jest.fn(),
+    sendLink: jest.fn(),
+    initiateBuyerSigning: jest.fn(),
+    initiateAgentSigning: jest.fn(),
+    createDraftPreview: jest.fn(),
+    getEnvelopeDocument: jest.fn(),
   };
 
   const mockDocusignTemplateService = {
@@ -23,6 +31,13 @@ describe.skip('AgreementController', () => {
   };
 
   beforeEach(async () => {
+    mockAuthContextService = {
+      getUser: jest.fn(),
+      getUserId: jest.fn(),
+      getEmail: jest.fn(),
+      getRoles: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AgreementController],
       providers: [
@@ -34,11 +49,14 @@ describe.skip('AgreementController', () => {
           provide: DocusignTemplateService,
           useValue: mockDocusignTemplateService,
         },
+        {
+          provide: AuthContextService,
+          useValue: mockAuthContextService,
+        },
       ],
     }).compile();
 
-    // Controller is created but not directly used in these validation tests
-    module.get<AgreementController>(AgreementController);
+    controller = module.get<AgreementController>(AgreementController);
 
     // Create a ValidationPipe with the same settings NestJS uses
     validationPipe = new ValidationPipe({
@@ -539,4 +557,310 @@ describe.skip('AgreementController', () => {
     });
   });
   /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+
+  describe('Controller Method Tests with Authentication', () => {
+    const createMockUser = (): User => ({
+      id: 'user-123',
+      createdBy: 'system',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      deleted: false,
+      provider: 'cognito',
+      username: 'testagent',
+      firstName: 'Jane',
+      middleName: '',
+      lastName: 'Agent',
+      displayName: 'Jane Agent',
+      email: 'agent@example.com',
+      phone: '+15035551234',
+      sourceSystem: 'ARRIVE',
+      sub: 'cognito-sub-123',
+      verified: true,
+      enabled: true,
+    });
+
+    describe('create()', () => {
+      it('should create agreement when user is authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+        mockAuthContextService.getUserId.mockReturnValue(mockUser.sub);
+
+        const request = createValidRequest();
+        const expectedResponse = {
+          id: 'agreement-123',
+          buyerId: 'buyer-456',
+          transactionId: 'transaction-789',
+        };
+
+        mockAgreementService.create.mockResolvedValue(expectedResponse);
+
+        const result = await controller.create(request);
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.create).toHaveBeenCalledWith(request);
+        expect(mockAgreementService.create).toHaveBeenCalledTimes(1);
+      });
+
+      it('should create agreement when user is not authenticated (optional auth)', async () => {
+        mockAuthContextService.getUser.mockReturnValue(undefined);
+        mockAuthContextService.getUserId.mockReturnValue(undefined);
+
+        const request = createValidRequest();
+        const expectedResponse = {
+          id: 'agreement-123',
+          buyerId: 'buyer-456',
+          transactionId: 'transaction-789',
+        };
+
+        mockAgreementService.create.mockResolvedValue(expectedResponse);
+
+        const result = await controller.create(request);
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.create).toHaveBeenCalledWith(request);
+      });
+    });
+
+    describe('findAll()', () => {
+      it('should return all agreements when user is authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const expectedResponse = {
+          agreements: [
+            { id: 'agreement-1', buyer: 'John Doe' },
+            { id: 'agreement-2', buyer: 'Jane Smith' },
+          ],
+        };
+
+        mockAgreementService.findAll.mockResolvedValue(expectedResponse);
+
+        const result = await controller.findAll();
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.findAll).toHaveBeenCalledTimes(1);
+      });
+
+      it('should return all agreements when user is not authenticated', async () => {
+        mockAuthContextService.getUser.mockReturnValue(undefined);
+
+        const expectedResponse = { agreements: [] };
+        mockAgreementService.findAll.mockResolvedValue(expectedResponse);
+
+        const result = await controller.findAll();
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.findAll).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('findById()', () => {
+      it('should return agreement by id when authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const agreementId = 'hashed-id-123';
+        const expectedResponse = {
+          id: agreementId,
+          buyer: { firstName: 'John', lastName: 'Doe' },
+        };
+
+        mockAgreementService.findOne.mockResolvedValue(expectedResponse);
+
+        const result = await controller.findById(agreementId);
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.findOne).toHaveBeenCalledWith(agreementId);
+      });
+    });
+
+    describe('sendLink()', () => {
+      it('should send link when user is authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const request = { id: 'agreement-123' };
+        mockAgreementService.sendLink.mockResolvedValue({ success: true });
+
+        await controller.sendLink(request);
+
+        expect(mockAgreementService.sendLink).toHaveBeenCalledWith(request.id);
+        expect(mockAgreementService.sendLink).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('remove()', () => {
+      it('should remove agreement when user is authenticated', () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const agreementId = '123';
+        mockAgreementService.remove.mockResolvedValue({ success: true });
+
+        const result = controller.remove(agreementId);
+
+        expect(result).toBeDefined();
+        expect(mockAgreementService.remove).toHaveBeenCalledWith(123);
+        expect(mockAgreementService.remove).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('initiateAgentSigning()', () => {
+      it('should initiate agent signing with authenticated user', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+        mockAuthContextService.getEmail.mockReturnValue(mockUser.email);
+
+        const agreementId = 'agreement-123';
+        const request = {
+          firstName: 'Jane',
+          lastName: 'Agent',
+          returnUrl: 'https://example.com/return',
+        };
+
+        const expectedResponse = {
+          url: 'https://docusign.com/session/abc123',
+          sessionId: 'session-123',
+        };
+
+        mockAgreementService.initiateAgentSigning.mockResolvedValue(
+          expectedResponse,
+        );
+
+        const result = await controller.initiateAgentSigning(
+          agreementId,
+          request,
+        );
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.initiateAgentSigning).toHaveBeenCalledWith(
+          agreementId,
+          'agent@example.com',
+          'Jane Agent',
+          request.returnUrl,
+        );
+      });
+    });
+
+    describe('listDocusignTemplates()', () => {
+      it('should list DocuSign templates when authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const expectedTemplates = [
+          { templateId: 'template-1', name: 'Buyer Agreement' },
+          { templateId: 'template-2', name: 'Seller Agreement' },
+        ];
+
+        mockDocusignTemplateService.listTemplates.mockResolvedValue(
+          expectedTemplates,
+        );
+
+        const result = await controller.listDocusignTemplates();
+
+        expect(result).toEqual(expectedTemplates);
+        expect(mockDocusignTemplateService.listTemplates).toHaveBeenCalledTimes(
+          1,
+        );
+      });
+    });
+
+    describe('getDocusignTemplate()', () => {
+      it('should get specific DocuSign template when authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const templateId = 'template-123';
+        const expectedTemplate = {
+          templateId,
+          name: 'Buyer Agreement',
+          description: 'Standard buyer agreement template',
+        };
+
+        mockDocusignTemplateService.getTemplate.mockResolvedValue(
+          expectedTemplate,
+        );
+
+        const result = await controller.getDocusignTemplate(templateId);
+
+        expect(result).toEqual(expectedTemplate);
+        expect(mockDocusignTemplateService.getTemplate).toHaveBeenCalledWith(
+          templateId,
+        );
+      });
+    });
+
+    describe('createDraftPreview()', () => {
+      it('should create draft preview when authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const request = {
+          templateId: 'template-123',
+          recipientEmail: 'buyer@example.com',
+          recipientName: 'John Doe',
+        };
+
+        const expectedResponse = { envelopeId: 'envelope-123' };
+
+        mockAgreementService.createDraftPreview.mockResolvedValue(
+          expectedResponse,
+        );
+
+        const result = await controller.createDraftPreview(request);
+
+        expect(result).toEqual(expectedResponse);
+        expect(mockAgreementService.createDraftPreview).toHaveBeenCalledWith(
+          request,
+        );
+      });
+    });
+
+    describe('Authentication Context', () => {
+      it('should have access to user context in authenticated requests', () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+        mockAuthContextService.getUserId.mockReturnValue(mockUser.sub);
+        mockAuthContextService.getEmail.mockReturnValue(mockUser.email);
+        mockAuthContextService.getRoles.mockReturnValue(['agent']);
+
+        expect(mockAuthContextService.getUser()).toEqual(mockUser);
+        expect(mockAuthContextService.getUserId()).toBe('cognito-sub-123');
+        expect(mockAuthContextService.getEmail()).toBe('agent@example.com');
+        expect(mockAuthContextService.getRoles()).toContain('agent');
+      });
+
+      it('should handle undefined user context in unauthenticated requests', () => {
+        mockAuthContextService.getUser.mockReturnValue(undefined);
+        mockAuthContextService.getUserId.mockReturnValue(undefined);
+        mockAuthContextService.getEmail.mockReturnValue(undefined);
+        mockAuthContextService.getRoles.mockReturnValue([]);
+
+        expect(mockAuthContextService.getUser()).toBeUndefined();
+        expect(mockAuthContextService.getUserId()).toBeUndefined();
+        expect(mockAuthContextService.getEmail()).toBeUndefined();
+        expect(mockAuthContextService.getRoles()).toEqual([]);
+      });
+    });
+
+    // Helper function for creating valid requests (reused from validation tests)
+    const createValidRequest = (): any => ({
+      buyer: {
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+        addressOne: '123 Main St',
+        city: 'Wichita',
+        state: 'Kansas',
+        postalCode: '67202',
+        coBuyers: [],
+      },
+      startDate: '2025-01-01',
+      endDate: '2026-01-01',
+      state: 'Kansas',
+      commission: 20,
+      additionalTerms: 'Must close by noon on Friday',
+    });
+  });
 });

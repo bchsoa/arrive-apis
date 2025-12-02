@@ -89,10 +89,9 @@ export class TransactionsService {
       partyUserMappings.push({ party, userId });
     }
 
-    // Step 3: Find an agent from the database (pick the first one for now)
-    const agent = await this.agentRepository.findOne({
-      where: {},
-      order: { createdAt: 'ASC' },
+    // Step 3: Find the agent
+    const agent: AgentEntity | null = await this.agentRepository.findOne({
+      where: { userId: request.agentId },
     });
 
     if (!agent) {

@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsNumber, IsEmail, IsUUID, IsPhoneNumber } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsEmail,
+  IsUUID,
+  IsPhoneNumber,
+} from 'class-validator';
 
 export class CompleteProfileRequest {
   @ApiProperty({ description: 'User ID from Cognito (sub)' })
