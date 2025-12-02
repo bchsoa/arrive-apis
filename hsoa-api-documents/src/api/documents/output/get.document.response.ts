@@ -1,5 +1,10 @@
-import { DocumentModel } from '../document.model';
+import { ApiProperty } from '@nestjs/swagger';
+import { Document } from '../document.model';
 
 export class GetDocumentResponse {
-  document!: DocumentModel;
+  @ApiProperty({
+    description: 'The document object',
+    type: Document,
+  })
+  document!: Document;
 }

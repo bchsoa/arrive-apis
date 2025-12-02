@@ -1,29 +1,19 @@
 import { DocumentSignerEntity } from '../entities/document-signer.entity';
-import { DocumentSignerModel } from '@hsoa/hsoa-api-documents';
+import { DocumentSigner } from '@hsoa/hsoa-api-documents';
 import { SignerRole } from '@hsoa/hsoa-api-documents';
 
 export function convertDocumentSignerEntity(
   input: DocumentSignerEntity,
-): DocumentSignerModel {
-  const model = new DocumentSignerModel();
-  model.id = input.id;
-  model.createdBy = input.createdBy;
-  model.createdAt = input.createdAt;
-  model.updatedAt = input.updatedAt;
-  model.documentId = input.documentId.id;
-  model.partyId = input.partyId;
-  model.signerName = input.signerName;
-  model.signerEmail = input.signerEmail;
-  model.signerPhone = input.signerPhone;
-  model.signerRole = SignerRole[input.signerRole];
-  model.signerOrder = input.signerOrder;
-  model.isSigned = input.isSigned;
-  model.signedAt = input.signedAt;
-  return model;
+): DocumentSigner {
+  return Object.assign(new DocumentSigner(), {
+    ...input,
+    documentId: input.documentId.id,
+    signerRole: SignerRole[input.signerRole],
+  });
 }
 
 export function convertDocumentSignerEntities(
   input: DocumentSignerEntity[],
-): DocumentSignerModel[] {
+): DocumentSigner[] {
   return input.map((e) => convertDocumentSignerEntity(e));
 }

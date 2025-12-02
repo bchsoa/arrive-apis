@@ -26,27 +26,6 @@ export class CreateDocumentSignerRequest {
   partyId!: string;
 
   @ApiProperty({
-    description: 'Full name of the signer',
-    example: 'John Smith',
-  })
-  @IsString()
-  signerName!: string;
-
-  @ApiProperty({
-    description: 'Email address of the signer',
-    example: 'john.smith@example.com',
-  })
-  @IsEmail()
-  signerEmail!: string;
-
-  @ApiProperty({
-    description: 'Phone number of the signer',
-    example: '+1-555-666-0100',
-  })
-  @IsPhoneNumber()
-  signerPhone!: string;
-
-  @ApiProperty({
     description: 'Role of the signer',
     enum: SignerRole,
     example: SignerRole.BUYER,
@@ -67,23 +46,5 @@ export class CreateDocumentSignerRequest {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  createdBy?: string;
-
-  @ApiProperty({
-    description: 'Whether the signer has already signed',
-    example: false,
-    required: false,
-  })
-  @IsBoolean()
-  @IsOptional()
-  isSigned?: boolean;
-
-  @ApiProperty({
-    description: 'Timestamp when signer signed (if signed)',
-    example: null,
-    required: false,
-  })
-  @IsOptional()
-  signedAt?: Date;
+  createdBy!: string;
 }

@@ -1,5 +1,10 @@
-import { DocumentSignerModel } from '../document-signer.model';
+import { ApiProperty } from '@nestjs/swagger';
+import { DocumentSigner } from '../document-signer.model';
 
 export class GetDocumentSignerResponse {
-  documentSigner!: DocumentSignerModel;
+  @ApiProperty({
+    description: 'The document signer object',
+    type: DocumentSigner,
+  })
+  documentSigner!: DocumentSigner;
 }

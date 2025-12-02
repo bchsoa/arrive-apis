@@ -23,16 +23,10 @@ export class AuditLogsService {
   async create(
     request: CreateAuditLogRequest,
   ): Promise<CreateAuditLogResponse> {
-    const auditLog = new AuditLogEntity();
-    auditLog.tableName = request.tableName;
-    auditLog.tablePrimaryId = request.tablePrimaryId;
-    auditLog.action = request.action;
-    auditLog.changeSummary = request.changeSummary;
-    if (request.oldDataJson !== undefined)
-      auditLog.oldDataJson = request.oldDataJson;
-    if (request.newDataJson !== undefined)
-      auditLog.newDataJson = request.newDataJson;
-    auditLog.createdBy = request.createdBy || 'system';
+    const auditLog = Object.assign(new AuditLogEntity(), {
+      ...request,
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.auditLogRepository.save(auditLog);
 

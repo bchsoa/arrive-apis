@@ -24,18 +24,10 @@ export class DocumentTypesService {
   async create(
     request: CreateDocumentTypeRequest,
   ): Promise<CreateDocumentTypeResponse> {
-    const documentType = new DocumentTypeEntity();
-    documentType.documentTypeCode = request.documentTypeCode;
-    documentType.documentTypeName = request.documentTypeName;
-    documentType.documentTypeDescription = request.documentTypeDescription;
-    documentType.businessType = request.businessType;
-    if (request.multipleAllowed !== undefined)
-      documentType.multipleAllowed = request.multipleAllowed;
-    if (request.clientVisible !== undefined)
-      documentType.clientVisible = request.clientVisible;
-    if (request.eSignEnabled !== undefined)
-      documentType.eSignEnabled = request.eSignEnabled;
-    if (request.enabled !== undefined) documentType.enabled = request.enabled;
+    const documentType = Object.assign(new DocumentTypeEntity(), {
+      ...request,
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.documentTypeRepository.save(documentType);
 
@@ -74,18 +66,7 @@ export class DocumentTypesService {
       throw new NotFoundException(`Document type with ID ${id} not found`);
     }
 
-    if (request.documentTypeName !== undefined)
-      documentType.documentTypeName = request.documentTypeName;
-    if (request.documentTypeDescription !== undefined)
-      documentType.documentTypeDescription = request.documentTypeDescription;
-    documentType.businessType = request.businessType;
-    if (request.multipleAllowed !== undefined)
-      documentType.multipleAllowed = request.multipleAllowed;
-    if (request.clientVisible !== undefined)
-      documentType.clientVisible = request.clientVisible;
-    if (request.eSignEnabled !== undefined)
-      documentType.eSignEnabled = request.eSignEnabled;
-    if (request.enabled !== undefined) documentType.enabled = request.enabled;
+    Object.assign(documentType, request);
 
     await this.documentTypeRepository.save(documentType);
   }

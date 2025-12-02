@@ -59,6 +59,5 @@ export class CreateEsignDocumentRequest {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  createdBy?: string;
+  createdBy!: string;
 }

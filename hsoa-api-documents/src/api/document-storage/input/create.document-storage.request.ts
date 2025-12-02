@@ -75,8 +75,7 @@ export class CreateDocumentStorageRequest {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  createdBy?: string;
+  createdBy!: string;
 
   @ApiProperty({
     description: 'Whether this storage record is enabled/active',

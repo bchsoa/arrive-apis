@@ -2,7 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
 
-@Entity('document-storage')
+@Entity('document_storage')
 export class DocumentStorageEntity extends BaseEntity {
   @ManyToOne(() => DocumentEntity, (document) => document.documentSigners)
   @JoinColumn({

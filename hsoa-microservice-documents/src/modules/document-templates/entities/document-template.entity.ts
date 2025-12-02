@@ -2,7 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
 
-@Entity('document-templates')
+@Entity('document_templates')
 export class DocumentTemplateEntity extends BaseEntity {
   @Column({ name: 'template_code' })
   templateCode: string;

@@ -1,6 +1,6 @@
 import { BusinessType } from '../business-type.enum';
 
-export class DocumentTypeModel {
+export class DocumentType {
   id!: string;
   createdBy!: string;
   createdAt!: Date;

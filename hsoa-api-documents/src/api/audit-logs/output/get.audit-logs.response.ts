@@ -1,5 +1,10 @@
-import { AuditLogModel } from '../audit-log.model';
+import { ApiProperty } from '@nestjs/swagger';
+import { AuditLog } from '../audit-log.model';
 
 export class GetAuditLogsResponse {
-  auditLogs!: AuditLogModel[];
+  @ApiProperty({
+    description: 'Array of audit logs',
+    type: [AuditLog],
+  })
+  auditLogs!: AuditLog[];
 }

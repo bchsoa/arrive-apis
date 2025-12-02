@@ -24,16 +24,10 @@ export class EsignDocumentsService {
   async create(
     request: CreateEsignDocumentRequest,
   ): Promise<CreateEsignDocumentResponse> {
-    const esignDocument = new EsignDocumentEntity();
-    esignDocument.documentId = request.documentId;
-    esignDocument.eSignProviderCode = request.eSignProviderCode;
-    esignDocument.providerEnvelopeId = request.providerEnvelopeId;
-    esignDocument.status = request.status;
-    esignDocument.requestJson = request.requestJson;
-    if (request.responseJson !== undefined)
-      esignDocument.responseJson = request.responseJson;
-    if (request.createdBy !== undefined)
-      esignDocument.createdBy = request.createdBy;
+    const esignDocument = Object.assign(new EsignDocumentEntity(), {
+      ...request,
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.esignDocumentRepository.save(esignDocument);
 
@@ -72,11 +66,7 @@ export class EsignDocumentsService {
       throw new NotFoundException(`ESign document with ID ${id} not found`);
     }
 
-    esignDocument.documentId = request.documentId;
-    esignDocument.requestJson = request.requestJson;
-    if (request.status !== undefined) esignDocument.status = request.status;
-    if (request.responseJson !== undefined)
-      esignDocument.responseJson = request.responseJson;
+    Object.assign(esignDocument, request);
 
     await this.esignDocumentRepository.save(esignDocument);
   }

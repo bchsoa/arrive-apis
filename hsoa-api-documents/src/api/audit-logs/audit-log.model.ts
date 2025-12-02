@@ -1,4 +1,4 @@
-export class AuditLogModel {
+export class AuditLog {
   id!: string;
   createdBy!: string;
   createdAt!: Date;

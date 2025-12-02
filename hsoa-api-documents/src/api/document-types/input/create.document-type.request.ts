@@ -68,8 +68,7 @@ export class CreateDocumentTypeRequest {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  createdBy?: string;
+  createdBy!: string;
 
   @ApiProperty({
     description: 'Whether this document type is enabled/active',

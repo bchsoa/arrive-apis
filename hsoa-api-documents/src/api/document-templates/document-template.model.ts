@@ -1,7 +1,7 @@
 import { ProviderCode } from '../provider-code.enum';
-import { DocumentType } from './document-type.enum';
+import { DocumentTypeCode } from './document-type-code.enum';
 
-export class DocumentTemplateModel {
+export class DocumentTemplate {
   id!: string;
   createdBy!: string;
   createdAt!: Date;
@@ -10,7 +10,7 @@ export class DocumentTemplateModel {
   deleted!: boolean;
   templateCode: string;
   templateName: string;
-  documentTypeCode: DocumentType;
+  documentTypeCode: DocumentTypeCode;
   templateProviderCode: ProviderCode;
   templateFormat: string;
   templateVersion: number;

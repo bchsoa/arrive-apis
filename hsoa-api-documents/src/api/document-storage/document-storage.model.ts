@@ -1,7 +1,7 @@
 import { FileType } from './file-type.enum';
 import { StorageProvider } from './storage-provider.enum';
 
-export class DocumentStorageModel {
+export class DocumentStorage {
   id!: string;
   createdBy!: string;
   createdAt!: Date;

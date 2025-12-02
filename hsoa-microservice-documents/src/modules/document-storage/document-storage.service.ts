@@ -23,17 +23,10 @@ export class DocumentStorageService {
   async create(
     request: CreateDocumentStorageRequest,
   ): Promise<CreateDocumentStorageResponse> {
-    const documentStorage = new DocumentStorageEntity();
-    documentStorage.documentId.id = request.documentId;
-    documentStorage.fileName = request.fileName;
-    documentStorage.fileSize = request.fileSize;
-    documentStorage.fileType = request.fileType;
-    documentStorage.storageProviderCode = request.storageProviderCode;
-    documentStorage.fileUrl = request.storageProviderCode;
-    documentStorage.checksum = request.storageProviderCode;
-    documentStorage.versionNumber = request.versionNumber;
-    if (request.enabled !== undefined)
-      documentStorage.enabled = request.enabled;
+    const documentStorage = Object.assign(new DocumentStorageEntity(), {
+      ...request,
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.documentStorageRepository.save(documentStorage);
 

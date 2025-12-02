@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 
-@Entity('audit-logs')
+@Entity('audit_logs')
 export class AuditLogEntity extends BaseEntity {
   @Column({ name: 'table_name' })
   tableName: string;

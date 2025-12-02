@@ -21,31 +21,11 @@ export class UpdateDocumentSignerRequest {
   documentId?: string;
 
   @ApiProperty({
-    description: 'Full name of the signer',
-    example: 'John Smith',
-    required: false,
+    description: 'Party ID of the signer',
+    example: 'uuid-5678',
   })
-  @IsString()
-  @IsOptional()
-  signerName?: string;
-
-  @ApiProperty({
-    description: 'Email address of the signer',
-    example: 'john.smith@example.com',
-    required: false,
-  })
-  @IsEmail()
-  @IsOptional()
-  signerEmail?: string;
-
-  @ApiProperty({
-    description: 'Phone number of the signer',
-    example: '+1-555-0100',
-    required: false,
-  })
-  @IsPhoneNumber()
-  @IsOptional()
-  signerPhone?: string;
+  @IsUUID()
+  partyId!: string;
 
   @ApiProperty({
     description: 'Role of the signer',

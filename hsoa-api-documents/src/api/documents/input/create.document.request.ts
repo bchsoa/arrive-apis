@@ -96,6 +96,5 @@ export class CreateDocumentRequest {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  createdBy?: string;
+  createdBy!: string;
 }

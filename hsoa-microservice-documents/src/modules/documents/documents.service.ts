@@ -24,19 +24,10 @@ export class DocumentsService {
   async create(
     request: CreateDocumentRequest,
   ): Promise<CreateDocumentResponse> {
-    const document = new DocumentEntity();
-    document.documentName = request.documentName;
-    document.documentTypeCode = request.documentTypeCode;
-    if (request.documentTemplateCode !== undefined)
-      document.documentTemplateCode = request.documentTemplateCode;
-    document.businessType = request.businessType;
-    document.businessTransactionId = request.businessTransactionId;
-    document.status = request.status;
-    document.documentPages = request.documentPages;
-    document.docDataJson = request.docDataJson;
-    if (request.versionNumber !== undefined)
-      document.versionNumber = request.versionNumber;
-    if (request.hidden !== undefined) document.hidden = request.hidden;
+    const document = Object.assign(new DocumentEntity(), {
+      ...request,
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.documentRepository.save(document);
 
@@ -75,14 +66,7 @@ export class DocumentsService {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
 
-    document.documentName = request.documentName;
-    document.documentTypeCode = request.documentTypeCode;
-    document.status = request.status;
-    document.documentPages = request.documentPages;
-    document.docDataJson = request.docDataJson;
-    if (request.versionNumber !== undefined)
-      document.versionNumber = request.versionNumber;
-    if (request.hidden !== undefined) document.hidden = request.hidden;
+    Object.assign(document, request);
 
     await this.documentRepository.save(document);
   }

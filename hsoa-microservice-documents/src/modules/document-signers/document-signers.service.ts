@@ -24,18 +24,11 @@ export class DocumentSignersService {
   async create(
     request: CreateDocumentSignerRequest,
   ): Promise<CreateDocumentSignerResponse> {
-    const documentSigner = new DocumentSignerEntity();
-    documentSigner.documentId.id = request.documentId;
-    documentSigner.partyId = request.partyId;
-    documentSigner.signerName = request.signerName;
-    documentSigner.signerEmail = request.signerEmail;
-    documentSigner.signerPhone = request.signerPhone;
-    documentSigner.signerRole = request.signerRole;
-    documentSigner.signerOrder = request.signerOrder;
-    if (request.isSigned !== undefined)
-      documentSigner.isSigned = request.isSigned;
-    if (request.signedAt !== undefined)
-      documentSigner.signedAt = request.signedAt;
+    const documentSigner = Object.assign(new DocumentSignerEntity(), {
+      ...request,
+      isSigned: false,
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.documentSignerRepository.save(documentSigner);
 
@@ -77,20 +70,7 @@ export class DocumentSignersService {
       throw new NotFoundException(`Document signer with ID ${id} not found`);
     }
 
-    if (request.signerEmail !== undefined)
-      documentSigner.signerEmail = request.signerEmail;
-    if (request.signerName !== undefined)
-      documentSigner.signerName = request.signerName;
-    if (request.signerPhone !== undefined)
-      documentSigner.signerPhone = request.signerPhone;
-    if (request.signerRole !== undefined)
-      documentSigner.signerRole = request.signerRole;
-    if (request.signerOrder !== undefined)
-      documentSigner.signerOrder = request.signerOrder;
-    if (request.isSigned !== undefined)
-      documentSigner.isSigned = request.isSigned;
-    if (request.signedAt !== undefined)
-      documentSigner.signedAt = request.signedAt;
+    Object.assign(documentSigner, request);
 
     await this.documentSignerRepository.save(documentSigner);
   }

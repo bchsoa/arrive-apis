@@ -1,5 +1,10 @@
-import { DocumentModel } from '../document.model';
+import { ApiProperty } from '@nestjs/swagger';
+import { Document } from '../document.model';
 
 export class GetDocumentsResponse {
-  documents!: DocumentModel[];
+  @ApiProperty({
+    description: 'Array of documents',
+    type: [Document],
+  })
+  documents!: Document[];
 }

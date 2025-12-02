@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import {
   CreateDocumentTemplateRequest,
   CreateDocumentTemplateResponse,
+  DocumentTypeCode,
   GetDocumentTemplatesResponse,
   GetDocumentTemplateResponse,
 } from '@hsoa/hsoa-api-documents';
@@ -23,17 +24,11 @@ export class DocumentTemplatesService {
   async create(
     request: CreateDocumentTemplateRequest,
   ): Promise<CreateDocumentTemplateResponse> {
-    const documentTemplate = new DocumentTemplateEntity();
-    documentTemplate.templateName = request.templateName;
-    documentTemplate.documentTypeCode = request.documentTypeCode;
-    documentTemplate.templateProviderCode = request.templateProviderCode;
-    documentTemplate.templateFormat = request.templateFormat;
-    documentTemplate.templateVersion = request.templateVersion;
-    documentTemplate.templateUrl = request.templateUrl;
-    documentTemplate.contentText = request.contentText;
-    documentTemplate.variablesJson = request.variablesJson;
-    if (request.enabled !== undefined)
-      documentTemplate.enabled = request.enabled;
+    const documentTemplate = Object.assign(new DocumentTemplateEntity(), {
+      ...request,
+      documentTypeCode: DocumentTypeCode[request.documentTypeCode],
+      createdBy: request.createdBy || 'system',
+    });
 
     const saved = await this.documentTemplateRepository.save(documentTemplate);
 

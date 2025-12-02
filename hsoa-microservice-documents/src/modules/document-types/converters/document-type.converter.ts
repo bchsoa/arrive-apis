@@ -1,16 +1,17 @@
 import { DocumentTypeEntity } from '../entities/document-type.entity';
-import { DocumentTypeModel } from '@hsoa/hsoa-api-documents';
+import { DocumentType } from '@hsoa/hsoa-api-documents';
+import { DocumentTypeCode } from '@hsoa/hsoa-api-documents';
 import { BusinessType } from '@hsoa/hsoa-api-documents';
 
 export function convertDocumentTypeEntity(
   input: DocumentTypeEntity,
-): DocumentTypeModel {
-  const model = new DocumentTypeModel();
+): DocumentType {
+  const model = new DocumentType();
   model.id = input.id;
   model.createdBy = input.createdBy;
   model.createdAt = input.createdAt;
   model.updatedAt = input.updatedAt;
-  model.documentTypeCode = input.documentTypeCode;
+  model.documentTypeCode = DocumentTypeCode[input.documentTypeCode];
   model.documentTypeName = input.documentTypeName;
   model.documentTypeDescription = input.documentTypeDescription;
   model.businessType = BusinessType[input.businessType];
@@ -23,6 +24,6 @@ export function convertDocumentTypeEntity(
 
 export function convertDocumentTypeEntities(
   input: DocumentTypeEntity[],
-): DocumentTypeModel[] {
+): DocumentType[] {
   return input.map((e) => convertDocumentTypeEntity(e));
 }

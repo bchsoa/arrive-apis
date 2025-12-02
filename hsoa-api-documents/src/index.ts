@@ -1,12 +1,12 @@
 // ============================================================================
 // Models
 // ============================================================================
-export { AuditLogModel } from './api/audit-logs/audit-log.model';
-export { DocumentSignerModel } from './api/document-signers/document-signer.model';
-export { DocumentStorageModel } from './api/document-storage/document-storage.model';
-export { DocumentTemplateModel } from './api/document-templates/document-template.model';
-export { DocumentTypeModel } from './api/document-types/document-type.model';
-export { DocumentModel } from './api/documents/document.model';
+export { AuditLog } from './api/audit-logs/audit-log.model';
+export { DocumentSigner } from './api/document-signers/document-signer.model';
+export { DocumentStorage } from './api/document-storage/document-storage.model';
+export { DocumentTemplate } from './api/document-templates/document-template.model';
+export { DocumentType } from './api/document-types/document-type.model';
+export { Document } from './api/documents/document.model';
 export { EsignDocument } from './api/esign-documents/esign-document.model';
 
 // ============================================================================
@@ -15,7 +15,7 @@ export { EsignDocument } from './api/esign-documents/esign-document.model';
 export { BusinessType } from './api/business-type.enum';
 export { ProviderCode } from './api/provider-code.enum';
 export { SignerRole } from './api/document-signers/signer-role.enum';
-export { DocumentType } from './api/document-templates/document-type.enum';
+export { DocumentTypeCode } from './api/document-templates/document-type-code.enum';
 export { FileType } from './api/document-storage/file-type.enum';
 export { StorageProvider } from './api/document-storage/storage-provider.enum';
 

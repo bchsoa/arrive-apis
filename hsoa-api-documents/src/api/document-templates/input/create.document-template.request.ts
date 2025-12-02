@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { ProviderCode } from '../../provider-code.enum';
-import { DocumentType } from '../document-type.enum';
+import { DocumentTypeCode } from '../document-type-code.enum';
 
 export class CreateDocumentTemplateRequest {
   @ApiProperty({
@@ -27,11 +27,11 @@ export class CreateDocumentTemplateRequest {
 
   @ApiProperty({
     description: 'Type of document this template is for',
-    enum: DocumentType,
-    example: DocumentType.Buyer_Agency_Agreement,
+    enum: DocumentTypeCode,
+    example: DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
   })
   @IsString()
-  documentTypeCode!: DocumentType;
+  documentTypeCode!: DocumentTypeCode;
 
   @ApiProperty({
     description: 'Provider code for the template (e.g., DOCUSIGN)',
@@ -88,8 +88,7 @@ export class CreateDocumentTemplateRequest {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  createdBy?: string;
+  createdBy!: string;
 
   @ApiProperty({
     description: 'Whether this template is enabled/active',
