@@ -1,0 +1,134 @@
+replicaCount: 1
+
+image:
+  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/appservice-arrive
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+nameOverride: ""
+fullnameOverride: "arrive-api"
+
+# Service account configuration
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+service:
+  type: ClusterIP
+  port: 3000
+
+# Ingress configuration for AWS ALB
+ingress:
+  enabled: false
+  className: alb
+  hostname: ""
+  path: /
+  pathType: Prefix
+  # ALB-specific settings
+  scheme: internet-facing
+  targetType: ip
+  # Wildcard cert for *.arrivehome.net (in aws-appeng-sandbox us-east-1)
+  # Wildcard cert for *.sandbox.arrivehome.net
+  certificateArn: "arn:aws:acm:us-east-1:589822094851:certificate/af5d962b-1c02-46a4-832a-26b5e0c4beb1"
+  # Share ALB across services (cost savings)
+  # Shared ALB group for all sandbox environments (ephemeral + production)
+  groupName: "arrive-sandbox"
+  groupOrder: 100
+  # Health check settings for ALB
+  healthCheckPath: /health
+  healthCheckIntervalSeconds: 15
+  healthCheckTimeoutSeconds: 5
+  healthyThresholdCount: 2
+  unhealthyThresholdCount: 2
+  annotations: {}
+
+# External Secrets (for Cognito/DocuSign credentials from AWS Secrets Manager)
+# - enabled: false for ephemeral PR environments
+# - enabled: true for production namespaces (sandbox, dev, uat, prod)
+# When enabled, secrets are pulled from AWS Secrets Manager and override env values
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreName: aws-secrets-manager
+  secretStoreKind: ClusterSecretStore
+  # Secret paths in AWS Secrets Manager
+  secrets:
+    COGNITO_USER_POOL_ID:
+      key: arrive/sandbox/cognito
+      property: userPoolId
+    COGNITO_CLIENT_ID:
+      key: arrive/sandbox/cognito
+      property: clientId
+    DOCUSIGN_INTEGRATION_KEY:
+      key: arrive/sandbox/docusign
+      property: integrationKey
+    DOCUSIGN_USER_ID:
+      key: arrive/sandbox/docusign
+      property: userId
+    DOCUSIGN_PRIVATE_KEY_BASE64:
+      key: arrive/sandbox/docusign
+      property: privateKeyBase64
+    DOCUSIGN_BAA_TEMPLATE_ID:
+      key: arrive/sandbox/docusign
+      property: baaTemplateId
+
+# Environment variables
+env:
+  PORT: "3000"
+  NODE_ENV: "production"
+  # Service discovery - these are set by workflow for cross-namespace communication
+  BROKERAGE_SERVICE_URL: "http://brokerage:3100"
+  CONSUMER_SERVICE_URL: "http://consumer:3003"
+  MESSAGING_SERVICE_URL: "http://messaging:3004"
+  AUTH_SERVICE_URL: "http://auth:3001"
+  # Cognito - placeholder values for ephemeral envs (External Secrets overrides for production)
+  COGNITO_USER_POOL_ID: "us-east-1_placeholder"
+  COGNITO_CLIENT_ID: "placeholder-client-id"
+  COGNITO_REGION: "us-east-1"
+  # DocuSign - placeholder values for ephemeral envs (External Secrets overrides for production)
+  DOCUSIGN_BAA_TEMPLATE_ID: "placeholder-template-id"
+  DOCUSIGN_INTEGRATION_KEY: "placeholder-integration-key"
+  DOCUSIGN_USER_ID: "placeholder-user-id"
+  DOCUSIGN_AUTH_SERVER: "account.docusign.com"
+  DOCUSIGN_API_HOST: "https://demo.docusign.net"
+  DOCUSIGN_API_VERSION: "v2/"
+  DOCUSIGN_REDIRECT_URI: "https://localhost:3000/callback"
+  DOCUSIGN_PRIVATE_KEY_BASE64: "cGxhY2Vob2xkZXI="
+
+# ConfigMap values
+configMapValues:
+  env: "sandbox"
+  ephemeral: "false"
+
+# Secrets from Kubernetes secrets (for ephemeral environments)
+secretEnv: {}
+
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "100m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
+
+# Health checks
+livenessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

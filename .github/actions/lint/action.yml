@@ -1,0 +1,20 @@
+name: 'Lint'
+description: 'Run ESLint on the specified package'
+
+inputs:
+  package-name:
+    description: 'The pnpm package name to lint (e.g., hsoa-appservice-arrive)'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Build workspace dependencies
+      shell: bash
+      run: pnpm --filter ${{ inputs.package-name }}... build
+
+    - name: Run ESLint
+      shell: bash
+      run: pnpm --filter ${{ inputs.package-name }} run lint
+
+

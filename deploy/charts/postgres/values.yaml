@@ -1,0 +1,30 @@
+# PostgreSQL Configuration
+postgresql:
+  image:
+    repository: postgres
+    tag: "17-alpine"
+    pullPolicy: IfNotPresent
+  
+  database: hsoa_db
+  username: admin
+  password: admin
+  
+  persistence:
+    # Set to false for ephemeral PR environments (uses emptyDir, no EBS CSI driver needed)
+    # Set to true for persistent environments (requires EBS CSI driver)
+    enabled: false
+    size: 10Gi
+    storageClass: "gp2"
+  
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  
+  service:
+    type: ClusterIP
+    port: 5432
+

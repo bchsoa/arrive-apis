@@ -1,0 +1,65 @@
+# Dependencies
+node_modules
+**/node_modules
+
+# Build outputs
+dist
+**/dist
+coverage
+**/coverage
+
+# Git
+.git
+.gitignore
+
+# Environment files
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Tests
+test
+**/test
+*.spec.ts
+**/*.spec.ts
+*.e2e-spec.ts
+**/*.e2e-spec.ts
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Documentation
+*.md
+!README.md
+plans/
+**/README.md
+
+# Scripts (not needed in container)
+scripts/
+
+# Docker files (not needed in container)
+docker-compose.yaml
+Dockerfile*
+**/Dockerfile*
+
+# Deployment files
+deploy/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+
