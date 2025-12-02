@@ -96,6 +96,12 @@ npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/da
 cd ..
 echo -e "${GREEN}  ✓ Consumer migration generated${NC}"
 
+echo "  → hsoa-microservice-documents..."
+cd hsoa-microservice-documents
+npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
+cd ..
+echo -e "${GREEN}  ✓ Consumer migration generated${NC}"
+
 echo ""
 echo -e "${GREEN}✓ All migrations generated${NC}"
 echo ""
@@ -126,6 +132,12 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     cd ..
     echo -e "${GREEN}  ✓ Consumer migrations complete${NC}"
 
+    echo "  → hsoa-microservice-documents..."
+    cd hsoa-microservice-documents
+    npm run typeorm -- migration:run -d ./src/db/data-source.ts
+    cd ..
+    echo -e "${GREEN}  ✓ Documents migrations complete${NC}"
+
     echo ""
     echo -e "${GREEN}✓ All migrations run successfully${NC}"
 
@@ -151,6 +163,7 @@ else
     echo "  cd hsoa-appservice-auth && npm run typeorm -- migration:run -d ./src/db/data-source.ts"
     echo "  cd hsoa-microservice-brokerage && npm run typeorm -- migration:run -d ./src/db/data-source.ts"
     echo "  cd hsoa-microservice-consumer && npm run typeorm -- migration:run -d ./src/db/data-source.ts"
+    echo "  cd hsoa-microservice-documents && npm run typeorm -- migration:run -d ./src/db/data-source.ts"
 fi
 
 echo ""
