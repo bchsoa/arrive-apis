@@ -24,8 +24,8 @@ import { CreateAgreementRequest } from './models/input/create-agreement.request'
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
-import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { OptionalJwtAuthGuard } from '../../guards/optional-jwt-auth.guard';
+import { LocationHeaderInterceptor, JwtAuthGuard } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import {
@@ -46,7 +46,7 @@ export class AgreementController {
 
   @Post()
   @HttpCode(201)
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/agreements'))
   @ApiOperation({
@@ -67,7 +67,7 @@ export class AgreementController {
 
   @Post('send-link')
   @HttpCode(200)
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Send a link to the buyer',
@@ -84,7 +84,7 @@ export class AgreementController {
   }
 
   @Get()
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get all agreements',
@@ -123,7 +123,7 @@ export class AgreementController {
   }
 
   @Delete(':id')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete agreement',
@@ -170,7 +170,7 @@ export class AgreementController {
   }
 
   @Post(':id/esign/agent/initiate')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Initiate DocuSign embedded signing for agent' })
   @ApiParam({ name: 'id', description: 'Agreement ID' })
@@ -196,7 +196,7 @@ export class AgreementController {
   }
 
   @Get('docusign/templates')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List all DocuSign templates' })
   @ApiResponse({
@@ -209,7 +209,7 @@ export class AgreementController {
   }
 
   @Get('docusign/templates/:templateId')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get details of a specific DocuSign template' })
   @ApiParam({ name: 'templateId', description: 'DocuSign Template ID' })
@@ -226,7 +226,7 @@ export class AgreementController {
   }
 
   @Post('docusign/preview-draft')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Create draft envelope and get preview info',
@@ -251,7 +251,7 @@ export class AgreementController {
   }
 
   @Get('docusign/preview/:envelopeId/pdf')
-  @UseGuards(OptionalJwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get PDF preview of draft envelope',

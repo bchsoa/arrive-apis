@@ -218,7 +218,7 @@ describe('JwtStrategy', () => {
       // The JWKS URI should be: authority + /.well-known/jwks.json
       const authority = mockConfigService.get('cognito.authority') as string;
       const expectedJwksUri = `${authority}/.well-known/jwks.json`;
-
+      
       expect(expectedJwksUri).toBe(
         'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool/.well-known/jwks.json',
       );

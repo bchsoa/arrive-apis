@@ -30,7 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   ) {
     const authority = configService.get<string>('cognito.authority');
     const jwksUri = `${authority}/.well-known/jwks.json`;
-
+    
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -49,7 +49,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: CognitoJwtPayload): Promise<ValidationResponse> {
     const clientId = this.configService.get<string>('cognito.clientId');
-
+    
     // Verify that the token is intended for this client
     // Access Tokens have 'client_id', ID Tokens have 'aud'
     if (payload.client_id !== clientId && payload.aud !== clientId) {

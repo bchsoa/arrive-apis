@@ -32,6 +32,7 @@
     "@nestjs/core": "catalog:",
     "@nestjs/mapped-types": "*",
     "@nestjs/platform-express": "catalog:",
+    "@nestjs/swagger": "catalog:api",
     "@nestjs/typeorm": "catalog:microservice",
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
