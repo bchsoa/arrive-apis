@@ -1,24 +1,15 @@
 import { Injectable, NotFoundException, HttpException } from '@nestjs/common';
 import { UserClient } from '@hsoa/hsoa-api-auth';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { AxiosResponse } from 'axios';
-import { firstValueFrom } from 'rxjs';
+import { AgentClient } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
 
 @Injectable()
 export class ProfileService {
-  private brokerageServiceUrl: string;
-
   constructor(
     private readonly userClient: UserClient,
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    const baseUrl = this.configService.get<string>('BROKERAGE_SERVICE_URL') || 'http://localhost:3100';
-    this.brokerageServiceUrl = baseUrl;
-  }
+    private readonly agentClient: AgentClient,
+  ) {}
 
   async completeProfile(request: CompleteProfileRequest): Promise<CompleteProfileResponse> {
     try {
@@ -46,32 +37,24 @@ export class ProfileService {
       }
 
       // 2. Create or update agent in brokerage service
-      const agentResponse: AxiosResponse<{ id: string }> = await firstValueFrom(
-        this.httpService.post(
-          `${this.brokerageServiceUrl}/api/v1/brokerages/agents`,
-          {
-            userId: request.userId,
-            companyId: request.companyId,
-            commissionPercentage: request.commissionPercentage,
-            licenseNumber: request.licenseNumber,
-            licenseState: request.licenseState,
-          },
-        ),
-      );
+      const agentResponse = await this.agentClient.create({
+        userId: request.userId,
+        companyId: request.companyId,
+        commissionPercentage: request.commissionPercentage,
+        licenseNumber: request.licenseNumber,
+        licenseState: request.licenseState,
+      });
 
       return {
         userId: request.userId,
-        agentId: agentResponse.data.id,
+        agentId: agentResponse.id,
         message: 'Profile completed successfully',
       };
     } catch (error) {
-      if (error.response) {
-        throw new HttpException(
-          error.response.data.message || 'Failed to complete profile',
-          error.response.status,
-        );
-      }
-      throw error;
+      throw new HttpException(
+        error.message || 'Failed to complete profile',
+        error.status || 500,
+      );
     }
   }
 }

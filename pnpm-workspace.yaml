@@ -59,3 +59,4 @@ catalogs:
     '@nestjs/axios': ^4.0.1
     '@nestjs/swagger': ^11.2.1
     express: ^5.1.0
+    axios: ^1.7.9

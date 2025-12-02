@@ -1,5 +1,6 @@
-import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, UseInterceptors } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { AgentsService } from './agents.service';
 import { CreateAgentRequest } from './dto/create-agent.request';
 import { CreateAgentResponse } from './dto/create-agent.response';
@@ -11,6 +12,7 @@ export class AgentsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(new LocationHeaderInterceptor('/api/v1/brokerages/agents'))
   @ApiOperation({ summary: 'Create a new agent with license information' })
   @ApiResponse({
     status: 201,

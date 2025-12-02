@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsNumber, IsEmail } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsNumber, IsEmail, IsUUID, IsPhoneNumber } from 'class-validator';
 
 export class CompleteProfileRequest {
   @ApiProperty({ description: 'User ID from Cognito (sub)' })
@@ -21,6 +21,7 @@ export class CompleteProfileRequest {
 
   @ApiProperty({ description: 'Phone number' })
   @IsNotEmpty()
+  @IsPhoneNumber()
   phone: string;
 
   @ApiProperty({ description: 'Personal address', required: false })
@@ -29,6 +30,7 @@ export class CompleteProfileRequest {
 
   @ApiProperty({ description: 'Brokerage company ID' })
   @IsNotEmpty()
+  @IsUUID()
   companyId: string;
 
   @ApiProperty({ description: 'License number' })

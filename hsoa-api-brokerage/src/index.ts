@@ -9,6 +9,12 @@ export * from './api/companies/output/get.company.response';
 export * from './api/companies/company.operations';
 export * from './http/company.client';
 
+// Agents
+export * from './api/agents/input/create.agent.request';
+export * from './api/agents/output/create.agent.response';
+export * from './api/agents/agent.operations';
+export * from './http/agent.client';
+
 // Transactions
 export * from './api/transactions/brokerage-transaction.model';
 export * from './api/transactions/input/create.brokerage-transaction.request';

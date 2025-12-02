@@ -47,22 +47,6 @@ export class CreateUserRequest {
   @IsNotEmpty()
   sourceSystem: string;
 
-  @ApiProperty({ description: 'Brokerage company ID', required: false })
-  @IsOptional()
-  companyId?: string;
-
-  @ApiProperty({ description: 'License number', required: false })
-  @IsOptional()
-  licenseNumber?: string;
-
-  @ApiProperty({ description: 'License state', required: false })
-  @IsOptional()
-  licenseState?: string;
-
-  @ApiProperty({ description: 'Commission percentage', required: false })
-  @IsOptional()
-  commissionPercentage?: number;
-
   @ApiProperty({ description: 'ID from Auth Provider', required: false })
   @IsOptional()
   sub?: string;
