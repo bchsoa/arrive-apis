@@ -12,6 +12,7 @@ export * from './http/company.client';
 // Agents
 export * from './api/agents/input/create.agent.request';
 export * from './api/agents/output/create.agent.response';
+export * from './api/agents/output/get.agent.response';
 export * from './api/agents/agent.operations';
 export * from './http/agent.client';
 

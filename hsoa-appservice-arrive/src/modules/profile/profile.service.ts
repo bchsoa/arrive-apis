@@ -3,6 +3,7 @@ import { UserClient } from '@hsoa/hsoa-api-auth';
 import { AgentClient } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
+import { GetProfileResponse } from './dto/get-profile.response';
 
 @Injectable()
 export class ProfileService {
@@ -11,15 +12,43 @@ export class ProfileService {
     private readonly agentClient: AgentClient,
   ) {}
 
-  async completeProfile(request: CompleteProfileRequest): Promise<CompleteProfileResponse> {
+  async getProfile(userId: string): Promise<GetProfileResponse | null> {
     try {
-      // 1. Update or create user in auth service
+      const userResponse = await this.userClient.findBySub(userId);
+      
+      if (!userResponse || !userResponse.user) {
+        return null;
+      }
+
+      const user = userResponse.user;
+      const agent = await this.agentClient.findByUserId(userId);
+      
+      return {
+        userId: user.sub || userId,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone,
+        address: user.profile?.address,
+        agentId: agent?.id,
+        companyId: agent?.companyId,
+        licenseNumber: agent?.licenseNumber,
+        licenseState: agent?.licenseState,
+        commissionPercentage: agent?.commissionPercentage,
+        profileCompleted: !!agent,
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async createOrUpdateProfile(request: CompleteProfileRequest): Promise<CompleteProfileResponse> {
+    try {
       let authUser;
       try {
         const userResponse = await this.userClient.findBySub(request.userId);
         authUser = userResponse.user;
       } catch (error) {
-        // User doesn't exist, create them
         const createResponse = await this.userClient.create({
           provider: 'cognito',
           username: request.email,
@@ -36,8 +65,7 @@ export class ProfileService {
         authUser = createResponse;
       }
 
-      // 2. Create or update agent in brokerage service
-      const agentResponse = await this.agentClient.create({
+      const agentResponse = await this.agentClient.createOrUpdate({
         userId: request.userId,
         companyId: request.companyId,
         commissionPercentage: request.commissionPercentage,

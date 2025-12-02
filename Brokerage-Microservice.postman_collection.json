@@ -143,6 +143,35 @@
 			"name": "Profile (Arrive Service)",
 			"item": [
 				{
+					"name": "Get Profile",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3000/api/v1/profile/:userId",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								":userId"
+							],
+							"variable": [
+								{
+									"key": "userId",
+									"value": "{{cognito_user_id}}"
+								}
+							]
+						},
+						"description": "Get user profile by Cognito user ID (sub). Returns null if user doesn't exist, or profile data if user exists."
+					},
+					"response": []
+				},
+				{
 					"name": "Complete Profile",
 					"request": {
 						"method": "POST",
@@ -448,6 +477,37 @@
 		{
 			"name": "Agents (Brokerage Service)",
 			"item": [
+				{
+					"name": "Get Agent by User ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3100/api/v1/brokerages/agents/user/:userId",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3100",
+							"path": [
+								"api",
+								"v1",
+								"brokerages",
+								"agents",
+								"user",
+								":userId"
+							],
+							"variable": [
+								{
+									"key": "userId",
+									"value": "{{cognito_user_id}}"
+								}
+							]
+						},
+						"description": "Get agent by user ID (Cognito sub). Returns null if agent doesn't exist."
+					},
+					"response": []
+				},
 				{
 					"name": "Create Agent",
 					"event": [

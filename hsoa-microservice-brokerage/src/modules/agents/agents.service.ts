@@ -6,6 +6,7 @@ import { AgentLicenseEntity } from './entities/agent-license.entity';
 import { CompanyEntity } from '../companies/entities/company.entity';
 import { CreateAgentRequest } from './dto/create-agent.request';
 import { CreateAgentResponse } from './dto/create-agent.response';
+import { GetAgentResponse } from './dto/get-agent.response';
 
 @Injectable()
 export class AgentsService {
@@ -60,6 +61,31 @@ export class AgentsService {
     response.userId = agent.userId;
     response.companyId = company.id;
     response.commissionPercentage = agent.commissionPercentage;
+
+    return response;
+  }
+
+  async findByUserId(userId: string): Promise<GetAgentResponse | null> {
+    const agent = await this.agentRepository.findOne({
+      where: { userId },
+      relations: ['company'],
+    });
+
+    if (!agent) {
+      return null;
+    }
+
+    const license = await this.agentLicenseRepository.findOne({
+      where: { agent: { id: agent.id } },
+    });
+
+    const response = new GetAgentResponse();
+    response.id = agent.id;
+    response.userId = agent.userId;
+    response.companyId = agent.company.id;
+    response.commissionPercentage = agent.commissionPercentage;
+    response.licenseNumber = license?.licenseNumber || '';
+    response.licenseState = license?.licenseState || '';
 
     return response;
   }
