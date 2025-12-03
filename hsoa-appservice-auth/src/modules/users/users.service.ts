@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -26,8 +26,18 @@ export class UsersService {
   ) {}
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
+    const existingUser = await this.userRepository.findOne({
+      where: { username: request.username },
+    });
+
+    if (existingUser) {
+      const response = new CreateUserResponse();
+      response.id = existingUser.id;
+      return response;
+    }
+
     const user = new AuthUserEntity();
-    user.createdBy = 'system'; // TODO: Replace with actual user context
+    user.createdBy = 'system';
     user.provider = request.provider;
     user.username = request.username;
     user.password = await bcrypt.hash(request.password, 10);
@@ -38,14 +48,14 @@ export class UsersService {
     user.email = request.email;
     user.phone = request.phone;
     user.sourceSystem = request.sourceSystem;
+    user.sub = request.sub;
     user.verified = request.verified ?? false;
     user.enabled = request.enabled ?? true;
 
     await this.userRepository.save(user);
 
-    // Create UserProfile
     const userProfile = new UserProfileEntity();
-    userProfile.createdBy = 'system'; // TODO: Replace with actual user context
+    userProfile.createdBy = 'system';
     userProfile.user = user;
     userProfile.address = request.address;
 
