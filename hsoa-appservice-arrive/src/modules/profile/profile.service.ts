@@ -46,22 +46,29 @@ export class ProfileService {
     request: CompleteProfileRequest,
   ): Promise<CompleteProfileResponse> {
     try {
+      let userExists = false;
       try {
         await this.userClient.findBySub(request.userId);
+        userExists = true;
       } catch {
-        await this.userClient.create({
-          provider: 'cognito',
-          username: request.email,
-          password: 'temp', // Will be managed by Cognito
-          firstName: request.firstName,
-          lastName: request.lastName,
-          email: request.email,
-          phone: request.phone,
-          address: request.address || '',
-          sourceSystem: 'ARRIVE',
-          verified: false,
-          enabled: true,
-        });
+        try {
+          await this.userClient.create({
+            provider: 'cognito',
+            username: request.email,
+            password: 'temp',
+            firstName: request.firstName,
+            lastName: request.lastName,
+            email: request.email,
+            phone: request.phone,
+            address: request.address || '',
+            sourceSystem: 'ARRIVE',
+            sub: request.userId,
+            verified: false,
+            enabled: true,
+          });
+        } catch (createError) {
+          console.warn('User creation failed, possibly duplicate:', createError.message);
+        }
       }
 
       const agentResponse = await this.agentClient.createOrUpdate({
@@ -78,9 +85,10 @@ export class ProfileService {
         message: 'Profile completed successfully',
       };
     } catch (error) {
+      console.error('Profile creation error:', error);
       throw new HttpException(
-        error.message || 'Failed to complete profile',
-        error.status || 500,
+        error.response?.data?.message || error.message || 'Failed to complete profile',
+        error.response?.status || error.status || 500,
       );
     }
   }
