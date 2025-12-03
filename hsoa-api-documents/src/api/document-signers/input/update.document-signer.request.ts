@@ -1,8 +1,6 @@
 import {
   IsString,
   IsUUID,
-  IsEmail,
-  IsPhoneNumber,
   IsNumber,
   IsOptional,
   IsBoolean,

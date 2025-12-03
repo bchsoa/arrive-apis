@@ -20,20 +20,20 @@ export class DocumentEntity extends BaseEntity {
 
   @ManyToOne(() => DocumentTypeEntity, (documentType) => documentType.documents)
   @JoinColumn({
-    name: 'document_type_code',
+    name: 'document_type_id',
     foreignKeyConstraintName: 'document_type_document_fk',
   })
-  documentTypeCode: string;
+  documentTypeId: string;
 
   @ManyToOne(
     () => DocumentTemplateEntity,
     (documentTemplate) => documentTemplate.documents,
   )
   @JoinColumn({
-    name: 'document_template_code',
+    name: 'document_template_id',
     foreignKeyConstraintName: 'document_template_document_fk',
   })
-  documentTemplateCode: string;
+  documentTemplateId: string;
 
   @Column({ name: 'business_type' })
   businessType: string;

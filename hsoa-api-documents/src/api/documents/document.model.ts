@@ -8,8 +8,8 @@ export class Document {
   deletedAt?: Date;
   deleted!: boolean;
   documentName: string;
-  documentTypeCode: string;
-  documentTemplateCode: string;
+  documentTypeId: string;
+  documentTemplateId: string;
   businessType: BusinessType;
   businessTransactionId: string;
   status: string;

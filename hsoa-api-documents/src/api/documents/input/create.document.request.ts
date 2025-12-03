@@ -22,14 +22,14 @@ export class CreateDocumentRequest {
     example: 'uuid-1234',
   })
   @IsString()
-  documentTypeCode!: string;
+  documentTypeId!: string;
 
   @ApiProperty({
     description: 'GUID Document template code',
     example: 'uuid-1234',
   })
   @IsString()
-  documentTemplateCode!: string;
+  documentTemplateId!: string;
 
   @ApiProperty({
     description: 'Business type this document belongs to',

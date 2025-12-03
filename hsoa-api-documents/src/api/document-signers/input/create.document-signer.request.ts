@@ -1,12 +1,4 @@
-import {
-  IsString,
-  IsUUID,
-  IsEmail,
-  IsPhoneNumber,
-  IsNumber,
-  IsOptional,
-  IsBoolean,
-} from 'class-validator';
+import { IsString, IsUUID, IsNumber } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { SignerRole } from '../signer-role.enum';
 
