@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   CreateDocumentSignerRequest,
-  UpdateDocumentSignerRequest,
   CreateDocumentSignerResponse,
   GetDocumentSignersResponse,
   GetDocumentSignerResponse,
@@ -56,23 +55,6 @@ export class DocumentSignersService {
     const response = new GetDocumentSignerResponse();
     response.documentSigner = convertDocumentSignerEntity(documentSigner);
     return response;
-  }
-
-  async update(
-    id: string,
-    request: UpdateDocumentSignerRequest,
-  ): Promise<void> {
-    const documentSigner = await this.documentSignerRepository.findOne({
-      where: { id },
-    });
-
-    if (!documentSigner) {
-      throw new NotFoundException(`Document signer with ID ${id} not found`);
-    }
-
-    Object.assign(documentSigner, request);
-
-    await this.documentSignerRepository.save(documentSigner);
   }
 
   async remove(id: string): Promise<void> {

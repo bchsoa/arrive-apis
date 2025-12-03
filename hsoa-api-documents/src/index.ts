@@ -39,7 +39,6 @@ export { CreateAuditLogRequest } from './api/audit-logs/input/create.audit-log.r
 // Request DTOs - Document Signers
 // ============================================================================
 export { CreateDocumentSignerRequest } from './api/document-signers/input/create.document-signer.request';
-export { UpdateDocumentSignerRequest } from './api/document-signers/input/update.document-signer.request';
 
 // ============================================================================
 // Request DTOs - Document Storage

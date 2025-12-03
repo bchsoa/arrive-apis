@@ -3,7 +3,6 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { DocumentSignerOperations } from '../api/document-signers/document-signer.operations';
 import { CreateDocumentSignerRequest } from '../api/document-signers/input/create.document-signer.request';
-import { UpdateDocumentSignerRequest } from '../api/document-signers/input/update.document-signer.request';
 import { CreateDocumentSignerResponse } from '../api/document-signers/output/create.document-signer.response';
 import { GetDocumentSignersResponse } from '../api/document-signers/output/get.document-signers.response';
 import { GetDocumentSignerResponse } from '../api/document-signers/output/get.document-signer.response';
@@ -51,18 +50,6 @@ export class DocumentSignerClient extends DocumentSignerOperations {
   async findOne(id: string): Promise<GetDocumentSignerResponse> {
     return this.getData<GetDocumentSignerResponse>(
       `${this.serviceUrl}/api/v1/documents/signers/${id}`,
-    );
-  }
-
-  async update(
-    id: string,
-    request: UpdateDocumentSignerRequest,
-  ): Promise<void> {
-    await firstValueFrom(
-      this.http.patch<void>(
-        `${this.serviceUrl}/api/v1/documents/signers/${id}`,
-        request,
-      ),
     );
   }
 

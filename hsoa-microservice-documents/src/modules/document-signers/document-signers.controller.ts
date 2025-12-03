@@ -7,7 +7,6 @@ import {
   Delete,
   HttpCode,
   UseInterceptors,
-  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -21,7 +20,6 @@ import {
   CreateDocumentSignerResponse,
   GetDocumentSignersResponse,
   GetDocumentSignerResponse,
-  UpdateDocumentSignerRequest,
   DocumentSignerOperations,
 } from '@hsoa/hsoa-api-documents';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
@@ -72,15 +70,6 @@ export class DocumentSignersController implements DocumentSignerOperations {
   @ApiResponse({ status: 404, description: 'Document signer not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentSignerResponse> {
     return this.documentSignersService.findOne(id);
-  }
-
-  @Patch(':id')
-  @HttpCode(204)
-  async update(
-    @Param('id') id: string,
-    @Body() request: UpdateDocumentSignerRequest,
-  ): Promise<void> {
-    await this.documentSignersService.update(id, request);
   }
 
   @Delete(':id')
