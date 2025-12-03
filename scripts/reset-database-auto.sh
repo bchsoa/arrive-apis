@@ -4,11 +4,10 @@
 # This script will automatically:
 # 1. Stop and remove Docker containers
 # 2. Delete postgres-data folder
-# 3. Delete all existing migrations
+# 3. Preserve existing migrations (no longer deleted)
 # 4. Start Docker containers
-# 5. Generate new migrations for all services
-# 6. Run all migrations
-# 7. Load test data (if test-data.sql exists)
+# 5. Run existing migrations
+# 6. Load test data (if test-data.sql exists)
 
 set -e  # Exit on error
 
@@ -42,12 +41,12 @@ else
 fi
 echo ""
 
-# Step 3: Delete all existing migrations
-echo -e "${YELLOW}[3/8] Deleting existing migrations...${NC}"
-rm -f hsoa-appservice-auth/src/db/migrations/*.ts
-rm -f hsoa-microservice-brokerage/src/db/migrations/*.ts
-rm -f hsoa-microservice-consumer/src/db/migrations/*.ts
-echo -e "${GREEN}✓ All migrations deleted${NC}"
+# Step 3: Delete all existing migrations (DISABLED - preserving migrations)
+echo -e "${YELLOW}[3/8] Preserving existing migrations...${NC}"
+# rm -f hsoa-appservice-auth/src/db/migrations/*.ts
+# rm -f hsoa-microservice-brokerage/src/db/migrations/*.ts
+# rm -f hsoa-microservice-consumer/src/db/migrations/*.ts
+echo -e "${GREEN}✓ Migrations preserved${NC}"
 echo ""
 
 # Step 4: Start Docker containers
@@ -76,33 +75,12 @@ if [ $attempt -eq $max_attempts ]; then
 fi
 echo ""
 
-# Step 6: Generate new migrations
-echo -e "${YELLOW}[6/8] Generating new migrations...${NC}"
-
-echo "  → hsoa-appservice-auth..."
-cd hsoa-appservice-auth
-npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
-cd ..
-echo -e "${GREEN}  ✓ Auth migration generated${NC}"
-
-echo "  → hsoa-microservice-brokerage..."
-cd hsoa-microservice-brokerage
-npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
-cd ..
-echo -e "${GREEN}  ✓ Brokerage migration generated${NC}"
-
-echo "  → hsoa-microservice-consumer..."
-cd hsoa-microservice-consumer
-npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
-cd ..
-echo -e "${GREEN}  ✓ Consumer migration generated${NC}"
-
-echo ""
-echo -e "${GREEN}✓ All migrations generated${NC}"
+# Migration generation (DISABLED - using existing migrations)
+echo -e "${GREEN}✓ Using existing migrations${NC}"
 echo ""
 
-# Step 7: Run migrations
-echo -e "${YELLOW}[7/8] Running migrations...${NC}"
+# Step 5: Run migrations
+echo -e "${YELLOW}[5/6] Running migrations...${NC}"
 
 echo "  → hsoa-appservice-auth..."
 cd hsoa-appservice-auth
@@ -126,8 +104,8 @@ echo ""
 echo -e "${GREEN}✓ All migrations run successfully${NC}"
 echo ""
 
-# Step 8: Load test data
-echo -e "${YELLOW}[8/8] Loading test data...${NC}"
+# Step 6: Load test data
+echo -e "${YELLOW}[6/6] Loading test data...${NC}"
 if [ -f "test-data.sql" ]; then
     docker exec -i hsoa-postgres psql -U admin -d hsoa_db < test-data.sql
     echo -e "${GREEN}✓ Test data loaded${NC}"

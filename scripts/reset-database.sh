@@ -4,10 +4,9 @@
 # This script will:
 # 1. Stop and remove Docker containers
 # 2. Delete postgres-data folder
-# 3. Delete all existing migrations
+# 3. Preserve existing migrations (no longer deleted)
 # 4. Start Docker containers
-# 5. Generate new migrations for all services
-# 6. Optionally run migrations and load test data
+# 5. Optionally run existing migrations and load test data
 
 set -e  # Exit on error
 
@@ -41,12 +40,12 @@ else
 fi
 echo ""
 
-# Step 3: Delete all existing migrations
-echo -e "${YELLOW}[3/7] Deleting existing migrations...${NC}"
-rm -f hsoa-appservice-auth/src/db/migrations/*.ts
-rm -f hsoa-microservice-brokerage/src/db/migrations/*.ts
-rm -f hsoa-microservice-consumer/src/db/migrations/*.ts
-echo -e "${GREEN}✓ All migrations deleted${NC}"
+# Step 3: Delete all existing migrations (DISABLED - preserving migrations)
+echo -e "${YELLOW}[3/7] Preserving existing migrations...${NC}"
+# rm -f hsoa-appservice-auth/src/db/migrations/*.ts
+# rm -f hsoa-microservice-brokerage/src/db/migrations/*.ts
+# rm -f hsoa-microservice-consumer/src/db/migrations/*.ts
+echo -e "${GREEN}✓ Migrations preserved${NC}"
 echo ""
 
 # Step 4: Start Docker containers
@@ -75,33 +74,12 @@ if [ $attempt -eq $max_attempts ]; then
 fi
 echo ""
 
-# Step 6: Generate new migrations
-echo -e "${YELLOW}[6/7] Generating new migrations...${NC}"
-
-echo "  → hsoa-appservice-auth..."
-cd hsoa-appservice-auth
-npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
-cd ..
-echo -e "${GREEN}  ✓ Auth migration generated${NC}"
-
-echo "  → hsoa-microservice-brokerage..."
-cd hsoa-microservice-brokerage
-npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
-cd ..
-echo -e "${GREEN}  ✓ Brokerage migration generated${NC}"
-
-echo "  → hsoa-microservice-consumer..."
-cd hsoa-microservice-consumer
-npm run typeorm -- migration:generate ./src/db/migrations/db-init -d ./src/db/data-source.ts
-cd ..
-echo -e "${GREEN}  ✓ Consumer migration generated${NC}"
-
-echo ""
-echo -e "${GREEN}✓ All migrations generated${NC}"
+# Migration generation (DISABLED - using existing migrations)
+echo -e "${GREEN}✓ Using existing migrations${NC}"
 echo ""
 
-# Step 7: Ask if user wants to run migrations
-echo -e "${YELLOW}[7/7] Run migrations now?${NC}"
+# Step 5: Ask if user wants to run migrations
+echo -e "${YELLOW}[5/5] Run migrations now?${NC}"
 read -p "Run migrations? (y/n): " -n 1 -r
 echo
 if [[ $REPLY =~ ^[Yy]$ ]]; then
