@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
 
@@ -28,6 +28,6 @@ export class DocumentTypeEntity extends BaseEntity {
   @Column({ name: 'enabled', default: true })
   enabled: boolean;
 
-  @OneToMany(() => DocumentEntity, (document) => document.documentTypeCode)
+  @OneToMany(() => DocumentEntity, (document) => document.documentTypeId)
   documents: DocumentEntity[];
 }
