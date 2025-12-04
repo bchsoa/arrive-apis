@@ -45,7 +45,8 @@ export class DocumentsController implements DocumentOperations {
   async create(
     @Body() request: CreateDocumentRequest,
   ): Promise<CreateDocumentResponse> {
-    return this.documentsService.create(request);
+    const result = await this.documentsService.create({ ...request });
+    return { ...result };
   }
 
   @Get()
@@ -56,7 +57,8 @@ export class DocumentsController implements DocumentOperations {
     type: GetDocumentsResponse,
   })
   async findAll(): Promise<GetDocumentsResponse> {
-    return this.documentsService.findAll();
+    const result = await this.documentsService.findAll();
+    return { ...result };
   }
 
   @Get(':id')
@@ -69,7 +71,8 @@ export class DocumentsController implements DocumentOperations {
   })
   @ApiResponse({ status: 404, description: 'Document not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentResponse> {
-    return this.documentsService.findOne(id);
+    const result = await this.documentsService.findOne(id);
+    return { ...result };
   }
 
   @Patch(':id')
@@ -78,7 +81,7 @@ export class DocumentsController implements DocumentOperations {
     @Param('id') id: string,
     @Body() request: UpdateDocumentRequest,
   ): Promise<void> {
-    await this.documentsService.update(id, request);
+    return this.documentsService.update(id, { ...request });
   }
 
   @Delete(':id')

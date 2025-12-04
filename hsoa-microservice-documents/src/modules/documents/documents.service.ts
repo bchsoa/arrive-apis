@@ -33,14 +33,14 @@ export class DocumentsService {
 
     const response = new CreateDocumentResponse();
     response.id = saved.id;
-    return response;
+    return { ...response };
   }
 
   async findAll(): Promise<GetDocumentsResponse> {
     const documents = await this.documentRepository.find();
     const response = new GetDocumentsResponse();
     response.documents = convertDocumentEntities(documents);
-    return response;
+    return { ...response };
   }
 
   async findOne(id: string): Promise<GetDocumentResponse> {
@@ -54,7 +54,7 @@ export class DocumentsService {
 
     const response = new GetDocumentResponse();
     response.document = convertDocumentEntity(document);
-    return response;
+    return { ...response };
   }
 
   async update(id: string, request: UpdateDocumentRequest): Promise<void> {

@@ -45,7 +45,8 @@ export class EsignDocumentsController implements EsignDocumentOperations {
   async create(
     @Body() request: CreateEsignDocumentRequest,
   ): Promise<CreateEsignDocumentResponse> {
-    return this.esignDocumentsService.create(request);
+    const result = await this.esignDocumentsService.create({ ...request });
+    return { ...result };
   }
 
   @Get()
@@ -56,7 +57,8 @@ export class EsignDocumentsController implements EsignDocumentOperations {
     type: GetEsignDocumentsResponse,
   })
   async findAll(): Promise<GetEsignDocumentsResponse> {
-    return this.esignDocumentsService.findAll();
+    const result = await this.esignDocumentsService.findAll();
+    return { ...result };
   }
 
   @Get(':id')
@@ -69,7 +71,8 @@ export class EsignDocumentsController implements EsignDocumentOperations {
   })
   @ApiResponse({ status: 404, description: 'ESign document not found' })
   async findOne(@Param('id') id: string): Promise<GetEsignDocumentResponse> {
-    return this.esignDocumentsService.findOne(id);
+    const result = await this.esignDocumentsService.findOne(id);
+    return { ...result };
   }
 
   @Patch(':id')
@@ -83,7 +86,7 @@ export class EsignDocumentsController implements EsignDocumentOperations {
     @Param('id') id: string,
     @Body() request: UpdateEsignDocumentRequest,
   ): Promise<void> {
-    return this.esignDocumentsService.update(id, request);
+    return this.esignDocumentsService.update(id, { ...request });
   }
 
   @Delete(':id')

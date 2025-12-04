@@ -32,14 +32,14 @@ export class AuditLogsService {
 
     const response = new CreateAuditLogResponse();
     response.id = saved.id;
-    return response;
+    return { ...response };
   }
 
   async findAll(): Promise<GetAuditLogsResponse> {
     const auditLogs = await this.auditLogRepository.find();
     const response = new GetAuditLogsResponse();
     response.auditLogs = convertAuditLogEntities(auditLogs);
-    return response;
+    return { ...response };
   }
 
   async findOne(id: string): Promise<GetAuditLogResponse> {
@@ -53,7 +53,7 @@ export class AuditLogsService {
 
     const response = new GetAuditLogResponse();
     response.auditLog = convertAuditLogEntity(auditLog);
-    return response;
+    return { ...response };
   }
 
   async remove(id: string): Promise<void> {

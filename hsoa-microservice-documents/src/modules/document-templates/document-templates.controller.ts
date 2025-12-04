@@ -7,6 +7,7 @@ import {
   Delete,
   HttpCode,
   UseInterceptors,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,6 +21,7 @@ import {
   CreateDocumentTemplateResponse,
   GetDocumentTemplatesResponse,
   GetDocumentTemplateResponse,
+  UpdateDocumentTemplateRequest,
   DocumentTemplateOperations,
 } from '@hsoa/hsoa-api-documents';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
@@ -45,7 +47,8 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
   async create(
     @Body() request: CreateDocumentTemplateRequest,
   ): Promise<CreateDocumentTemplateResponse> {
-    return this.documentTemplatesService.create(request);
+    const result = await this.documentTemplatesService.create({ ...request });
+    return { ...result };
   }
 
   @Get()
@@ -56,7 +59,8 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
     type: GetDocumentTemplatesResponse,
   })
   async findAll(): Promise<GetDocumentTemplatesResponse> {
-    return this.documentTemplatesService.findAll();
+    const result = await this.documentTemplatesService.findAll();
+    return { ...result };
   }
 
   @Get(':id')
@@ -69,7 +73,22 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
   })
   @ApiResponse({ status: 404, description: 'Document template not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentTemplateResponse> {
-    return this.documentTemplatesService.findOne(id);
+    const result = await this.documentTemplatesService.findOne(id);
+    return { ...result };
+  }
+
+  @Patch(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Update document template' })
+  @ApiParam({ name: 'id', description: 'Document template ID' })
+  @ApiBody({ type: UpdateDocumentTemplateRequest })
+  @ApiResponse({ status: 204, description: 'Document template updated' })
+  @ApiResponse({ status: 404, description: 'Document template not found' })
+  async update(
+    @Param('id') id: string,
+    @Body() request: UpdateDocumentTemplateRequest,
+  ): Promise<void> {
+    return this.documentTemplatesService.update(id, { ...request });
   }
 
   @Delete(':id')

@@ -7,6 +7,7 @@ import {
   Delete,
   HttpCode,
   UseInterceptors,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,6 +21,7 @@ import {
   CreateDocumentStorageResponse,
   GetDocumentStoragesResponse,
   GetDocumentStorageResponse,
+  UpdateDocumentStorageRequest,
   DocumentStorageOperations,
 } from '@hsoa/hsoa-api-documents';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
@@ -45,7 +47,8 @@ export class DocumentStorageController implements DocumentStorageOperations {
   async create(
     @Body() request: CreateDocumentStorageRequest,
   ): Promise<CreateDocumentStorageResponse> {
-    return this.documentStorageService.create(request);
+    const result = await this.documentStorageService.create({ ...request });
+    return { ...result };
   }
 
   @Get()
@@ -56,7 +59,8 @@ export class DocumentStorageController implements DocumentStorageOperations {
     type: GetDocumentStoragesResponse,
   })
   async findAll(): Promise<GetDocumentStoragesResponse> {
-    return this.documentStorageService.findAll();
+    const result = await this.documentStorageService.findAll();
+    return { ...result };
   }
 
   @Get(':id')
@@ -69,7 +73,22 @@ export class DocumentStorageController implements DocumentStorageOperations {
   })
   @ApiResponse({ status: 404, description: 'Document storage not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentStorageResponse> {
-    return this.documentStorageService.findOne(id);
+    const result = await this.documentStorageService.findOne(id);
+    return { ...result };
+  }
+
+  @Patch(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Update document storage record' })
+  @ApiParam({ name: 'id', description: 'Document storage ID' })
+  @ApiBody({ type: UpdateDocumentStorageRequest })
+  @ApiResponse({ status: 204, description: 'Document storage updated' })
+  @ApiResponse({ status: 404, description: 'Document storage not found' })
+  async update(
+    @Param('id') id: string,
+    @Body() request: UpdateDocumentStorageRequest,
+  ): Promise<void> {
+    return this.documentStorageService.update(id, { ...request });
   }
 
   @Delete(':id')

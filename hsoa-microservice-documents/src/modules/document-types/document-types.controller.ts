@@ -45,7 +45,8 @@ export class DocumentTypesController implements DocumentTypeOperations {
   async create(
     @Body() request: CreateDocumentTypeRequest,
   ): Promise<CreateDocumentTypeResponse> {
-    return this.documentTypesService.create(request);
+    const result = await this.documentTypesService.create({ ...request });
+    return { ...result };
   }
 
   @Get()
@@ -56,7 +57,8 @@ export class DocumentTypesController implements DocumentTypeOperations {
     type: GetDocumentTypesResponse,
   })
   async findAll(): Promise<GetDocumentTypesResponse> {
-    return this.documentTypesService.findAll();
+    const result = await this.documentTypesService.findAll();
+    return { ...result };
   }
 
   @Get(':id')
@@ -69,7 +71,8 @@ export class DocumentTypesController implements DocumentTypeOperations {
   })
   @ApiResponse({ status: 404, description: 'Document type not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentTypeResponse> {
-    return this.documentTypesService.findOne(id);
+    const result = await this.documentTypesService.findOne(id);
+    return { ...result };
   }
 
   @Patch(':id')
@@ -78,7 +81,7 @@ export class DocumentTypesController implements DocumentTypeOperations {
     @Param('id') id: string,
     @Body() request: UpdateDocumentTypeRequest,
   ): Promise<void> {
-    await this.documentTypesService.update(id, request);
+    return this.documentTypesService.update(id, { ...request });
   }
 
   @Delete(':id')

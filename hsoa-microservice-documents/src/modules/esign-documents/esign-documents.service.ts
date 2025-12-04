@@ -33,14 +33,14 @@ export class EsignDocumentsService {
 
     const response = new CreateEsignDocumentResponse();
     response.id = saved.id;
-    return response;
+    return { ...response };
   }
 
   async findAll(): Promise<GetEsignDocumentsResponse> {
     const esignDocuments = await this.esignDocumentRepository.find();
     const response = new GetEsignDocumentsResponse();
     response.esignDocuments = convertEsignDocumentEntities(esignDocuments);
-    return response;
+    return { ...response };
   }
 
   async findOne(id: string): Promise<GetEsignDocumentResponse> {
@@ -54,7 +54,7 @@ export class EsignDocumentsService {
 
     const response = new GetEsignDocumentResponse();
     response.esignDocument = convertEsignDocumentEntity(esignDocument);
-    return response;
+    return { ...response };
   }
 
   async update(id: string, request: UpdateEsignDocumentRequest): Promise<void> {
@@ -66,7 +66,7 @@ export class EsignDocumentsService {
       throw new NotFoundException(`ESign document with ID ${id} not found`);
     }
 
-    Object.assign(esignDocument, request);
+    Object.assign(esignDocument, { ...request });
 
     await this.esignDocumentRepository.save(esignDocument);
   }
