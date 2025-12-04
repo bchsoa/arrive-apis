@@ -31,7 +31,7 @@ export class SmsController implements SmsOperations {
   async sendSms(@Body() request: SendSmsRequest): Promise<SendSmsResponse> {
     try {
       return await this.smsService.sendSms(request);
-    } catch (error) {
+    } catch {
       throw new HttpException(
         'Failed to send SMS',
         HttpStatus.INTERNAL_SERVER_ERROR,
@@ -52,7 +52,7 @@ export class SmsController implements SmsOperations {
   ): Promise<SendSmsResponse> {
     try {
       return await this.smsService.sendSmsTemplate(request);
-    } catch (error) {
+    } catch {
       throw new HttpException(
         'Failed to send SMS',
         HttpStatus.INTERNAL_SERVER_ERROR,

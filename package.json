@@ -5,6 +5,7 @@
     "build:all": "pnpm -r build",
     "test:all": "pnpm -r test",
     "lint:all": "pnpm -r lint",
+    "lint:all:quiet": "pnpm -r lint:quiet",
     "format:all": "pnpm -r format",
     "build:appservices": "pnpm --filter 'hsoa-appservice-*' build",
     "build:microservices": "pnpm --filter 'hsoa-microservice-*' build",

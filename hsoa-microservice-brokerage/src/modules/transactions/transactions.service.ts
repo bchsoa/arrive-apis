@@ -66,7 +66,7 @@ export class TransactionsService {
         // Try to find existing user by email
         const existingUser = await this.userClient.findByEmail(party.email!);
         userId = existingUser.user.id;
-      } catch (error) {
+      } catch {
         // User doesn't exist, create new user in auth.users
         const createUserRequest = new CreateUserRequest();
         createUserRequest.provider = 'local';
