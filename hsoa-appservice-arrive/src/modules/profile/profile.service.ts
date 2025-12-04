@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, HttpException } from '@nestjs/common';
+import { Injectable, HttpException } from '@nestjs/common';
 import { UserClient } from '@hsoa/hsoa-api-auth';
 import { AgentClient } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';

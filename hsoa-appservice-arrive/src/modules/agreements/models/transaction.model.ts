@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Party } from './party.model';
+// import { Party } from './party.model';
 
 export class Transaction {
   @ApiProperty({
