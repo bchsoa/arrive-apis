@@ -5,11 +5,18 @@ import { SignerRole } from '@hsoa/hsoa-api-documents';
 export function convertDocumentSignerEntity(
   input: DocumentSignerEntity,
 ): DocumentSigner {
-  return Object.assign(new DocumentSigner(), {
-    ...input,
-    documentId: input.documentId.id,
-    signerRole: SignerRole[input.signerRole],
-  });
+  const output = new DocumentSigner();
+  output.id = input.id;
+  output.createdAt = input.createdAt;
+  output.updatedAt = input.updatedAt;
+  output.createdBy = input.createdBy;
+  output.deleted = input.deleted;
+  output.deletedAt = input.deletedAt;
+  output.isSigned = input.isSigned;
+  output.signedAt = input.signedAt;
+  output.partyId = input.partyId;
+
+  return output;
 }
 
 export function convertDocumentSignerEntities(

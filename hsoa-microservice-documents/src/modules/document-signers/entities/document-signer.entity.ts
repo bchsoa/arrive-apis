@@ -9,7 +9,7 @@ export class DocumentSignerEntity extends BaseEntity {
     name: 'document_id',
     foreignKeyConstraintName: 'document_document_signer_fk',
   })
-  documentId: DocumentEntity;
+  document: DocumentEntity;
 
   @Column({ name: 'party_id' })
   partyId: string;

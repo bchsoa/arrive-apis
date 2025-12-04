@@ -57,8 +57,7 @@ export class AuditLogsController implements AuditLogOperations {
     type: GetAuditLogsResponse,
   })
   async findAll(): Promise<GetAuditLogsResponse> {
-    const result = await this.auditLogsService.findAll();
-    return Array.isArray(result) ? result.map((r) => ({ ...r })) : { ...result };
+    return await this.auditLogsService.findAll();
   }
 
   @Get(':id')
@@ -71,8 +70,7 @@ export class AuditLogsController implements AuditLogOperations {
   })
   @ApiResponse({ status: 404, description: 'Audit log not found' })
   async findOne(@Param('id') id: string): Promise<GetAuditLogResponse> {
-    const result = await this.auditLogsService.findOne(id);
-    return { ...result };
+    return await this.auditLogsService.findOne(id);
   }
 
   @Delete(':id')
