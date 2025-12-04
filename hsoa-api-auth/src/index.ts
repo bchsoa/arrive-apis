@@ -1,4 +1,5 @@
 export * from './auth-api.module';
+export * from './api/users/auth.context.model';
 export * from './api/users/user.model';
 export * from './api/users/user-profile.model';
 export * from './api/users/user.operations';

@@ -66,7 +66,7 @@ export class TransactionsService {
         // Try to find existing user by email
         const existingUser = await this.userClient.findByEmail(party.email!);
         userId = existingUser.user.id;
-      } catch (error) {
+      } catch {
         // User doesn't exist, create new user in auth.users
         const createUserRequest = new CreateUserRequest();
         createUserRequest.provider = 'local';
@@ -89,10 +89,9 @@ export class TransactionsService {
       partyUserMappings.push({ party, userId });
     }
 
-    // Step 3: Find an agent from the database (pick the first one for now)
-    const agent = await this.agentRepository.findOne({
-      where: {},
-      order: { createdAt: 'ASC' },
+    // Step 3: Find the agent
+    const agent: AgentEntity | null = await this.agentRepository.findOne({
+      where: { userId: request.agentId },
     });
 
     if (!agent) {

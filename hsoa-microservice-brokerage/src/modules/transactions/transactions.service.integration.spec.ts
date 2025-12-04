@@ -364,13 +364,13 @@ describe('TransactionsService Integration Tests', () => {
       const response = await transactionsService.create(request);
 
       // Verify findByEmail was called
-      // eslint-disable-next-line @typescript-eslint/unbound-method
+
       expect(mockUserClient.findByEmail).toHaveBeenCalledWith(
         'existing@example.com',
       );
 
       // Verify create was NOT called (user already exists)
-      // eslint-disable-next-line @typescript-eslint/unbound-method
+
       expect(mockUserClient.create).not.toHaveBeenCalled();
 
       // Verify party was created with existing user ID

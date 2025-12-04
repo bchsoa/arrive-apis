@@ -62,4 +62,41 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Run `npm run lint` and `npm test` in the affected package locally; include test changes if logic changed.
 - Update service `package.json` scripts only when necessary and explain why in PR description.
 
+10. Conventional Comments for PR Reviews
+When reviewing PRs or providing feedback, use Conventional Comments to communicate intention clearly:
+
+**Format**: `<label> [decorations]: <subject>`
+
+**Common Labels**:
+- `praise:` - Highlight something positive (encourages good practices)
+- `nitpick:` - Minor, preference-based suggestion (non-blocking)
+- `suggestion:` - Propose an improvement with clear reasoning
+- `issue:` - Point out a specific problem that needs resolution
+- `todo:` - Small, necessary change required before merge
+- `question:` - Request clarification or raise a potential concern
+- `thought:` - Share an idea that emerged during review (non-blocking)
+- `note:` - Highlight important information to consider
+
+**Decorations**:
+- `(non-blocking)` - Comment doesn't prevent PR acceptance
+- `(blocking)` - Must be resolved before merge
+- `(if-minor)` - Author decides if change is trivial enough to address
+
+**Examples**:
+```
+praise: Excellent use of TypeORM converters here! This pattern keeps our DTOs clean.
+
+suggestion (non-blocking): Consider extracting this HTTP client logic into a reusable method in the API package.
+
+issue (blocking): This migration is missing the down() method, which is required for all production migrations.
+
+nitpick: The variable name `data` could be more descriptive, like `companyData`.
+
+question: Should this endpoint validate that the user has permission to access this brokerage?
+
+todo: Add unit tests for the error handling path in this service method.
+```
+
+For more details: https://conventionalcomments.org/
+
 If any section above is unclear or you want more examples (e.g., controller wiring, data-source file layout, or migration examples from a specific service), tell me which service or file to use and I will expand or adjust this file.

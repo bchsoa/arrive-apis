@@ -5,7 +5,7 @@ import express from 'express';
 export abstract class ClientTransactionOperations {
   abstract findAll(): Promise<GetClientTransactionsResponse>;
   abstract create(
-    request: CreateClientTransactionRequest,
-    res: express.Response,
+    _request: CreateClientTransactionRequest,
+    _res: express.Response,
   );
 }

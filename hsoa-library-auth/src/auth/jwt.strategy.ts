@@ -3,8 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
 import { ConfigService } from '@hsoa/hsoa-library-config';
-import { UserClient } from '@hsoa/hsoa-api-auth';
-import { GetUserResponse } from '@hsoa/hsoa-api-auth/dist';
+import { UserClient, User } from '@hsoa/hsoa-api-auth';
 
 interface CognitoJwtPayload {
   sub: string;
@@ -19,7 +18,7 @@ interface ValidationResponse {
   userId: string;
   email: string;
   roles: string[];
-  user: GetUserResponse;
+  user: User;
 }
 
 @Injectable()
@@ -28,8 +27,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly configService: ConfigService,
     private readonly userClient: UserClient,
   ) {
-    const authority = configService.get<string>('cognito.authority');
+    //configService.get<string>('cognito.authority');
+    const authority =
+      'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_My3Bhs1Oa';
     const jwksUri = `${authority}/.well-known/jwks.json`;
+
+    console.log('AUTHORITY', authority);
+    console.log('JWKC_URI', jwksUri);
 
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -48,7 +52,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: CognitoJwtPayload): Promise<ValidationResponse> {
-    const clientId = this.configService.get<string>('cognito.clientId');
+    // const clientId = this.configService.get<string>('cognito.clientId');
+    const clientId = '5kqcsouepncgsp05gihsdscosi';
+    console.log('COGNITO_CLIENT_ID', clientId);
+    console.log('PAYLOAD.aud', payload.aud);
+    console.log('PAYLOAD.sub', payload.sub);
+    console.log('PAYLOAD.client_id', payload.client_id);
 
     // Verify that the token is intended for this client
     // Access Tokens have 'client_id', ID Tokens have 'aud'
@@ -57,9 +66,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // look up user based on the sub.
-    const user = await this.userClient.findBySub(payload.sub);
+    const userResponse = await this.userClient.findBySub(payload.sub);
 
-    if (!user) {
+    if (!userResponse || !userResponse.user) {
       throw new UnauthorizedException(
         'Could not find authorized user with sub',
       );
@@ -69,7 +78,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       userId: payload.sub,
       email: payload.email,
       roles: payload['cognito:groups'] || [],
-      user: user,
+      user: userResponse.user,
     };
   }
 }

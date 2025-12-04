@@ -35,7 +35,7 @@ export class EmailController implements EmailOperations {
   ): Promise<SendEmailResponse> {
     try {
       return await this.emailService.sendEmail(request);
-    } catch (error) {
+    } catch {
       throw new HttpException(
         'Failed to send email',
         HttpStatus.INTERNAL_SERVER_ERROR,
@@ -59,7 +59,7 @@ export class EmailController implements EmailOperations {
   ): Promise<SendEmailResponse> {
     try {
       return await this.emailService.sendEmailTemplate(request);
-    } catch (error) {
+    } catch {
       throw new HttpException(
         'Failed to send email',
         HttpStatus.INTERNAL_SERVER_ERROR,
