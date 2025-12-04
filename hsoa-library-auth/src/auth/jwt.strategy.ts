@@ -48,6 +48,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: CognitoJwtPayload): Promise<ValidationResponse> {
     const clientId = this.configService.get<string>('cognito.clientId');
+    console.log('COGNITO_CLIENT_ID', clientId);
+    console.log('PAYLOAD.aud', payload.aud);
+    console.log('PAYLOAD.sub', payload.sub);
+    console.log('PAYLOAD.client_id', payload.client_id);
 
     // Verify that the token is intended for this client
     // Access Tokens have 'client_id', ID Tokens have 'aud'
