@@ -30,6 +30,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const authority = configService.get<string>('cognito.authority');
     const jwksUri = `${authority}/.well-known/jwks.json`;
 
+    console.log('AUTHORITY', authority);
+    console.log('JWKC_URI', jwksUri);
+
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
