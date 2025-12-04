@@ -1,6 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsJSON } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { ProviderCode } from '../../provider-code.enum';
 
 export class UpdateEsignDocumentRequest {
   @ApiProperty({

@@ -4,7 +4,6 @@ import {
   Get,
   Param,
   Post,
-  Patch,
   Delete,
   HttpCode,
   UseInterceptors,

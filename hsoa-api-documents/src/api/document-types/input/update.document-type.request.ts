@@ -1,10 +1,7 @@
 import {
   IsString,
   IsOptional,
-  IsNumber,
   IsBoolean,
-  IsJSON,
-  IsUUID,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { BusinessType } from '../../business-type.enum';
