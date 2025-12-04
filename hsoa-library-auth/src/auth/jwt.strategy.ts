@@ -27,8 +27,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly configService: ConfigService,
     private readonly userClient: UserClient,
   ) {
-    const authority = configService.get<string>('cognito.authority');
-    const jwksUri = `https://cognito-idp.us-east-1.amazonaws.com/us-east-1_My3Bhs1Oa/.well-known/jwks.json`;
+    //configService.get<string>('cognito.authority');
+    const authority =
+      'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_My3Bhs1Oa';
+    const jwksUri = `${authority}/.well-known/jwks.json`;
 
     console.log('AUTHORITY', authority);
     console.log('JWKC_URI', jwksUri);
@@ -38,7 +40,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       // We don't specify audience here because Cognito Access Tokens use 'client_id'
       // while ID Tokens use 'aud'. We handle this validation manually in validate().
-      issuer: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_My3Bhs1Oa',
+      issuer: authority,
       algorithms: ['RS256'],
       secretOrKeyProvider: passportJwtSecret({
         cache: true,
