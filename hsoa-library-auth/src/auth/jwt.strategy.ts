@@ -38,7 +38,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       // We don't specify audience here because Cognito Access Tokens use 'client_id'
       // while ID Tokens use 'aud'. We handle this validation manually in validate().
-      issuer: authority,
+      issuer: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_My3Bhs1Oa',
       algorithms: ['RS256'],
       secretOrKeyProvider: passportJwtSecret({
         cache: true,
