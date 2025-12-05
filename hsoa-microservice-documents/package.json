@@ -84,7 +84,8 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "moduleNameMapper": {
-      "^@hsoa/hsoa-library-commons$": "<rootDir>/../../hsoa-library-commons/src"
+      "^@hsoa/hsoa-library-commons$": "<rootDir>/../../hsoa-library-commons/src",
+      "^@hsoa/hsoa-api-documents$": "<rootDir>/../../hsoa-api-documents/src"
     }
   }
 }
