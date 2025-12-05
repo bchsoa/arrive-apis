@@ -3,17 +3,14 @@ import { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { DocumentStorageClient } from './document-storage.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
-import {
-  CreateDocumentStorageRequest,
-  CreateDocumentStorageResponse,
-  GetDocumentStoragesResponse,
-  GetDocumentStorageResponse,
-} from '../api/document-storage';
+import { CreateDocumentStorageRequest } from '../api/document-storage/input/create.document-storage.request';
+import { FileType } from '../api/document-storage/file-type.enum';
+import { StorageProvider } from '../api/document-storage/storage-provider.enum';
 
 describe('DocumentStorageClient', () => {
   let client: DocumentStorageClient;
-  let httpService: HttpService;
-  let configService: ConfigService;
+  //let httpService: HttpService;
+  //let configService: ConfigService;
 
   const mockConfigService = {
     getServiceUrl: jest.fn(() => 'http://localhost:3000'),
@@ -41,8 +38,8 @@ describe('DocumentStorageClient', () => {
     }).compile();
 
     client = module.get<DocumentStorageClient>(DocumentStorageClient);
-    httpService = module.get<HttpService>(HttpService);
-    configService = module.get<ConfigService>(ConfigService);
+    //httpService = module.get<HttpService>(HttpService);
+    //configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {
@@ -54,9 +51,14 @@ describe('DocumentStorageClient', () => {
       // Arrange
       const request: CreateDocumentStorageRequest = {
         documentId: 'doc-1',
-        filePath: 's3://bucket/documents/file.pdf',
+        fileName: 'file.pdf',
         fileSize: 102400,
-        fileType: 'pdf',
+        fileType: FileType.PDF,
+        storageProviderCode: StorageProvider.AWS_S3,
+        fileUrl: 's3://bucket/documents/file.pdf',
+        checksum: 'abc123def456',
+        versionNumber: 1,
+        createdBy: 'system',
       };
 
       const mockResponse = {
@@ -85,9 +87,14 @@ describe('DocumentStorageClient', () => {
       // Arrange
       const request: CreateDocumentStorageRequest = {
         documentId: 'doc-1',
-        filePath: 's3://bucket/documents/file.pdf',
+        fileName: 'file.pdf',
         fileSize: 102400,
-        fileType: 'pdf',
+        fileType: FileType.PDF,
+        storageProviderCode: StorageProvider.AWS_S3,
+        fileUrl: 's3://bucket/documents/file.pdf',
+        checksum: 'abc123def456',
+        versionNumber: 1,
+        createdBy: 'system',
       };
 
       const mockResponse = {

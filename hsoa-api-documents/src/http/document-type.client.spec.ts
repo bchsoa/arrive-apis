@@ -3,18 +3,14 @@ import { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { DocumentTypeClient } from './document-type.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
-import {
-  CreateDocumentTypeRequest,
-  CreateDocumentTypeResponse,
-  GetDocumentTypesResponse,
-  GetDocumentTypeResponse,
-  UpdateDocumentTypeRequest,
-} from '../api/document-types';
+import { CreateDocumentTypeRequest } from '../api/document-types/input/create.document-type.request';
+import { UpdateDocumentTypeRequest } from '../api/document-types/input/update.document-type.request';
+import { BusinessType } from '../api/business-type.enum';
 
 describe('DocumentTypeClient', () => {
   let client: DocumentTypeClient;
-  let httpService: HttpService;
-  let configService: ConfigService;
+  //let httpService: HttpService;
+  //let configService: ConfigService;
 
   const mockConfigService = {
     getServiceUrl: jest.fn(() => 'http://localhost:3000'),
@@ -43,8 +39,8 @@ describe('DocumentTypeClient', () => {
     }).compile();
 
     client = module.get<DocumentTypeClient>(DocumentTypeClient);
-    httpService = module.get<HttpService>(HttpService);
-    configService = module.get<ConfigService>(ConfigService);
+    //httpService = module.get<HttpService>(HttpService);
+    //configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {
@@ -55,8 +51,11 @@ describe('DocumentTypeClient', () => {
     it('should create a document type and extract ID from Location header', async () => {
       // Arrange
       const request: CreateDocumentTypeRequest = {
-        name: 'Buyer Agreement',
-        description: 'Agreement between buyer and broker',
+        documentTypeName: 'Buyer Agreement',
+        documentTypeDescription: 'Agreement between buyer and broker',
+        documentTypeCode: 'BUYER_AGREEMENT',
+        businessType: BusinessType.BROKERAGE,
+        createdBy: 'system',
       };
 
       const mockResponse = {
@@ -83,8 +82,11 @@ describe('DocumentTypeClient', () => {
     it('should throw error when Location header is missing', async () => {
       // Arrange
       const request: CreateDocumentTypeRequest = {
-        name: 'Buyer Agreement',
-        description: 'Agreement between buyer and broker',
+        documentTypeName: 'Buyer Agreement',
+        documentTypeDescription: 'Agreement between buyer and broker',
+        documentTypeCode: 'BUYER_AGREEMENT',
+        businessType: BusinessType.BROKERAGE,
+        createdBy: 'system',
       };
 
       const mockResponse = {
@@ -158,8 +160,9 @@ describe('DocumentTypeClient', () => {
     it('should update a document type', async () => {
       // Arrange
       const request: UpdateDocumentTypeRequest = {
-        name: 'Updated Buyer Agreement',
-        description: 'Updated description',
+        documentTypeName: 'Buyer Agreement',
+        documentTypeDescription: 'Agreement between buyer and broker',
+        businessType: BusinessType.BROKERAGE,
       };
 
       mockHttpService.patch.mockReturnValueOnce(of({}));

@@ -3,17 +3,13 @@ import { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { DocumentSignerClient } from './document-signer.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
-import {
-  CreateDocumentSignerRequest,
-  CreateDocumentSignerResponse,
-  GetDocumentSignersResponse,
-  GetDocumentSignerResponse,
-} from '../api/document-signers';
+import { CreateDocumentSignerRequest } from '../api/document-signers/input/create.document-signer.request';
+import { SignerRole } from '../api/document-signers/signer-role.enum';
 
 describe('DocumentSignerClient', () => {
   let client: DocumentSignerClient;
-  let httpService: HttpService;
-  let configService: ConfigService;
+  //let httpService: HttpService;
+  //let configService: ConfigService;
 
   const mockConfigService = {
     getServiceUrl: jest.fn(() => 'http://localhost:3000'),
@@ -41,8 +37,8 @@ describe('DocumentSignerClient', () => {
     }).compile();
 
     client = module.get<DocumentSignerClient>(DocumentSignerClient);
-    httpService = module.get<HttpService>(HttpService);
-    configService = module.get<ConfigService>(ConfigService);
+    //httpService = module.get<HttpService>(HttpService);
+    //configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {
@@ -55,7 +51,9 @@ describe('DocumentSignerClient', () => {
       const request: CreateDocumentSignerRequest = {
         documentId: 'doc-1',
         partyId: 'party-1',
-        email: 'signer@example.com',
+        signerRole: SignerRole.BUYER,
+        signerOrder: 1,
+        createdBy: 'system',
       };
 
       const mockResponse = {
@@ -84,7 +82,9 @@ describe('DocumentSignerClient', () => {
       const request: CreateDocumentSignerRequest = {
         documentId: 'doc-1',
         partyId: 'party-1',
-        email: 'signer@example.com',
+        signerRole: SignerRole.BUYER,
+        signerOrder: 1,
+        createdBy: 'system',
       };
 
       const mockResponse = {

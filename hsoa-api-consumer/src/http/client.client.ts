@@ -7,7 +7,6 @@ import { CreateClientRequest } from '../api/clients/input/create.client.request'
 
 @Injectable()
 export class ClientClient implements ClientOperations {
-  // eslint-disable-next-line no-unused-vars
   constructor(private readonly http: HttpService) {}
 
   async create(request: CreateClientRequest): Promise<string> {
