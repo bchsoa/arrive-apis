@@ -54,6 +54,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: CognitoJwtPayload): Promise<ValidationResponse> {
     // const clientId = this.configService.get<string>('cognito.clientId');
     const clientId = '5kqcsouepncgsp05gihsdscosi';
+    //const clientId = '32f8johe38i2lanp3jqspuvgko';
     console.log('COGNITO_CLIENT_ID', clientId);
     console.log('PAYLOAD.aud', payload.aud);
     console.log('PAYLOAD.sub', payload.sub);
@@ -65,20 +66,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Invalid client_id or audience');
     }
 
-    // look up user based on the sub.
-    const userResponse = await this.userClient.findBySub(payload.sub);
-
-    if (!userResponse || !userResponse.user) {
+    try {
+      // look up user based on the sub.
+      const userResponse = await this.userClient.findBySub(payload.sub);
+      return {
+        userId: payload.sub,
+        email: payload.email,
+        roles: payload['cognito:groups'] || [],
+        user: userResponse.user,
+      };
+    } catch {
       throw new UnauthorizedException(
         'Could not find authorized user with sub',
       );
     }
-
-    return {
-      userId: payload.sub,
-      email: payload.email,
-      roles: payload['cognito:groups'] || [],
-      user: userResponse.user,
-    };
   }
 }

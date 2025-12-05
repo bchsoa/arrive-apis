@@ -4,7 +4,7 @@ import { JwtStrategy } from './auth/jwt.strategy';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { AuthApiModule } from '@hsoa/hsoa-api-auth/dist';
-import { AuthContextMiddleware } from './auth/middleware/auth-context.middleware';
+import { AuthContextInterceptor } from './auth/interceptors/auth-context.interceptor';
 import { AuthContextService } from './auth/services/auth-context.service';
 
 @Module({
@@ -16,13 +16,13 @@ import { AuthContextService } from './auth/services/auth-context.service';
   providers: [
     JwtStrategy,
     JwtAuthGuard,
-    AuthContextMiddleware,
+    AuthContextInterceptor,
     AuthContextService,
   ],
   exports: [
     PassportModule,
     JwtAuthGuard,
-    AuthContextMiddleware,
+    AuthContextInterceptor,
     AuthContextService,
   ],
 })
