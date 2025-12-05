@@ -24,23 +24,24 @@ export class DocumentsService {
   async create(
     request: CreateDocumentRequest,
   ): Promise<CreateDocumentResponse> {
-    const document = Object.assign(new DocumentEntity(), {
+    const document = this.documentRepository.create({
       ...request,
-      createdBy: request.createdBy || 'system',
+      versionNumber: request.versionNumber ?? 1,
+      hidden: request.hidden ?? false,
     });
 
     const saved = await this.documentRepository.save(document);
 
     const response = new CreateDocumentResponse();
     response.id = saved.id;
-    return { ...response };
+    return response;
   }
 
   async findAll(): Promise<GetDocumentsResponse> {
     const documents = await this.documentRepository.find();
     const response = new GetDocumentsResponse();
     response.documents = convertDocumentEntities(documents);
-    return { ...response };
+    return response;
   }
 
   async findOne(id: string): Promise<GetDocumentResponse> {
@@ -54,7 +55,7 @@ export class DocumentsService {
 
     const response = new GetDocumentResponse();
     response.document = convertDocumentEntity(document);
-    return { ...response };
+    return response;
   }
 
   async update(id: string, request: UpdateDocumentRequest): Promise<void> {
@@ -66,9 +67,10 @@ export class DocumentsService {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
 
-    Object.assign(document, request);
-
-    await this.documentRepository.save(document);
+    await this.documentRepository.save({
+      ...document,
+      ...request,
+    });
   }
 
   async remove(id: string): Promise<void> {

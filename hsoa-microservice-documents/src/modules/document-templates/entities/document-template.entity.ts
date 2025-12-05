@@ -13,12 +13,14 @@ export class DocumentTemplateEntity extends BaseEntity {
 
   @Column({
     type: 'enum',
+    enum: DocumentTypeCode,
     name: 'document_type_code',
   })
   documentTypeCode: DocumentTypeCode;
 
   @Column({
     type: 'enum',
+    enum: ProviderCode,
     name: 'template_provider_code',
   })
   templateProviderCode: ProviderCode;
@@ -41,6 +43,6 @@ export class DocumentTemplateEntity extends BaseEntity {
   @Column({ name: 'enabled', default: true })
   enabled: boolean;
 
-  @OneToMany(() => DocumentEntity, (document) => document.documentTemplateId)
+  @OneToMany(() => DocumentEntity, (document) => document.documentTemplate)
   documents: DocumentEntity[];
 }

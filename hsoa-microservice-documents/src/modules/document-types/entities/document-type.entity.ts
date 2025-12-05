@@ -16,6 +16,7 @@ export class DocumentTypeEntity extends BaseEntity {
 
   @Column({
     type: 'enum',
+    enum: BusinessType,
     name: 'business_type',
   })
   businessType: BusinessType;
@@ -32,6 +33,6 @@ export class DocumentTypeEntity extends BaseEntity {
   @Column({ name: 'enabled', default: true })
   enabled: boolean;
 
-  @OneToMany(() => DocumentEntity, (document) => document.documentTypeId)
+  @OneToMany(() => DocumentEntity, (document) => document.documentType)
   documents: DocumentEntity[];
 }

@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
-import { StorageProvider } from '@hsoa/hsoa-api-documents';
+import { SignerRole, StorageProvider } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_storage')
 export class DocumentStorageEntity extends BaseEntity {
@@ -23,6 +23,7 @@ export class DocumentStorageEntity extends BaseEntity {
 
   @Column({
     type: 'enum',
+    enum: StorageProvider,
     name: 'storage_provider_code',
   })
   storageProviderCode: StorageProvider;

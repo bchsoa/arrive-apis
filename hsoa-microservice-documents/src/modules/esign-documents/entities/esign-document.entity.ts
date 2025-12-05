@@ -11,6 +11,7 @@ export class EsignDocumentEntity extends BaseEntity {
 
   @Column({
     type: 'enum',
+    enum: ProviderCode,
     name: 'esign_provider_code',
   })
   eSignProviderCode: ProviderCode;

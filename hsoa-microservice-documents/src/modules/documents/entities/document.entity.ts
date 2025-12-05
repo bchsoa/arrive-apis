@@ -24,7 +24,7 @@ export class DocumentEntity extends BaseEntity {
     name: 'document_type_id',
     foreignKeyConstraintName: 'document_type_document_fk',
   })
-  documentTypeId: string;
+  documentType: DocumentTypeEntity;
 
   @ManyToOne(
     () => DocumentTemplateEntity,
@@ -34,10 +34,11 @@ export class DocumentEntity extends BaseEntity {
     name: 'document_template_id',
     foreignKeyConstraintName: 'document_template_document_fk',
   })
-  documentTemplateId: string;
+  documentTemplate: DocumentTemplateEntity;
 
   @Column({
     type: 'enum',
+    enum: BusinessType,
     name: 'business_type',
   })
   businessType: BusinessType;

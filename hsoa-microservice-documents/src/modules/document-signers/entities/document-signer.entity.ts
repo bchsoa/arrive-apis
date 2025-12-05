@@ -26,6 +26,7 @@ export class DocumentSignerEntity extends BaseEntity {
 
   @Column({
     type: 'enum',
+    enum: SignerRole,
     name: 'signer_role',
   })
   signerRole: SignerRole;
