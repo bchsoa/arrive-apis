@@ -1,6 +1,7 @@
 import { Column, Entity, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
+import { DocumentTypeCode, ProviderCode } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_templates')
 export class DocumentTemplateEntity extends BaseEntity {
@@ -10,11 +11,17 @@ export class DocumentTemplateEntity extends BaseEntity {
   @Column({ name: 'template_name' })
   templateName: string;
 
-  @Column({ name: 'document_type_code' })
-  documentTypeCode: string;
+  @Column({
+    type: 'enum',
+    name: 'document_type_code',
+  })
+  documentTypeCode: DocumentTypeCode;
 
-  @Column({ name: 'template_provider_code' })
-  templateProviderCode: string;
+  @Column({
+    type: 'enum',
+    name: 'template_provider_code',
+  })
+  templateProviderCode: ProviderCode;
 
   @Column({ name: 'template_format' })
   templateFormat: string;

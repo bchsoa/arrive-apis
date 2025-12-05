@@ -9,13 +9,7 @@ import {
   HttpCode,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateEsignDocumentRequest,
   UpdateEsignDocumentRequest,
@@ -36,17 +30,14 @@ export class EsignDocumentsController implements EsignDocumentOperations {
   @HttpCode(201)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/documents/esign'))
   @ApiOperation({ summary: 'Create new esign document' })
-  @ApiBody({ type: CreateEsignDocumentRequest })
   @ApiResponse({
     status: 201,
     description: 'ESign document created',
-    type: CreateEsignDocumentResponse,
   })
   async create(
     @Body() request: CreateEsignDocumentRequest,
   ): Promise<CreateEsignDocumentResponse> {
-    const result = await this.esignDocumentsService.create({ ...request });
-    return { ...result };
+    return await this.esignDocumentsService.create({ ...request });
   }
 
   @Get()
@@ -54,11 +45,9 @@ export class EsignDocumentsController implements EsignDocumentOperations {
   @ApiResponse({
     status: 200,
     description: 'List of esign documents',
-    type: GetEsignDocumentsResponse,
   })
   async findAll(): Promise<GetEsignDocumentsResponse> {
-    const result = await this.esignDocumentsService.findAll();
-    return { ...result };
+    return await this.esignDocumentsService.findAll();
   }
 
   @Get(':id')
@@ -67,19 +56,16 @@ export class EsignDocumentsController implements EsignDocumentOperations {
   @ApiResponse({
     status: 200,
     description: 'ESign document details',
-    type: GetEsignDocumentResponse,
   })
   @ApiResponse({ status: 404, description: 'ESign document not found' })
   async findOne(@Param('id') id: string): Promise<GetEsignDocumentResponse> {
-    const result = await this.esignDocumentsService.findOne(id);
-    return { ...result };
+    return await this.esignDocumentsService.findOne(id);
   }
 
   @Patch(':id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Update esign document' })
   @ApiParam({ name: 'id', description: 'ESign document ID' })
-  @ApiBody({ type: UpdateEsignDocumentRequest })
   @ApiResponse({ status: 204, description: 'ESign document updated' })
   @ApiResponse({ status: 404, description: 'ESign document not found' })
   async update(

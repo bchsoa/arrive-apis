@@ -1,14 +1,14 @@
 import { DocumentEntity } from '../entities/document.entity';
 import { Document } from '@hsoa/hsoa-api-documents';
-import { BusinessType } from '@hsoa/hsoa-api-documents';
 
-export function convertDocumentEntity(input: DocumentEntity): Document {
+export function convertDocumentEntity(entity: DocumentEntity): Document {
   return Object.assign(new Document(), {
-    ...input,
-    businessType: BusinessType[input.businessType],
+    ...entity,
   });
 }
 
-export function convertDocumentEntities(input: DocumentEntity[]): Document[] {
-  return input.map((e) => convertDocumentEntity(e));
+export function convertDocumentEntities(
+  entities: DocumentEntity[],
+): Document[] {
+  return entities.map((e) => convertDocumentEntity(e));
 }

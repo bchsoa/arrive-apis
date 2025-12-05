@@ -1,20 +1,16 @@
 import { DocumentTemplateEntity } from '../entities/document-template.entity';
 import { DocumentTemplate } from '@hsoa/hsoa-api-documents';
-import { DocumentType } from '@hsoa/hsoa-api-documents';
-import { ProviderCode } from '@hsoa/hsoa-api-documents';
 
 export function convertDocumentTemplateEntity(
-  input: DocumentTemplateEntity,
+  entity: DocumentTemplateEntity,
 ): DocumentTemplate {
   return Object.assign(new DocumentTemplate(), {
-    ...input,
-    documentTypeCode: DocumentType[input.documentTypeCode],
-    templateProviderCode: ProviderCode[input.templateProviderCode],
+    ...entity,
   });
 }
 
 export function convertDocumentTemplateEntities(
-  input: DocumentTemplateEntity[],
+  entities: DocumentTemplateEntity[],
 ): DocumentTemplate[] {
-  return input.map((e) => convertDocumentTemplateEntity(e));
+  return entities.map((e) => convertDocumentTemplateEntity(e));
 }

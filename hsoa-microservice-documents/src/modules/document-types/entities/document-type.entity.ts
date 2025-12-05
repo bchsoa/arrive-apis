@@ -1,6 +1,7 @@
 import { Column, Entity, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
+import { BusinessType } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_types')
 export class DocumentTypeEntity extends BaseEntity {
@@ -13,8 +14,11 @@ export class DocumentTypeEntity extends BaseEntity {
   @Column({ name: 'document_type_description' })
   documentTypeDescription: string;
 
-  @Column({ name: 'business_type' })
-  businessType: string;
+  @Column({
+    type: 'enum',
+    name: 'business_type',
+  })
+  businessType: BusinessType;
 
   @Column({ name: 'multiple_allowed', default: false })
   multipleAllowed: boolean;

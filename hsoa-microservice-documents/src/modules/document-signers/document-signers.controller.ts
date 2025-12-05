@@ -8,13 +8,7 @@ import {
   HttpCode,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateDocumentSignerRequest,
   CreateDocumentSignerResponse,
@@ -36,16 +30,14 @@ export class DocumentSignersController implements DocumentSignerOperations {
   @HttpCode(201)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/documents/signers'))
   @ApiOperation({ summary: 'Create new document signer' })
-  @ApiBody({ type: CreateDocumentSignerRequest })
   @ApiResponse({
     status: 201,
     description: 'Document signer created',
-    type: CreateDocumentSignerResponse,
   })
   async create(
     @Body() request: CreateDocumentSignerRequest,
   ): Promise<CreateDocumentSignerResponse> {
-    return this.documentSignersService.create(request);
+    return await this.documentSignersService.create(request);
   }
 
   @Get()
@@ -53,10 +45,9 @@ export class DocumentSignersController implements DocumentSignerOperations {
   @ApiResponse({
     status: 200,
     description: 'List of document signers',
-    type: GetDocumentSignersResponse,
   })
   async findAll(): Promise<GetDocumentSignersResponse> {
-    return this.documentSignersService.findAll();
+    return await this.documentSignersService.findAll();
   }
 
   @Get(':id')
@@ -65,11 +56,10 @@ export class DocumentSignersController implements DocumentSignerOperations {
   @ApiResponse({
     status: 200,
     description: 'Document signer details',
-    type: GetDocumentSignerResponse,
   })
   @ApiResponse({ status: 404, description: 'Document signer not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentSignerResponse> {
-    return this.documentSignersService.findOne(id);
+    return await this.documentSignersService.findOne(id);
   }
 
   @Delete(':id')

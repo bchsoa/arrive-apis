@@ -23,23 +23,29 @@ export class AuditLogsService {
   async create(
     request: CreateAuditLogRequest,
   ): Promise<CreateAuditLogResponse> {
-    const auditLog = Object.assign(new AuditLogEntity(), {
-      ...request,
-      createdBy: request.createdBy || 'system',
-    });
+    const auditLog = new AuditLogEntity();
+    auditLog.tableName = request.tableName;
+    auditLog.tablePrimaryId = request.tablePrimaryId;
+    auditLog.action = request.action;
+    auditLog.changeSummary = request.changeSummary;
+    if (request.oldDataJson !== undefined)
+      auditLog.oldDataJson = request.oldDataJson;
+    if (request.newDataJson !== undefined)
+      auditLog.newDataJson = request.newDataJson;
+    auditLog.createdBy = request.createdBy || 'system';
 
-    const saved = await this.auditLogRepository.save(auditLog);
+    await this.auditLogRepository.save(auditLog);
 
     const response = new CreateAuditLogResponse();
-    response.id = saved.id;
-    return { ...response };
+    response.id = auditLog.id;
+    return response;
   }
 
   async findAll(): Promise<GetAuditLogsResponse> {
-    const auditLogs = await this.auditLogRepository.find();
+    const auditLogs: AuditLogEntity[] = await this.auditLogRepository.find();
     const response = new GetAuditLogsResponse();
     response.auditLogs = convertAuditLogEntities(auditLogs);
-    return { ...response };
+    return response;
   }
 
   async findOne(id: string): Promise<GetAuditLogResponse> {
@@ -53,7 +59,7 @@ export class AuditLogsService {
 
     const response = new GetAuditLogResponse();
     response.auditLog = convertAuditLogEntity(auditLog);
-    return { ...response };
+    return response;
   }
 
   async remove(id: string): Promise<void> {

@@ -8,13 +8,7 @@ import {
   HttpCode,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateDocumentStorageRequest,
   CreateDocumentStorageResponse,
@@ -36,17 +30,14 @@ export class DocumentStorageController implements DocumentStorageOperations {
   @HttpCode(201)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/documents/storage'))
   @ApiOperation({ summary: 'Create new document storage record' })
-  @ApiBody({ type: CreateDocumentStorageRequest })
   @ApiResponse({
     status: 201,
     description: 'Document storage created',
-    type: CreateDocumentStorageResponse,
   })
   async create(
     @Body() request: CreateDocumentStorageRequest,
   ): Promise<CreateDocumentStorageResponse> {
-    const result = await this.documentStorageService.create({ ...request });
-    return { ...result };
+    return await this.documentStorageService.create({ ...request });
   }
 
   @Get()
@@ -54,11 +45,9 @@ export class DocumentStorageController implements DocumentStorageOperations {
   @ApiResponse({
     status: 200,
     description: 'List of document storage records',
-    type: GetDocumentStoragesResponse,
   })
   async findAll(): Promise<GetDocumentStoragesResponse> {
-    const result = await this.documentStorageService.findAll();
-    return { ...result };
+    return await this.documentStorageService.findAll();
   }
 
   @Get(':id')
@@ -67,12 +56,10 @@ export class DocumentStorageController implements DocumentStorageOperations {
   @ApiResponse({
     status: 200,
     description: 'Document storage details',
-    type: GetDocumentStorageResponse,
   })
   @ApiResponse({ status: 404, description: 'Document storage not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentStorageResponse> {
-    const result = await this.documentStorageService.findOne(id);
-    return { ...result };
+    return await this.documentStorageService.findOne(id);
   }
 
   @Delete(':id')

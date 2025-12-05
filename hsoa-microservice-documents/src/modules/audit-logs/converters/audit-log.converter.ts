@@ -1,12 +1,14 @@
 import { AuditLogEntity } from '../entities/audit-log.entity';
 import { AuditLog } from '@hsoa/hsoa-api-documents';
 
-export function convertAuditLogEntity(input: AuditLogEntity): AuditLog {
+export function convertAuditLogEntity(entity: AuditLogEntity): AuditLog {
   return Object.assign(new AuditLog(), {
-    ...input,
+    ...entity,
   });
 }
 
-export function convertAuditLogEntities(input: AuditLogEntity[]): AuditLog[] {
-  return input.map((e) => convertAuditLogEntity(e));
+export function convertAuditLogEntities(
+  entities: AuditLogEntity[],
+): AuditLog[] {
+  return entities.map((e) => convertAuditLogEntity(e));
 }

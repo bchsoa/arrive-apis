@@ -8,13 +8,7 @@ import {
   HttpCode,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateAuditLogRequest,
   CreateAuditLogResponse,
@@ -36,17 +30,14 @@ export class AuditLogsController implements AuditLogOperations {
     new LocationHeaderInterceptor('/api/v1/documents/audit-logs'),
   )
   @ApiOperation({ summary: 'Create new audit log' })
-  @ApiBody({ type: CreateAuditLogRequest })
   @ApiResponse({
     status: 201,
     description: 'Audit log created',
-    type: CreateAuditLogResponse,
   })
   async create(
     @Body() request: CreateAuditLogRequest,
   ): Promise<CreateAuditLogResponse> {
-    const result = await this.auditLogsService.create({ ...request });
-    return { ...result };
+    return await this.auditLogsService.create({ ...request });
   }
 
   @Get()
@@ -54,7 +45,6 @@ export class AuditLogsController implements AuditLogOperations {
   @ApiResponse({
     status: 200,
     description: 'List of audit logs',
-    type: GetAuditLogsResponse,
   })
   async findAll(): Promise<GetAuditLogsResponse> {
     return await this.auditLogsService.findAll();
@@ -66,7 +56,6 @@ export class AuditLogsController implements AuditLogOperations {
   @ApiResponse({
     status: 200,
     description: 'Audit log details',
-    type: GetAuditLogResponse,
   })
   @ApiResponse({ status: 404, description: 'Audit log not found' })
   async findOne(@Param('id') id: string): Promise<GetAuditLogResponse> {

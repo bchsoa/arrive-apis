@@ -1,6 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
+import { SignerRole } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_signers')
 export class DocumentSignerEntity extends BaseEntity {
@@ -23,8 +24,11 @@ export class DocumentSignerEntity extends BaseEntity {
   @Column({ name: 'signer_phone' })
   signerPhone: string;
 
-  @Column({ name: 'signer_role' })
-  signerRole: string;
+  @Column({
+    type: 'enum',
+    name: 'signer_role',
+  })
+  signerRole: SignerRole;
 
   @Column({ name: 'signer_order' })
   signerOrder: number;

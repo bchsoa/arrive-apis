@@ -12,6 +12,7 @@ import { DocumentStorageEntity } from '../../document-storage/entities/document-
 import { DocumentTypeEntity } from '../../document-types/entities/document-type.entity';
 import { DocumentTemplateEntity } from '../../document-templates/entities/document-template.entity';
 import { EsignDocumentEntity } from '../../esign-documents/entities/esign-document.entity';
+import { BusinessType } from '@hsoa/hsoa-api-documents';
 
 @Entity('documents')
 export class DocumentEntity extends BaseEntity {
@@ -35,8 +36,11 @@ export class DocumentEntity extends BaseEntity {
   })
   documentTemplateId: string;
 
-  @Column({ name: 'business_type' })
-  businessType: string;
+  @Column({
+    type: 'enum',
+    name: 'business_type',
+  })
+  businessType: BusinessType;
 
   @Column({ name: 'business_transaction_id' })
   businessTransactionId: string;
@@ -58,19 +62,19 @@ export class DocumentEntity extends BaseEntity {
 
   @OneToMany(
     () => DocumentSignerEntity,
-    (documentSigner) => documentSigner.documentId,
+    (documentSigner) => documentSigner.document,
   )
   documentSigners: DocumentSignerEntity[];
 
   @OneToMany(
     () => DocumentStorageEntity,
-    (documentStorage) => documentStorage.documentId,
+    (documentStorage) => documentStorage.document,
   )
   documentStorages: DocumentStorageEntity[];
 
   @OneToOne(
     () => EsignDocumentEntity,
-    (eSignDocument) => eSignDocument.documentId,
+    (eSignDocument) => eSignDocument.document,
   )
   eSignDocument: EsignDocumentEntity;
 }

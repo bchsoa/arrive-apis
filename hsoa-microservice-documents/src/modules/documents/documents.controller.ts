@@ -9,13 +9,7 @@ import {
   UseInterceptors,
   Patch,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateDocumentRequest,
   CreateDocumentResponse,
@@ -36,17 +30,14 @@ export class DocumentsController implements DocumentOperations {
   @HttpCode(201)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/documents'))
   @ApiOperation({ summary: 'Create new document' })
-  @ApiBody({ type: CreateDocumentRequest })
   @ApiResponse({
     status: 201,
     description: 'Document created',
-    type: CreateDocumentResponse,
   })
   async create(
     @Body() request: CreateDocumentRequest,
   ): Promise<CreateDocumentResponse> {
-    const result = await this.documentsService.create({ ...request });
-    return { ...result };
+    return await this.documentsService.create(request);
   }
 
   @Get()
@@ -54,11 +45,9 @@ export class DocumentsController implements DocumentOperations {
   @ApiResponse({
     status: 200,
     description: 'List of documents',
-    type: GetDocumentsResponse,
   })
   async findAll(): Promise<GetDocumentsResponse> {
-    const result = await this.documentsService.findAll();
-    return { ...result };
+    return await this.documentsService.findAll();
   }
 
   @Get(':id')
@@ -67,12 +56,10 @@ export class DocumentsController implements DocumentOperations {
   @ApiResponse({
     status: 200,
     description: 'Document details',
-    type: GetDocumentResponse,
   })
   @ApiResponse({ status: 404, description: 'Document not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentResponse> {
-    const result = await this.documentsService.findOne(id);
-    return { ...result };
+    return await this.documentsService.findOne(id);
   }
 
   @Patch(':id')
@@ -81,7 +68,7 @@ export class DocumentsController implements DocumentOperations {
     @Param('id') id: string,
     @Body() request: UpdateDocumentRequest,
   ): Promise<void> {
-    return this.documentsService.update(id, { ...request });
+    return this.documentsService.update(id, request);
   }
 
   @Delete(':id')

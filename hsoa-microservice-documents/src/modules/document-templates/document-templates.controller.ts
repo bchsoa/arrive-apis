@@ -8,13 +8,7 @@ import {
   HttpCode,
   UseInterceptors,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateDocumentTemplateRequest,
   CreateDocumentTemplateResponse,
@@ -36,17 +30,14 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
   @HttpCode(201)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/documents/templates'))
   @ApiOperation({ summary: 'Create new document template' })
-  @ApiBody({ type: CreateDocumentTemplateRequest })
   @ApiResponse({
     status: 201,
     description: 'Document template created',
-    type: CreateDocumentTemplateResponse,
   })
   async create(
     @Body() request: CreateDocumentTemplateRequest,
   ): Promise<CreateDocumentTemplateResponse> {
-    const result = await this.documentTemplatesService.create({ ...request });
-    return { ...result };
+    return await this.documentTemplatesService.create({ ...request });
   }
 
   @Get()
@@ -54,11 +45,9 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
   @ApiResponse({
     status: 200,
     description: 'List of document templates',
-    type: GetDocumentTemplatesResponse,
   })
   async findAll(): Promise<GetDocumentTemplatesResponse> {
-    const result = await this.documentTemplatesService.findAll();
-    return { ...result };
+    return await this.documentTemplatesService.findAll();
   }
 
   @Get(':id')
@@ -67,12 +56,10 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
   @ApiResponse({
     status: 200,
     description: 'Document template details',
-    type: GetDocumentTemplateResponse,
   })
   @ApiResponse({ status: 404, description: 'Document template not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentTemplateResponse> {
-    const result = await this.documentTemplatesService.findOne(id);
-    return { ...result };
+    return await this.documentTemplatesService.findOne(id);
   }
 
   @Delete(':id')

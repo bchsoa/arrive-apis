@@ -1,18 +1,17 @@
 import { EsignDocumentEntity } from '../entities/esign-document.entity';
 import { EsignDocument } from '@hsoa/hsoa-api-documents';
-import { ProviderCode } from '@hsoa/hsoa-api-documents';
 
 export function convertEsignDocumentEntity(
-  input: EsignDocumentEntity,
+  entity: EsignDocumentEntity,
 ): EsignDocument {
   return Object.assign(new EsignDocument(), {
-    ...input,
-    eSignProviderCode: ProviderCode[input.eSignProviderCode],
+    ...entity,
+    documentId: entity.document.id,
   });
 }
 
 export function convertEsignDocumentEntities(
-  input: EsignDocumentEntity[],
+  entities: EsignDocumentEntity[],
 ): EsignDocument[] {
-  return input.map((e) => convertEsignDocumentEntity(e));
+  return entities.map((e) => convertEsignDocumentEntity(e));
 }

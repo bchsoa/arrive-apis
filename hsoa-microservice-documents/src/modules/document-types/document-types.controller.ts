@@ -9,13 +9,7 @@ import {
   UseInterceptors,
   Patch,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiParam,
-  ApiBody,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
   CreateDocumentTypeRequest,
   CreateDocumentTypeResponse,
@@ -36,17 +30,14 @@ export class DocumentTypesController implements DocumentTypeOperations {
   @HttpCode(201)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/documents/types'))
   @ApiOperation({ summary: 'Create new document type' })
-  @ApiBody({ type: CreateDocumentTypeRequest })
   @ApiResponse({
     status: 201,
     description: 'Document type created',
-    type: CreateDocumentTypeResponse,
   })
   async create(
     @Body() request: CreateDocumentTypeRequest,
   ): Promise<CreateDocumentTypeResponse> {
-    const result = await this.documentTypesService.create({ ...request });
-    return { ...result };
+    return await this.documentTypesService.create({ ...request });
   }
 
   @Get()
@@ -54,11 +45,9 @@ export class DocumentTypesController implements DocumentTypeOperations {
   @ApiResponse({
     status: 200,
     description: 'List of document types',
-    type: GetDocumentTypesResponse,
   })
   async findAll(): Promise<GetDocumentTypesResponse> {
-    const result = await this.documentTypesService.findAll();
-    return { ...result };
+    return await this.documentTypesService.findAll();
   }
 
   @Get(':id')
@@ -67,12 +56,10 @@ export class DocumentTypesController implements DocumentTypeOperations {
   @ApiResponse({
     status: 200,
     description: 'Document type details',
-    type: GetDocumentTypeResponse,
   })
   @ApiResponse({ status: 404, description: 'Document type not found' })
   async findOne(@Param('id') id: string): Promise<GetDocumentTypeResponse> {
-    const result = await this.documentTypesService.findOne(id);
-    return { ...result };
+    return await this.documentTypesService.findOne(id);
   }
 
   @Patch(':id')

@@ -1,6 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
+import { StorageProvider } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_storage')
 export class DocumentStorageEntity extends BaseEntity {
@@ -9,7 +10,7 @@ export class DocumentStorageEntity extends BaseEntity {
     name: 'document_id',
     foreignKeyConstraintName: 'document_document_storage_fk',
   })
-  documentId: DocumentEntity;
+  document: DocumentEntity;
 
   @Column({ name: 'file_name' })
   fileName: string;
@@ -20,8 +21,11 @@ export class DocumentStorageEntity extends BaseEntity {
   @Column({ name: 'file_type' })
   fileType: string;
 
-  @Column({ name: 'storage_provider_code' })
-  storageProviderCode: string;
+  @Column({
+    type: 'enum',
+    name: 'storage_provider_code',
+  })
+  storageProviderCode: StorageProvider;
 
   @Column({ name: 'file_url' })
   fileUrl: string;
