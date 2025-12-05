@@ -23,7 +23,7 @@ export class DocumentStorageService {
   async create(
     request: CreateDocumentStorageRequest,
   ): Promise<CreateDocumentStorageResponse> {
-    const documentStorage = Object.assign(new DocumentStorageEntity(), {
+    const documentStorage = this.documentStorageRepository.create({
       ...request,
       createdBy: request.createdBy || 'system',
     });
@@ -32,7 +32,7 @@ export class DocumentStorageService {
 
     const response = new CreateDocumentStorageResponse();
     response.id = saved.id;
-    return { ...response };
+    return response;
   }
 
   async findAll(): Promise<GetDocumentStoragesResponse> {
@@ -40,7 +40,7 @@ export class DocumentStorageService {
     const response = new GetDocumentStoragesResponse();
     response.documentStorages =
       convertDocumentStorageEntities(documentStorages);
-    return { ...response };
+    return response;
   }
 
   async findOne(id: string): Promise<GetDocumentStorageResponse> {
@@ -54,7 +54,7 @@ export class DocumentStorageService {
 
     const response = new GetDocumentStorageResponse();
     response.documentStorage = convertDocumentStorageEntity(documentStorage);
-    return { ...response };
+    return response;
   }
 
   async remove(id: string): Promise<void> {

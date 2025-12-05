@@ -1,7 +1,7 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { DocumentEntity } from '../../documents/entities/document.entity';
-import { SignerRole, StorageProvider } from '@hsoa/hsoa-api-documents';
+import { StorageProvider } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_storage')
 export class DocumentStorageEntity extends BaseEntity {

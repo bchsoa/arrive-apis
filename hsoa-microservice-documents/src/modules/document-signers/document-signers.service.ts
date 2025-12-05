@@ -23,7 +23,7 @@ export class DocumentSignersService {
   async create(
     request: CreateDocumentSignerRequest,
   ): Promise<CreateDocumentSignerResponse> {
-    const documentSigner = Object.assign(new DocumentSignerEntity(), {
+    const documentSigner = this.documentSignerRepository.create({
       ...request,
       isSigned: false,
       createdBy: request.createdBy || 'system',
@@ -33,14 +33,14 @@ export class DocumentSignersService {
 
     const response = new CreateDocumentSignerResponse();
     response.id = saved.id;
-    return { ...response };
+    return response;
   }
 
   async findAll(): Promise<GetDocumentSignersResponse> {
     const documentSigners = await this.documentSignerRepository.find();
     const response = new GetDocumentSignersResponse();
     response.documentSigners = convertDocumentSignerEntities(documentSigners);
-    return { ...response };
+    return response;
   }
 
   async findOne(id: string): Promise<GetDocumentSignerResponse> {
@@ -54,7 +54,7 @@ export class DocumentSignersService {
 
     const response = new GetDocumentSignerResponse();
     response.documentSigner = convertDocumentSignerEntity(documentSigner);
-    return { ...response };
+    return response;
   }
 
   async remove(id: string): Promise<void> {

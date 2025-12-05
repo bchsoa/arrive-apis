@@ -16,6 +16,7 @@ describe('DocumentsService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    create: jest.Mock;
   };
 
   const mockDocument = {
@@ -34,6 +35,7 @@ describe('DocumentsService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      create: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -90,9 +92,21 @@ describe('DocumentsService', () => {
         businessType: BusinessType.BROKERAGE,
         businessTransactionId: 'transaction-1',
         status: 'DRAFT',
+        documentPages: 5,
+        docDataJson: '{}',
+        versionNumber: 1,
+        hidden: false,
+        createdBy: '',
+      };
+
+      const createdEntity = {
+        ...request,
+        versionNumber: 1,
+        hidden: false,
         createdBy: 'system',
       };
 
+      mockRepository.create.mockReturnValueOnce(createdEntity);
       mockRepository.save.mockResolvedValueOnce({
         ...mockDocument,
         createdBy: 'system',

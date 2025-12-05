@@ -28,6 +28,7 @@ export class DocumentsService {
       ...request,
       versionNumber: request.versionNumber ?? 1,
       hidden: request.hidden ?? false,
+      createdBy: request.createdBy || 'system',
     });
 
     const saved = await this.documentRepository.save(document);

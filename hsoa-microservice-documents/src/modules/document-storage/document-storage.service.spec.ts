@@ -16,6 +16,7 @@ describe('DocumentStorageService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    create: jest.Mock;
   };
 
   const mockDocumentStorage = {
@@ -31,7 +32,6 @@ describe('DocumentStorageService', () => {
     versionNumber: 1,
     enabled: true,
     deleted: false,
-    fileChecksum: 'abc123def456',
     createdBy: 'system',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -43,6 +43,7 @@ describe('DocumentStorageService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      create: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -102,6 +103,14 @@ describe('DocumentStorageService', () => {
         createdBy: '',
       };
 
+      const createdEntity = {
+        ...request,
+        id: 'storage-1',
+        createdBy: 'system',
+        document: { id: 'doc-1' },
+      };
+
+      mockRepository.create.mockReturnValueOnce(createdEntity);
       mockRepository.save.mockResolvedValueOnce({
         ...mockDocumentStorage,
         createdBy: 'system',

@@ -15,14 +15,19 @@ describe('DocumentSignersService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    create: jest.Mock;
   };
 
   const mockDocumentSigner = {
     id: 'signer-1',
     documentId: 'doc-1',
     partyId: 'party-1',
-    email: 'signer@example.com',
+    signerRole: SignerRole.BUYER,
+    signerOrder: 1,
     isSigned: false,
+    signedAt: new Date(),
+    deleted: false,
+    deletedAt: undefined,
     createdBy: 'user-1',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -34,6 +39,7 @@ describe('DocumentSignersService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      create: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -64,6 +70,13 @@ describe('DocumentSignersService', () => {
         createdBy: 'system',
       };
 
+      const createdEntity = {
+        ...request,
+        isSigned: false,
+        createdBy: 'system',
+      };
+
+      mockRepository.create.mockReturnValueOnce(createdEntity);
       mockRepository.save.mockResolvedValueOnce(mockDocumentSigner);
 
       // Act
@@ -72,11 +85,11 @@ describe('DocumentSignersService', () => {
       // Assert
       expect(result).toBeDefined();
       expect(result.id).toBe('signer-1');
+      expect(mockRepository.save).toHaveBeenCalled();
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
       const savedEntity = mockRepository.save.mock.calls[0]?.[0];
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       expect(savedEntity?.isSigned).toBe(false);
-      expect(mockRepository.save).toHaveBeenCalled();
     });
 
     it('should use system as default createdBy if not provided', async () => {
@@ -86,9 +99,16 @@ describe('DocumentSignersService', () => {
         partyId: 'party-1',
         signerRole: SignerRole.BUYER,
         signerOrder: 1,
+        createdBy: '',
+      };
+
+      const createdEntity = {
+        ...request,
+        isSigned: false,
         createdBy: 'system',
       };
 
+      mockRepository.create.mockReturnValueOnce(createdEntity);
       mockRepository.save.mockResolvedValueOnce({
         ...mockDocumentSigner,
         createdBy: 'system',
@@ -98,6 +118,7 @@ describe('DocumentSignersService', () => {
       await service.create(request);
 
       // Assert
+      expect(mockRepository.save).toHaveBeenCalled();
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
       const savedEntity = mockRepository.save.mock.calls[0]?.[0];
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access

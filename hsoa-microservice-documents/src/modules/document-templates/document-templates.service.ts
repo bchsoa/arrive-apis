@@ -24,7 +24,7 @@ export class DocumentTemplatesService {
   async create(
     request: CreateDocumentTemplateRequest,
   ): Promise<CreateDocumentTemplateResponse> {
-    const documentTemplate = Object.assign(new DocumentTemplateEntity(), {
+    const documentTemplate = this.documentTemplateRepository.create({
       ...request,
       documentTypeCode: DocumentTypeCode[request.documentTypeCode],
       createdBy: request.createdBy || 'system',
@@ -34,7 +34,7 @@ export class DocumentTemplatesService {
 
     const response = new CreateDocumentTemplateResponse();
     response.id = saved.id;
-    return { ...response };
+    return response;
   }
 
   async findAll(): Promise<GetDocumentTemplatesResponse> {
@@ -42,7 +42,7 @@ export class DocumentTemplatesService {
     const response = new GetDocumentTemplatesResponse();
     response.documentTemplates =
       convertDocumentTemplateEntities(documentTemplates);
-    return { ...response };
+    return response;
   }
 
   async findOne(id: string): Promise<GetDocumentTemplateResponse> {
@@ -56,7 +56,7 @@ export class DocumentTemplatesService {
 
     const response = new GetDocumentTemplateResponse();
     response.documentTemplate = convertDocumentTemplateEntity(documentTemplate);
-    return { ...response };
+    return response;
   }
 
   async remove(id: string): Promise<void> {

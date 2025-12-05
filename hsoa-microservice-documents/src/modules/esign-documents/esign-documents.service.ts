@@ -24,7 +24,7 @@ export class EsignDocumentsService {
   async create(
     request: CreateEsignDocumentRequest,
   ): Promise<CreateEsignDocumentResponse> {
-    const esignDocument = Object.assign(new EsignDocumentEntity(), {
+    const esignDocument = this.esignDocumentRepository.create({
       ...request,
       createdBy: request.createdBy || 'system',
     });
@@ -33,14 +33,14 @@ export class EsignDocumentsService {
 
     const response = new CreateEsignDocumentResponse();
     response.id = saved.id;
-    return { ...response };
+    return response;
   }
 
   async findAll(): Promise<GetEsignDocumentsResponse> {
     const esignDocuments = await this.esignDocumentRepository.find();
     const response = new GetEsignDocumentsResponse();
     response.esignDocuments = convertEsignDocumentEntities(esignDocuments);
-    return { ...response };
+    return response;
   }
 
   async findOne(id: string): Promise<GetEsignDocumentResponse> {
@@ -54,7 +54,7 @@ export class EsignDocumentsService {
 
     const response = new GetEsignDocumentResponse();
     response.esignDocument = convertEsignDocumentEntity(esignDocument);
-    return { ...response };
+    return response;
   }
 
   async update(id: string, request: UpdateEsignDocumentRequest): Promise<void> {

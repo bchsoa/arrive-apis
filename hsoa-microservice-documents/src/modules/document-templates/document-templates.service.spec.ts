@@ -16,6 +16,7 @@ describe('DocumentTemplatesService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    create: jest.Mock;
   };
 
   const mockDocumentTemplate = {
@@ -34,6 +35,7 @@ describe('DocumentTemplatesService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      create: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -88,9 +90,16 @@ describe('DocumentTemplatesService', () => {
         templateFormat: 'PDF',
         templateVersion: 1.0,
         templateUrl: 'https://example.com/template.pdf',
+        createdBy: '',
+      };
+
+      const createdEntity = {
+        ...request,
+        id: 'template-1',
         createdBy: 'system',
       };
 
+      mockRepository.create.mockReturnValueOnce(createdEntity);
       mockRepository.save.mockResolvedValueOnce({
         ...mockDocumentTemplate,
         createdBy: 'system',
