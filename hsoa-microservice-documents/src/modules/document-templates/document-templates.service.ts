@@ -83,7 +83,7 @@ export class DocumentTemplatesService {
     // Then find the template for this document type
     const documentTemplate = await this.documentTemplateRepository.findOne({
       where: {
-        documentTypeCode,
+        documentTypeCode: DocumentTypeCode[documentTypeCode],
         enabled: true,
       },
     });

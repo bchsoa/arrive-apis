@@ -60,7 +60,7 @@ export class WebhooksService {
 
     // Create audit log for the status change
     await this.createAuditLog(
-      esignDocument.documentId,
+      esignDocument.document.id,
       event,
       'INFO',
       `Status changed from ${previousStatus} to ${envelopeSummary.status}`,
@@ -101,7 +101,7 @@ export class WebhooksService {
       case 'envelope-declined':
         this.logger.warn(`Envelope ${envelopeSummary.envelopeId} was declined`);
         await this.createAuditLog(
-          esignDocument.documentId,
+          esignDocument.document.id,
           event,
           'WARNING',
           `Envelope declined: ${envelopeSummary.voidedReason || 'No reason provided'}`,
@@ -113,7 +113,7 @@ export class WebhooksService {
       case 'envelope-voided':
         this.logger.warn(`Envelope ${envelopeSummary.envelopeId} was voided`);
         await this.createAuditLog(
-          esignDocument.documentId,
+          esignDocument.document.id,
           event,
           'WARNING',
           `Envelope voided: ${envelopeSummary.voidedReason || 'No reason provided'}`,
