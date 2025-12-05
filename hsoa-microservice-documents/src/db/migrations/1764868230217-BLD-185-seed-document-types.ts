@@ -22,7 +22,7 @@ export class BLD185SeedDocumentTypes1764868230217
         deleted
       ) VALUES (
         gen_random_uuid(),
-        'BAA',
+        'BUYER_AGENCY_AGREEMENT',
         'Buyer Agency Agreement',
         'Agreement between buyer and agent for representation services',
         'BROKERAGE',

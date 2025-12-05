@@ -26,7 +26,7 @@ export class BLD185SeedDocumentTemplates1764865301455
         gen_random_uuid(),
         '78ea8c17-2d80-4b55-a70a-800b4758bee4',
         'Unified Buyer Agency Agreement',
-        'BAA',
+        'BUYER_AGENCY_AGREEMENT',
         'DOCUSIGN',
         NULL,
         1.0,
