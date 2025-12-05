@@ -5,7 +5,7 @@ import { StorageProvider } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_storage')
 export class DocumentStorageEntity extends BaseEntity {
-  @ManyToOne(() => DocumentEntity, (document) => document.documentSigners)
+  @ManyToOne(() => DocumentEntity, (document) => document.documentStorages)
   @JoinColumn({
     name: 'document_id',
     foreignKeyConstraintName: 'document_document_storage_fk',

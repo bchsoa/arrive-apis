@@ -4,9 +4,10 @@ import { DocumentStorage } from '@hsoa/hsoa-api-documents';
 export function convertDocumentStorageEntity(
   entity: DocumentStorageEntity,
 ): DocumentStorage {
+  const { document, ...rest } = entity;
   return Object.assign(new DocumentStorage(), {
-    ...entity,
-    documentId: entity.document.id,
+    ...rest,
+    documentId: document.id,
   });
 }
 
