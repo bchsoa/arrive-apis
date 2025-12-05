@@ -24,18 +24,53 @@ export class AgentsService {
   ) {}
 
   async create(request: CreateAgentRequest): Promise<CreateAgentResponse> {
-    // Check if agent already exists for this user
     const existing = await this.agentRepository.findOne({
       where: { userId: request.userId },
+      relations: ['company'],
     });
 
     if (existing) {
-      throw new ConflictException(
-        `Agent already exists for user ${request.userId}`,
-      );
+      const company = await this.companyRepository.findOne({
+        where: { id: request.companyId },
+      });
+
+      if (!company) {
+        throw new NotFoundException(
+          `Company with ID ${request.companyId} not found`,
+        );
+      }
+
+      existing.company = company;
+      existing.commissionPercentage = request.commissionPercentage;
+
+      await this.agentRepository.save(existing);
+
+      let license = await this.agentLicenseRepository.findOne({
+        where: { agent: { id: existing.id } },
+      });
+
+      if (license) {
+        license.licenseNumber = request.licenseNumber;
+        license.licenseState = request.licenseState;
+      } else {
+        license = new AgentLicenseEntity();
+        license.createdBy = 'system';
+        license.agent = existing;
+        license.licenseNumber = request.licenseNumber;
+        license.licenseState = request.licenseState;
+      }
+
+      await this.agentLicenseRepository.save(license);
+
+      const response = new CreateAgentResponse();
+      response.id = existing.id;
+      response.userId = existing.userId;
+      response.companyId = company.id;
+      response.commissionPercentage = existing.commissionPercentage;
+
+      return response;
     }
 
-    // Verify company exists
     const company = await this.companyRepository.findOne({
       where: { id: request.companyId },
     });
@@ -46,18 +81,16 @@ export class AgentsService {
       );
     }
 
-    // Create agent
     const agent = new AgentEntity();
-    agent.createdBy = 'system'; // TODO: Get from auth context
+    agent.createdBy = 'system';
     agent.userId = request.userId;
     agent.company = company;
     agent.commissionPercentage = request.commissionPercentage;
 
     await this.agentRepository.save(agent);
 
-    // Create license
     const license = new AgentLicenseEntity();
-    license.createdBy = 'system'; // TODO: Get from auth context
+    license.createdBy = 'system';
     license.agent = agent;
     license.licenseNumber = request.licenseNumber;
     license.licenseState = request.licenseState;
