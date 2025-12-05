@@ -18,8 +18,15 @@ import {
 } from '@hsoa/hsoa-api-brokerage';
 import { UserClient, User } from '@hsoa/hsoa-api-auth';
 import { EmailClient } from '@hsoa/hsoa-api-messaging';
+import {
+  DocumentTemplateClient,
+  DocumentTypeClient,
+  DocumentClient,
+  EsignDocumentClient,
+  DocumentSignerClient,
+} from '@hsoa/hsoa-api-documents';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
-import { DocusignService } from './services/docusign.service';
+import { DocusignService } from '../esign/services/docusign.service';
 
 describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;
@@ -30,6 +37,11 @@ describe('AgreementService Integration Tests', () => {
   let mockDocusignService: jest.Mocked<DocusignService>;
   let mockAuthContextService: jest.Mocked<AuthContextService>;
   let mockConfigService: jest.Mocked<ConfigService>;
+  let mockDocumentTemplateClient: jest.Mocked<DocumentTemplateClient>;
+  let mockDocumentTypeClient: jest.Mocked<DocumentTypeClient>;
+  let mockDocumentClient: jest.Mocked<DocumentClient>;
+  let mockEsignDocumentClient: jest.Mocked<EsignDocumentClient>;
+  let mockDocumentSignerClient: jest.Mocked<DocumentSignerClient>;
   let module: TestingModule;
 
   // Increase timeout for integration tests
@@ -96,6 +108,47 @@ describe('AgreementService Integration Tests', () => {
       }),
     } as any;
 
+    mockDocumentTemplateClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      findByDocumentTypeCode: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockDocumentTypeClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      findByDocumentTypeCode: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockDocumentClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockEsignDocumentClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockDocumentSignerClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
     // Create NestJS Testing Module
     module = await Test.createTestingModule({
       providers: [
@@ -127,6 +180,26 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: ConfigService,
           useValue: mockConfigService,
+        },
+        {
+          provide: DocumentTemplateClient,
+          useValue: mockDocumentTemplateClient,
+        },
+        {
+          provide: DocumentTypeClient,
+          useValue: mockDocumentTypeClient,
+        },
+        {
+          provide: DocumentClient,
+          useValue: mockDocumentClient,
+        },
+        {
+          provide: EsignDocumentClient,
+          useValue: mockEsignDocumentClient,
+        },
+        {
+          provide: DocumentSignerClient,
+          useValue: mockDocumentSignerClient,
         },
       ],
     }).compile();
@@ -702,10 +775,44 @@ describe('AgreementService Integration Tests', () => {
 
   describe('initiateAgentSigning()', () => {
     it('should initiate agent signing session', async () => {
+      const mockUser = createTestUser();
+      mockAuthContextService.getUser.mockReturnValue(mockUser);
+
       const sessionResponse = {
         url: 'https://docusign.com/session/xyz789',
         sessionId: 'session-456',
+        envelopeId: 'envelope-123',
       };
+
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'auto-generated-uuid',
+          documentTypeCode: 'BAA',
+          documentTypeName: 'Buyer Agency Agreement',
+          documentTypeDescription: 'Test description',
+          businessType: 'BROKERAGE',
+          multipleAllowed: false,
+          clientVisible: true,
+          eSignEnabled: true,
+          enabled: true,
+        },
+      } as any);
+
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'auto-generated-uuid',
+          templateCode: 'test-template-id',
+          templateName: 'BAA Template',
+          documentTypeCode: 'BAA',
+          templateProviderCode: 'DOCUSIGN',
+          templateVersion: 1,
+          enabled: true,
+        },
+      } as any);
+
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'auto-generated-uuid',
+      } as any);
 
       mockDocusignService.createEmbeddedSigningSession.mockResolvedValue(
         sessionResponse,
@@ -716,9 +823,23 @@ describe('AgreementService Integration Tests', () => {
         'agent@example.com',
         'Jane Agent',
         'https://example.com/return',
+        'BAA',
       );
 
       expect(result).toEqual(sessionResponse);
+      expect(mockDocumentTypeClient.findByDocumentTypeCode).toHaveBeenCalledWith(
+        'BAA',
+      );
+      expect(
+        mockDocumentTemplateClient.findByDocumentTypeCode,
+      ).toHaveBeenCalledWith('BAA');
+      expect(mockDocumentClient.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          documentName: 'Buyer Agency Agreement',
+          businessTransactionId: 'agreement-123',
+          status: 'CREATED',
+        }),
+      );
       expect(
         mockDocusignService.createEmbeddedSigningSession,
       ).toHaveBeenCalledWith(

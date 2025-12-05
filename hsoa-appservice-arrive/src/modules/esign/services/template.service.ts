@@ -10,7 +10,7 @@ import * as docusign from 'docusign-esign';
 import {
   DocusignTemplateResponse,
   DocusignTemplateListResponse,
-} from '../models/output/docusign-template.response';
+} from '../../agreements/models/output/docusign-template.response';
 
 @Injectable()
 export class DocusignTemplateService {
@@ -19,8 +19,8 @@ export class DocusignTemplateService {
   constructor(private configService: ConfigService) {
     this.apiClient = new docusign.ApiClient();
     const authServer = this.configService.get<string>(
-      'docusign.authServer',
-      'account.docusign.com',
+      'esign.docusign.authServer',
+      'esign.account.docusign.com',
     );
     this.apiClient.setOAuthBasePath(authServer.replace('https://', ''));
   }
@@ -81,9 +81,9 @@ export class DocusignTemplateService {
 
   private async getAccessToken(): Promise<string> {
     const integrationKey = this.configService.get<string>(
-      'docusign.integrationKey',
+      'esign.docusign.integrationKey',
     );
-    const userId = this.configService.get<string>('docusign.userId');
+    const userId = this.configService.get<string>('esign.docusign.userId');
     const scopes = ['signature', 'impersonation'];
     const privateKey = this.getPrivateKey();
 
@@ -109,7 +109,7 @@ export class DocusignTemplateService {
 
   private getPrivateKey(): string {
     const base64Key = this.configService.get<string>(
-      'docusign.privateKeyBase64',
+      'esign.docusign.privateKeyBase64',
     );
     if (!base64Key) {
       throw new Error('DocuSign private key not configured');

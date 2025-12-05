@@ -10,6 +10,9 @@ export abstract class DocumentTypeOperations {
   ): Promise<CreateDocumentTypeResponse>;
   abstract findAll(): Promise<GetDocumentTypesResponse>;
   abstract findOne(id: string): Promise<GetDocumentTypeResponse>;
+  abstract findByDocumentTypeCode(
+    documentTypeCode: string,
+  ): Promise<GetDocumentTypeResponse>;
   abstract update(
     id: string,
     request: UpdateDocumentTypeRequest,

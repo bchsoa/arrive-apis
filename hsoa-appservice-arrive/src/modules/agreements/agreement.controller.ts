@@ -31,7 +31,7 @@ import {
   DocusignTemplateResponse,
   DocusignTemplateListResponse,
 } from './models/output/docusign-template.response';
-import { DocusignTemplateService } from './services/docusign-template.service';
+import { DocusignTemplateService } from '../esign/services/template.service';
 import { CreateDraftPreviewRequest } from './models/input/create-draft-preview.request';
 import { SendLinkRequest } from './models/input/send-link.request';
 import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
@@ -191,6 +191,7 @@ export class AgreementController {
       agentEmail,
       agentName,
       request.returnUrl,
+      request.documentTypeCode,
     );
   }
 

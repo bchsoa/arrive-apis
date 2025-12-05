@@ -9,6 +9,7 @@ import {
   GetDocumentTemplateResponse,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentTemplateEntity } from './entities/document-template.entity';
+import { DocumentTypeEntity } from '../document-types/entities/document-type.entity';
 import {
   convertDocumentTemplateEntity,
   convertDocumentTemplateEntities,
@@ -19,6 +20,8 @@ export class DocumentTemplatesService {
   constructor(
     @InjectRepository(DocumentTemplateEntity)
     private documentTemplateRepository: Repository<DocumentTemplateEntity>,
+    @InjectRepository(DocumentTypeEntity)
+    private documentTypeRepository: Repository<DocumentTypeEntity>,
   ) {}
 
   async create(
@@ -52,6 +55,43 @@ export class DocumentTemplatesService {
 
     if (!documentTemplate) {
       throw new NotFoundException(`Document template with ID ${id} not found`);
+    }
+
+    const response = new GetDocumentTemplateResponse();
+    response.documentTemplate = convertDocumentTemplateEntity(documentTemplate);
+    return response;
+  }
+
+  async findByDocumentTypeCode(
+    documentTypeCode: string,
+  ): Promise<GetDocumentTemplateResponse> {
+    // First check if document type exists and is esign enabled
+    const documentType = await this.documentTypeRepository.findOne({
+      where: {
+        documentTypeCode,
+        eSignEnabled: true,
+        enabled: true,
+      },
+    });
+
+    if (!documentType) {
+      throw new NotFoundException(
+        `Document type ${documentTypeCode} not found or esign not enabled`,
+      );
+    }
+
+    // Then find the template for this document type
+    const documentTemplate = await this.documentTemplateRepository.findOne({
+      where: {
+        documentTypeCode,
+        enabled: true,
+      },
+    });
+
+    if (!documentTemplate) {
+      throw new NotFoundException(
+        `Enabled template for document type ${documentTypeCode} not found`,
+      );
     }
 
     const response = new GetDocumentTemplateResponse();

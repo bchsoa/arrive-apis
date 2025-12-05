@@ -29,7 +29,7 @@ export class DocusignService {
 
   constructor(private configService: ConfigService) {
     this.apiClient = new docusign.ApiClient();
-    const authServer = this.configService.get('docusign.authServer');
+    const authServer = this.configService.get('esign.docusign.authServer');
     if (authServer) {
       const oauthBasePath = authServer.replace('https://', '');
       this.apiClient.setOAuthBasePath(oauthBasePath);
@@ -38,7 +38,7 @@ export class DocusignService {
 
   private getPrivateKey(): string {
     const base64Key = this.configService.get<string>(
-      'docusign.privateKeyBase64',
+      'esign.docusign.privateKeyBase64',
     );
     if (!base64Key) {
       throw new Error('DocuSign private key not configured');
@@ -49,13 +49,12 @@ export class DocusignService {
   async getAccessToken(): Promise<string> {
     try {
       const integrationKey = this.configService.get<string>(
-        'docusign.integrationKey',
+        'esign.docusign.integrationKey',
       );
-      const userId = this.configService.get<string>('docusign.userId');
-      const scopes = this.configService.get<string[]>('docusign.scopes') || [
-        'signature',
-        'impersonation',
-      ];
+      const userId = this.configService.get<string>('esign.docusign.userId');
+      const scopes = this.configService.get<string[]>(
+        'esign.docusign.scopes',
+      ) || ['signature', 'impersonation'];
       const privateKey = this.getPrivateKey();
 
       const results = await this.apiClient.requestJWTUserToken(

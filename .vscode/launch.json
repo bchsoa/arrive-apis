@@ -1,80 +1,123 @@
 {
   "version": "0.2.0",
   "configurations": [
-    // Debug hsoa-appservice-arrive on port 9229
     {
       "name": "Debug: Appservice Arrive",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start:debug"],
+      "runtimeArgs": [
+        "run",
+        "start:debug"
+      ],
       "cwd": "${workspaceFolder}/hsoa-appservice-arrive",
       "console": "integratedTerminal",
       "restart": true,
-      "protocol": "inspector",
-      "port": 9229,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     },
-    // Debug hsoa-appservice-auth on port 9230
     {
       "name": "Debug: Appservice Auth",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start:debug"],
+      "runtimeArgs": [
+        "run",
+        "start:debug"
+      ],
       "cwd": "${workspaceFolder}/hsoa-appservice-auth",
       "console": "integratedTerminal",
       "restart": true,
-      "protocol": "inspector",
-      "port": 9230,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     },
-    // Debug hsoa-microservice-brokerage on port 9231
     {
       "name": "Debug: Microservice Brokerage",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start:debug"],
+      "runtimeArgs": [
+        "run",
+        "start:debug"
+      ],
       "cwd": "${workspaceFolder}/hsoa-microservice-brokerage",
       "console": "integratedTerminal",
       "restart": true,
-      "protocol": "inspector",
-      "port": 9231,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     },
-    // Debug hsoa-microservice-consumer on port 9232
     {
       "name": "Debug: Microservice Consumer",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "start:debug"],
+      "runtimeArgs": [
+        "run",
+        "start:debug"
+      ],
       "cwd": "${workspaceFolder}/hsoa-microservice-consumer",
       "console": "integratedTerminal",
       "restart": true,
-      "protocol": "inspector",
-      "port": 9232,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     },
-    // Attach to an already running debug process
+    {
+      "name": "Debug: Microservice Documents",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start:debug"
+      ],
+      "cwd": "${workspaceFolder}/hsoa-microservice-documents",
+      "console": "integratedTerminal",
+      "restart": true,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug: Microservice Messaging",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start:debug"
+      ],
+      "cwd": "${workspaceFolder}/hsoa-microservice-messaging",
+      "console": "integratedTerminal",
+      "restart": true,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
     {
       "name": "Attach to Process",
       "type": "node",
       "request": "attach",
       "port": 9229,
       "restart": true,
-      "skipFiles": ["<node_internals>/**"]
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
     }
   ],
   "compounds": [
     {
-      "name": "Debug: All Services",
+      "name": "Debug: All Projects",
       "configurations": [
         "Debug: Appservice Arrive",
         "Debug: Appservice Auth",
         "Debug: Microservice Brokerage",
-        "Debug: Microservice Consumer"
+        "Debug: Microservice Consumer",
+        "Debug: Microservice Documents",
+        "Debug: Microservice Messaging"
       ],
       "presentation": {
         "hidden": false,

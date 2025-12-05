@@ -677,6 +677,9 @@ importers:
       '@hsoa/hsoa-api-brokerage':
         specifier: workspace:*
         version: link:../hsoa-api-brokerage
+      '@hsoa/hsoa-api-documents':
+        specifier: workspace:*
+        version: link:../hsoa-api-documents
       '@hsoa/hsoa-api-messaging':
         specifier: workspace:*
         version: link:../hsoa-api-messaging

@@ -25,4 +25,12 @@ export class InitiateESignRequest {
   @IsString()
   @IsNotEmpty()
   lastName: string;
+
+  @ApiProperty({
+    description: 'Document type code',
+    example: 'BAA',
+  })
+  @IsString()
+  @IsNotEmpty()
+  documentTypeCode: string;
 }

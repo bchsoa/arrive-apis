@@ -57,6 +57,28 @@ export class DocumentTypesService {
     return response;
   }
 
+  async findByDocumentTypeCode(
+    documentTypeCode: string,
+  ): Promise<GetDocumentTypeResponse> {
+    const documentType = await this.documentTypeRepository.findOne({
+      where: {
+        documentTypeCode,
+        eSignEnabled: true,
+        enabled: true,
+      },
+    });
+
+    if (!documentType) {
+      throw new NotFoundException(
+        `Document type ${documentTypeCode} not found or esign not enabled`,
+      );
+    }
+
+    const response = new GetDocumentTypeResponse();
+    response.documentType = convertDocumentTypeEntity(documentType);
+    return response;
+  }
+
   async update(id: string, request: UpdateDocumentTypeRequest): Promise<void> {
     const documentType = await this.documentTypeRepository.findOne({
       where: { id },

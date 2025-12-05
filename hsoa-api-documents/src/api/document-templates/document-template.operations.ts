@@ -9,5 +9,8 @@ export abstract class DocumentTemplateOperations {
   ): Promise<CreateDocumentTemplateResponse>;
   abstract findAll(): Promise<GetDocumentTemplatesResponse>;
   abstract findOne(id: string): Promise<GetDocumentTemplateResponse>;
+  abstract findByDocumentTypeCode(
+    documentTypeCode: string,
+  ): Promise<GetDocumentTemplateResponse>;
   abstract remove(id: string): Promise<void>;
 }

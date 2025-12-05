@@ -1,0 +1,52 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
+
+export class BLD185SeedDocumentTemplates1764865301455
+  implements MigrationInterface
+{
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      INSERT INTO documents.document_templates (
+        id,
+        template_code,
+        template_name,
+        document_type_code,
+        template_provider_code,
+        template_format,
+        template_version,
+        template_url,
+        content_text,
+        variables_json,
+        enabled,
+        created_by,
+        created_at,
+        updated_at,
+        deleted,
+        deleted_at
+      ) VALUES (
+        gen_random_uuid(),
+        '78ea8c17-2d80-4b55-a70a-800b4758bee4',
+        'Unified Buyer Agency Agreement',
+        'BAA',
+        'DOCUSIGN',
+        NULL,
+        1.0,
+        NULL,
+        NULL,
+        NULL,
+        true,
+        'SYSTEM',
+        NOW(),
+        NOW(),
+        false,
+        NULL
+      );
+    `);
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      DELETE FROM documents.document_templates
+      WHERE template_code = '78ea8c17-2d80-4b55-a70a-800b4758bee4';
+    `);
+  }
+}

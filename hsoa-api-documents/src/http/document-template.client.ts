@@ -53,6 +53,14 @@ export class DocumentTemplateClient extends DocumentTemplateOperations {
     );
   }
 
+  async findByDocumentTypeCode(
+    documentTypeCode: string,
+  ): Promise<GetDocumentTemplateResponse> {
+    return this.getData<GetDocumentTemplateResponse>(
+      `${this.serviceUrl}/api/v1/documents/templates/by-type/${documentTypeCode}`,
+    );
+  }
+
   async remove(id: string): Promise<void> {
     await firstValueFrom(
       this.http.delete<void>(

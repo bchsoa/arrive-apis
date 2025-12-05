@@ -62,6 +62,24 @@ export class DocumentTypesController implements DocumentTypeOperations {
     return await this.documentTypesService.findOne(id);
   }
 
+  @Get('by-code/:documentTypeCode')
+  @ApiOperation({ summary: 'Get document type by code' })
+  @ApiParam({
+    name: 'documentTypeCode',
+    description: 'Document type code (e.g., BAA)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Document type details',
+    type: GetDocumentTypeResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Document type not found' })
+  async findByDocumentTypeCode(
+    @Param('documentTypeCode') documentTypeCode: string,
+  ): Promise<GetDocumentTypeResponse> {
+    return this.documentTypesService.findByDocumentTypeCode(documentTypeCode);
+  }
+
   @Patch(':id')
   @HttpCode(204)
   async update(

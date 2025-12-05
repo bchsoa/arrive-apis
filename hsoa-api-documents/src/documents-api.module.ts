@@ -8,6 +8,7 @@ import { DocumentStorageClient } from './http/document-storage.client';
 import { DocumentTemplateClient } from './http/document-template.client';
 import { DocumentTypeClient } from './http/document-type.client';
 import { EsignDocumentClient } from './http/esign-document.client';
+import { WebhookClient } from './http/webhook.client';
 
 @Module({
   imports: [HttpModule, ConfigModule],
@@ -20,6 +21,7 @@ import { EsignDocumentClient } from './http/esign-document.client';
     DocumentTemplateClient,
     DocumentTypeClient,
     EsignDocumentClient,
+    WebhookClient,
   ],
   exports: [
     AuditLogClient,
@@ -29,6 +31,7 @@ import { EsignDocumentClient } from './http/esign-document.client';
     DocumentTemplateClient,
     DocumentTypeClient,
     EsignDocumentClient,
+    WebhookClient,
   ],
 })
 export class DocumentsApiModule {}

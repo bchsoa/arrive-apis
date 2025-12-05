@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AgreementController } from './agreement.controller';
 import { AgreementService } from './agreement.service';
-import { DocusignTemplateService } from './services/docusign-template.service';
+import { DocusignTemplateService } from '../esign/services/template.service';
 import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
@@ -716,6 +716,7 @@ describe('AgreementController', () => {
           firstName: 'Jane',
           lastName: 'Agent',
           returnUrl: 'https://example.com/return',
+          documentTypeCode: 'BAA',
         };
 
         const expectedResponse = {
@@ -738,6 +739,7 @@ describe('AgreementController', () => {
           'agent@example.com',
           'Jane Agent',
           request.returnUrl,
+          request.documentTypeCode,
         );
       });
     });

@@ -4,6 +4,7 @@ import { AuthModule } from '@hsoa/hsoa-library-auth';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AgreementsModule } from './modules/agreements/agreements.module';
+import { EsignModule } from './modules/esign/esign.module';
 import { ProfileModule } from './modules/profile/profile.module';
 
 @Module({
@@ -14,6 +15,7 @@ import { ProfileModule } from './modules/profile/profile.module';
     }),
     AuthModule,
     AgreementsModule,
+    EsignModule,
     ProfileModule,
   ],
   controllers: [AppController],

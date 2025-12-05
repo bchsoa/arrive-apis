@@ -32,10 +32,18 @@ import {
 } from '@hsoa/hsoa-api-messaging';
 import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
-import { DocusignService } from './services/docusign.service';
+import { DocusignService } from '../esign/services/docusign.service';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
+import {
+  BusinessType,
+  DocumentClient,
+  DocumentSignerClient,
+  DocumentTemplateClient,
+  DocumentTypeClient,
+  EsignDocumentClient,
+} from '@hsoa/hsoa-api-documents';
 
 @Injectable()
 export class AgreementService {
@@ -50,6 +58,11 @@ export class AgreementService {
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
     private readonly authContextService: AuthContextService,
+    private readonly documentClient: DocumentClient,
+    private readonly documentTypeClient: DocumentTypeClient,
+    private readonly documentTemplateClient: DocumentTemplateClient,
+    private readonly esignDocumentClient: EsignDocumentClient,
+    private readonly DocumentSignerClient: DocumentSignerClient,
   ) {
     this.baaTemplateId = this.configService.get<string>(
       'docusign.baaTemplateId',
@@ -352,19 +365,55 @@ export class AgreementService {
     agentEmail: string,
     agentName: string,
     returnUrl: string,
+    documentTypeCode: string,
   ): Promise<DocusignSessionResponse> {
     this.logger.log(
       `Initiating agent signing for agreement ${agreementId} by ${agentEmail}`,
     );
 
-    return this.docusignService.createEmbeddedSigningSession({
-      templateId: this.baaTemplateId,
-      roleName: 'Agent',
-      signerEmail: agentEmail,
-      signerName: agentName,
-      signerClientUserId: `agent-${agreementId}`,
-      returnUrl,
+    const user: User | undefined = this.authContextService.getUser();
+    if (!user) {
+      throw new BadRequestException(
+        'Current user not found in authentication context',
+      );
+    }
+
+    // Get the document type - will throw NotFoundException if not found or not esign enabled
+    const documentType =
+      await this.documentTypeClient.findByDocumentTypeCode(documentTypeCode);
+
+    // Get the template - will throw NotFoundException if not found
+    const documentTemplate =
+      await this.documentTemplateClient.findByDocumentTypeCode(
+        documentTypeCode,
+      );
+
+    const signingSession =
+      await this.docusignService.createEmbeddedSigningSession({
+        templateId: documentTemplate.documentTemplate.templateCode,
+        roleName: 'Agent',
+        signerEmail: agentEmail,
+        signerName: agentName,
+        signerClientUserId: `agent-${agreementId}`,
+        returnUrl,
+      });
+
+    await this.documentClient.create({
+      documentName: documentType.documentType.documentTypeName,
+      documentTypeId: documentType.documentType.id,
+      documentTemplateId: documentTemplate.documentTemplate.id,
+      businessType: BusinessType.BROKERAGE,
+      businessTransactionId: agreementId,
+      status: 'CREATED',
+      docDataJson: JSON.stringify({
+        envelopeId: signingSession.envelopeId,
+        agreementId,
+      }),
+      hidden: false,
+      createdBy: user.id,
     });
+
+    return signingSession;
   }
 
   async getAgreementPreview(

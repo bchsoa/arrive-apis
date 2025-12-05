@@ -8,6 +8,13 @@ export { DocumentTemplate } from './api/document-templates/document-template.mod
 export { DocumentType } from './api/document-types/document-type.model';
 export { Document } from './api/documents/document.model';
 export { EsignDocument } from './api/esign-documents/esign-document.model';
+export {
+  EnvelopeSummary,
+  EnvelopeSender,
+  EnvelopeSigner,
+  EnvelopeRecipients,
+} from './api/webhooks/envelope-summary.model';
+export { ProcessDocusignWebhookRequest } from './api/webhooks/input/process.docusign-webhook.request';
 
 // ============================================================================
 // Enums
@@ -29,6 +36,7 @@ export { DocumentTemplateOperations } from './api/document-templates/document-te
 export { DocumentTypeOperations } from './api/document-types/document-type.operations';
 export { DocumentOperations } from './api/documents/document.operations';
 export { EsignDocumentOperations } from './api/esign-documents/esign-document.operations';
+export { WebhookOperations } from './api/webhooks/webhook.operations';
 
 // ============================================================================
 // Request DTOs - Audit Logs
@@ -127,6 +135,7 @@ export { DocumentTemplateClient } from './http/document-template.client';
 export { DocumentTypeClient } from './http/document-type.client';
 export { DocumentClient } from './http/document.client';
 export { EsignDocumentClient } from './http/esign-document.client';
+export { WebhookClient } from './http/webhook.client';
 
 // ============================================================================
 // Module

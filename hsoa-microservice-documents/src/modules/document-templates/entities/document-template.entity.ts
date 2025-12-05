@@ -25,14 +25,14 @@ export class DocumentTemplateEntity extends BaseEntity {
   })
   templateProviderCode: ProviderCode;
 
-  @Column({ name: 'template_format' })
-  templateFormat: string;
+  @Column({ name: 'template_format', nullable: true })
+  templateFormat?: string;
 
   @Column({ name: 'template_version' })
   templateVersion: number;
 
-  @Column({ name: 'template_url' })
-  templateUrl: string;
+  @Column({ name: 'template_url', nullable: true })
+  templateUrl?: string;
 
   @Column({ name: 'content_text', nullable: true })
   contentText?: string;

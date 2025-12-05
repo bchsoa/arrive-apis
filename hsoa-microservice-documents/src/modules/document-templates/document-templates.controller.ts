@@ -62,6 +62,28 @@ export class DocumentTemplatesController implements DocumentTemplateOperations {
     return await this.documentTemplatesService.findOne(id);
   }
 
+  @Get('by-type/:documentTypeCode')
+  @ApiOperation({
+    summary: 'Get enabled esign template by document type code',
+  })
+  @ApiParam({
+    name: 'documentTypeCode',
+    description: 'Document type code (e.g., BAA)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Document template details',
+    type: GetDocumentTemplateResponse,
+  })
+  @ApiResponse({ status: 404, description: 'Document template not found' })
+  async findByDocumentTypeCode(
+    @Param('documentTypeCode') documentTypeCode: string,
+  ): Promise<GetDocumentTemplateResponse> {
+    return this.documentTemplatesService.findByDocumentTypeCode(
+      documentTypeCode,
+    );
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({ summary: 'Delete document template' })

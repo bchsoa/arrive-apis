@@ -6,7 +6,7 @@ export default () => ({
     host: process.env.DATABASE_HOST || 'localhost',
     port: parseInt(process.env.DATABASE_PORT!, 10) || 5432,
     name: process.env.DATABASE_NAME || 'hsoa_db',
-    schema: process.env.DATABASE_SCHEMA || 'document',
+    schema: process.env.DATABASE_SCHEMA || 'documents',
     user: process.env.DATABASE_USER || 'admin',
     password: process.env.DATABASE_PASSWORD || 'admin',
   },

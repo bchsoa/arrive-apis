@@ -54,6 +54,14 @@ export class DocumentTypeClient extends DocumentTypeOperations {
     );
   }
 
+  async findByDocumentTypeCode(
+    documentTypeCode: string,
+  ): Promise<GetDocumentTypeResponse> {
+    return this.getData<GetDocumentTypeResponse>(
+      `${this.serviceUrl}/api/v1/documents/types/by-code/${documentTypeCode}`,
+    );
+  }
+
   async update(id: string, request: UpdateDocumentTypeRequest): Promise<void> {
     await firstValueFrom(
       this.http.patch<void>(
