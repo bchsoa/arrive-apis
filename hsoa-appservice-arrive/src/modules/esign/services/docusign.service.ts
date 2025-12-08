@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 /* eslint-disable @typescript-eslint/no-unsafe-return */
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService, DocuSignConfig } from '@hsoa/hsoa-library-config';
 import * as docusign from 'docusign-esign';
 
 export interface DocusignSigningSession {
@@ -54,20 +54,19 @@ export interface CreateDraftEnvelopeOptions {
 @Injectable()
 export class DocusignService {
   private apiClient: docusign.ApiClient;
+  private docusignConfig: DocuSignConfig;
 
   constructor(private configService: ConfigService) {
+    this.docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.apiClient = new docusign.ApiClient();
-    const authServer = this.configService.get('esign.docusign.authServer');
-    if (authServer) {
-      const oauthBasePath = authServer.replace('https://', '');
-      this.apiClient.setOAuthBasePath(oauthBasePath);
-    }
+    const authServer =
+      this.docusignConfig.authServer || 'https://account-d.docusign.com';
+    const oauthBasePath = authServer.replace('https://', '');
+    this.apiClient.setOAuthBasePath(oauthBasePath);
   }
 
   private getPrivateKey(): string {
-    const base64Key = this.configService.get<string>(
-      'esign.docusign.privateKeyBase64',
-    );
+    const base64Key = this.docusignConfig.privateKeyBase64;
     if (!base64Key) {
       throw new Error('DocuSign private key not configured');
     }
@@ -76,13 +75,9 @@ export class DocusignService {
 
   async getAccessToken(): Promise<string> {
     try {
-      const integrationKey = this.configService.get<string>(
-        'esign.docusign.integrationKey',
-      );
-      const userId = this.configService.get<string>('esign.docusign.userId');
-      const scopes = this.configService.get<string[]>(
-        'esign.docusign.scopes',
-      ) || ['signature', 'impersonation'];
+      const integrationKey = this.docusignConfig.integrationKey;
+      const userId = this.docusignConfig.userId;
+      const scopes = this.docusignConfig.scopes;
       const privateKey = this.getPrivateKey();
 
       const results = await this.apiClient.requestJWTUserToken(
@@ -186,8 +181,7 @@ export class DocusignService {
       //   Your app → apps-d.docusign.com → demo.docusign.net
       if (options.origin) {
         // Determine if we're in demo or production based on config
-        const authServer =
-          this.configService.get<string>('esign.docusign.authServer') || '';
+        const authServer = this.docusignConfig.authServer || '';
         const isDemo =
           authServer.includes('account-d.docusign.com') ||
           authServer.includes('demo') ||
@@ -666,8 +660,7 @@ export class DocusignService {
 
       // Configure for DocuSign JS embedded signing (focused view)
       if (options.origin) {
-        const authServer =
-          this.configService.get<string>('esign.docusign.authServer') || '';
+        const authServer = this.docusignConfig.authServer || '';
         const isDemo =
           authServer.includes('account-d.docusign.com') ||
           authServer.includes('demo') ||

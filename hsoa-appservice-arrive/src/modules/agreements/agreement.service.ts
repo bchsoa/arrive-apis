@@ -1,5 +1,5 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import { CreateCoBuyerRequest } from './models/input/create-cobuyer.request';
@@ -76,9 +76,8 @@ export class AgreementService {
     private readonly esignDocumentClient: EsignDocumentClient,
     private readonly DocumentSignerClient: DocumentSignerClient,
   ) {
-    this.baaTemplateId = this.configService.get<string>(
-      'esign.docusign.baaTemplateId',
-    )!;
+    const docusignConfig = this.configService.getDocuSignConfig('arrive');
+    this.baaTemplateId = docusignConfig.baaTemplateId;
   }
 
   async create(
@@ -495,7 +494,7 @@ export class AgreementService {
     sender.lastName = agreement.agent.lastName;
     sender.emailAddress = agreement.agent.email;
 
-    const buyerAppUrl = `http://localhost:59335/#/${hashedId}`;
+    const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
     this.logger.log(`[SendLink] Buyer app URL: ${buyerAppUrl}`);
 
     const sendEmailRequest = new SendEmailTemplateRequest();

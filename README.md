@@ -21,6 +21,73 @@ talk to the `brokerage` service, the `consumer` service would use the `hsoa-api-
 ### Libraries
 Library projects are common and/or utility projects that contain shared application code with any/all services.
 
+## Configuration Management
+
+All services use the centralized **`hsoa-library-config`** package for configuration. This provides:
+
+- **Type-safe configuration** with Zod schema validation
+- **Lazy-loading** of optional features (services only need env vars they actually use)
+- **Fail-fast behavior** with clear error messages for missing required config
+- **Single source of truth** for all environment configuration
+
+### Configuration Library (`hsoa-library-config`)
+
+The configuration library provides:
+
+- `ConfigService` - Main service with typed getters
+- `getCognito()` - Cognito/AWS authentication config (lazy-loaded)
+- `getDatabaseConfig(serviceName)` - Database connection config (lazy-loaded)
+- `getDocuSignConfig(serviceName)` - DocuSign integration config (lazy-loaded)
+- `getServiceUrl(name)` - Service URL by name
+- `getServicePort(name)` - Service port by name
+- `getEnvironment()` - Current environment (development/staging/production)
+
+### Lazy-Loading Pattern
+
+Configuration is **lazy-loaded** by feature, meaning services only need environment variables for features they use:
+
+- **Cognito variables** are only required if the service uses `@hsoa/hsoa-library-auth`
+- **Database variables** are only required if the service uses TypeORM
+- **DocuSign variables** are only required if the service uses DocuSign integration
+
+This allows microservices without authentication to run **without Cognito env vars**, and services without databases to run **without database env vars**.
+
+### Environment Variable Requirements
+
+Each service has a `.env.example` file documenting which variables are required:
+
+#### Services Requiring Cognito (JWT Authentication):
+- `hsoa-appservice-arrive` - Uses `@hsoa/hsoa-library-auth`
+- `hsoa-appservice-auth` - Provides authentication
+
+#### Services NOT Requiring Cognito:
+- `hsoa-microservice-brokerage` - No authentication
+- `hsoa-microservice-consumer` - No authentication
+- `hsoa-microservice-documents` - No authentication
+- `hsoa-microservice-messaging` - No authentication
+
+### Setting Up Environment Variables
+
+1. **Copy the `.env.example` file** in each service directory to `.env`:
+   ```bash
+   cd hsoa-microservice-brokerage
+   cp .env.example .env
+   ```
+
+2. **Fill in required values** based on the service's needs (check the comments in `.env.example`)
+
+3. **Services will fail at startup** with clear error messages if required config is missing:
+   ```
+   Error: Environment variable COGNITO_USER_POOL_ID is required
+     at ConfigService.getCognito()
+   ```
+
+### Configuration Documentation
+
+For detailed information about the configuration system, see:
+- **`hsoa-library-config/LAZY_LOADING.md`** - Lazy-loading implementation details
+- **Each service's `.env.example`** - Service-specific environment variable documentation
+
 ### Naming Conventions
 - Appservices - `hsoa-appservice-<name>`
 - Microservices - `hsoa-microservice-<name>`
@@ -34,18 +101,26 @@ Once the NestJS CLI is installed, run `nest new <project-name>` to generate a ne
 _We need to spend some time deciding if this is necessary for Library projects or if they just need to be Node projects_
 
 #### Common Packages
-For the services, these are packages that will be necessary in addition to what NestJS pre-installs
-- `class-validator`
-- `class-transformer`
-- `@nestjs/typeorm`
-- `typeorm`
-- `pg`
 
-For the APIs, these are the packages that will be necessary in addition to what NestJS pre-installs
-- `class-validator`
-- `class-transformer`
-- `@nestjs/axios`
-- `@nestjs/swagger`
+**For all services (appservices and microservices):**
+- `@hsoa/hsoa-library-config` - Centralized configuration management (replaces `@nestjs/config`)
+- `class-validator` - DTO validation
+- `class-transformer` - Object transformation
+
+**For services with databases (most microservices and some appservices):**
+- `@nestjs/typeorm` - NestJS TypeORM integration
+- `typeorm` - ORM for database operations
+- `pg` - PostgreSQL driver
+- `typeorm-naming-strategies` - Snake case naming strategy
+
+**For services with authentication:**
+- `@hsoa/hsoa-library-auth` - Shared authentication utilities (includes JWT strategy)
+
+**For APIs:**
+- `class-validator` - DTO validation
+- `class-transformer` - Object transformation
+- `@nestjs/axios` - HTTP client for inter-service communication
+- `@nestjs/swagger` - API documentation (optional)
 
 ## Managing Dependencies with pnpm Catalogs
 
@@ -71,7 +146,8 @@ catalogs:
 
   # For appservice-specific dependencies
   appservice:
-    '@nestjs/config': ^4.0.2
+    # Note: Use @hsoa/hsoa-library-config instead of @nestjs/config
+    '@nestjs/swagger': ^8.0.0
 
   # For API project dependencies
   api:
@@ -123,7 +199,8 @@ We are using [TypeORM](https://typeorm.io/docs). It comes with a cli migration t
 will need to provide its own migration path as each service has its own database.
 
 - Migration files for every project should be located in `/src/db/migrations`
-- The data source definition should be located in `/src/db` and should be named `data-source.ts.tpl`
+- The data source definition should be located in `/src/db/data-source.ts`
+- The data source uses `@hsoa/hsoa-library-config` for configuration (no separate config file needed)
 - Each service's `package.json` includes a `typeorm` script: `"typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js"`
 
 #### Generating a Migration File
@@ -132,7 +209,7 @@ Migrations must be generated per-service since they're based on entity changes i
 
 **From the root directory:**
 ```bash
-pnpm --filter hsoa-microservice-<name> typeorm -- migration:generate ./src/db/migrations/<migration-name> -d ./src/db/data-source.ts.tpl
+pnpm --filter hsoa-microservice-<name> typeorm -- migration:generate ./src/db/migrations/<migration-name> -d ./src/db/data-source.ts
 ```
 
 **From within the service directory:**
@@ -140,9 +217,6 @@ pnpm --filter hsoa-microservice-<name> typeorm -- migration:generate ./src/db/mi
 cd hsoa-microservice-<name>
 npm run typeorm -- migration:generate ./src/db/migrations/<migration-name> -d ./src/db/data-source.ts
 ```
-
-To generate a migration script, execute the following:
-`npm run typeorm -- migration:generate ./src/db/migrations/<name> -d ./src/db/data-source.ts`
 **Migration Naming Rules:**
 - If the service has not been promoted to production yet, use one migration file called `db-init`
 - After the first promotion to production, use this pattern: `<JIRA-##>-<short-desc>` (e.g., `BLD-345-company-columns`)
@@ -244,7 +318,7 @@ Each service runs on a dedicated port to avoid conflicts when running multiple s
 | hsoa-microservice-brokerage | 3100 | `pnpm dev:brokerage` |
 | hsoa-microservice-consumer | 3101 | `pnpm dev:consumer` |
 
-Port configurations are stored in each service's `.env` file. When creating a new service, copy the appropriate `.env.tpl` template from the `templates/` directory.
+Port configurations are stored in each service's `.env` file. When creating a new service, copy the `.env.example` file to `.env` and fill in the required values for that service.
 
 ### Starting Services in Development Mode
 

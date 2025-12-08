@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { dataSource } from './db/data-source';
-import configuration from './config/configuration';
 import { WebhookModule } from './modules/webhooks/webhook.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { DocumentSignersModule } from './modules/document-signers/document-signers.module';
@@ -11,14 +9,33 @@ import { DocumentTemplatesModule } from './modules/document-templates/document-t
 import { DocumentTypesModule } from './modules/document-types/document-types.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { EsignDocumentsModule } from './modules/esign-documents/esign-documents.module';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      load: [configuration],
-      isGlobal: true,
+    ConfigModule,
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const dbConfig = configService.getDatabaseConfig('documents');
+        return {
+          type: 'postgres' as const,
+          host: dbConfig.host,
+          port: dbConfig.port,
+          username: dbConfig.user,
+          password: dbConfig.password,
+          database: dbConfig.name,
+          schema: dbConfig.schema,
+          ssl: dbConfig.ssl ? { rejectUnauthorized: false } : false,
+          synchronize: dbConfig.synchronize,
+          logging: dbConfig.logging,
+          entities: [__dirname + '/modules/**/*.entity.{ts,js}'],
+          namingStrategy: new SnakeNamingStrategy(),
+          migrations: [__dirname + '/db/migrations/*.{ts,js}'],
+        };
+      },
     }),
-    TypeOrmModule.forRoot(dataSource.options),
     AuditLogsModule,
     DocumentSignersModule,
     DocumentStorageModule,

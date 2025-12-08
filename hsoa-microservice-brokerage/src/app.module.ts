@@ -1,21 +1,38 @@
 import { Module } from '@nestjs/common';
 import { BrokerageModule } from './modules/brokerage/brokerage.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AppDataSource } from './db/data-source';
 import { CompaniesModule } from './modules/companies/companies-module';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { AgentsModule } from './modules/agents/agents.module';
 import { PartiesModule } from './modules/parties/parties.module';
-import configuration from './config/configuration';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      load: [configuration],
-      isGlobal: true,
+    ConfigModule,
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const dbConfig = configService.getDatabaseConfig('brokerage');
+        return {
+          type: 'postgres' as const,
+          host: dbConfig.host,
+          port: dbConfig.port,
+          username: dbConfig.user,
+          password: dbConfig.password,
+          database: dbConfig.name,
+          schema: dbConfig.schema,
+          ssl: dbConfig.ssl ? { rejectUnauthorized: false } : false,
+          synchronize: dbConfig.synchronize,
+          logging: dbConfig.logging,
+          entities: [__dirname + '/modules/**/*.entity.{ts,js}'],
+          namingStrategy: new SnakeNamingStrategy(),
+          migrations: [__dirname + '/db/migrations/*.{ts,js}'],
+        };
+      },
     }),
-    TypeOrmModule.forRoot(AppDataSource.options),
     BrokerageModule,
     CompaniesModule,
     TransactionsModule,

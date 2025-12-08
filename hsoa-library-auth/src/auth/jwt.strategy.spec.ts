@@ -1,22 +1,21 @@
 import { Test, TestingModule } from '@nestjs/testing';
-// import { UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { UserClient } from '@hsoa/hsoa-api-auth';
 
 describe('JwtStrategy', () => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let strategy: JwtStrategy;
 
+  const mockCognitoConfig = {
+    userPoolId: 'us-east-1_TestPool',
+    clientId: 'test-client-id-12345',
+    region: 'us-east-1',
+    authority: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
+  };
+
   const mockConfigService = {
-    get: jest.fn((key: string): string | undefined => {
-      const config: Record<string, string> = {
-        'cognito.authority':
-          'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
-        'cognito.clientId': 'test-client-id-12345',
-      };
-      return config[key];
-    }),
+    getCognito: jest.fn().mockReturnValue(mockCognitoConfig),
   };
 
   const mockUserClient = {
@@ -52,7 +51,7 @@ describe('JwtStrategy', () => {
     jest.clearAllMocks();
   });
 
-  /*describe('validate', () => {
+  describe('validate', () => {
     it('should validate and return user object for valid Access Token with client_id', async () => {
       const payload = {
         sub: 'user-123',
@@ -176,10 +175,11 @@ describe('JwtStrategy', () => {
     });
 
     it('should handle missing email gracefully', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const payload = {
         sub: 'user-123',
         client_id: 'test-client-id-12345',
-      };
+      } as any;
 
       const result = await strategy.validate(payload);
 
@@ -196,30 +196,28 @@ describe('JwtStrategy', () => {
       });
     });
 
-    it('should call configService.get with correct key', async () => {
+    it('should call configService.getCognito when validating', async () => {
       const payload = {
         sub: 'user-123',
         client_id: 'test-client-id-12345',
+        email: 'test-client@email.com',
       };
 
       await strategy.validate(payload);
 
-      expect(mockConfigService.get).toHaveBeenCalledWith('cognito.clientId');
+      expect(mockConfigService.getCognito).toHaveBeenCalled();
     });
-  });*/
+  });
 
   describe('constructor', () => {
-    /*it('should retrieve cognito configuration on initialization', () => {
-      expect(mockConfigService.get).toHaveBeenCalledWith('cognito.authority');
-    });*/
+    it('should retrieve cognito configuration on initialization', () => {
+      // Constructor calls getCognito() to get config
+      expect(mockConfigService.getCognito).toHaveBeenCalled();
+    });
 
     it('should construct correct JWKS URI from authority', () => {
-      // The constructor is called during module initialization
-      // We can verify the config was accessed
-      // expect(mockConfigService.get).toHaveBeenCalledWith('cognito.authority');
-
       // The JWKS URI should be: authority + /.well-known/jwks.json
-      const authority = mockConfigService.get('cognito.authority') as string;
+      const authority = mockCognitoConfig.authority;
       const expectedJwksUri = `${authority}/.well-known/jwks.json`;
 
       expect(expectedJwksUri).toBe(

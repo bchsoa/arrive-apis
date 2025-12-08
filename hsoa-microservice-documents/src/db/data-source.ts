@@ -1,23 +1,22 @@
 import { DataSource } from 'typeorm';
-import * as dotenv from 'dotenv';
-import configuration from '../config/configuration';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
-dotenv.config();
-
-const config = configuration();
-console.log(config);
+const configService = new ConfigService();
+const dbConfig = configService.getDatabaseConfig('documents');
 
 export const dataSource = new DataSource({
   type: 'postgres',
-  host: config.database.host,
-  port: config.database.port,
-  username: config.database.user,
-  password: config.database.password,
-  database: config.database.name,
-  schema: config.database.schema,
+  host: dbConfig.host,
+  port: dbConfig.port,
+  username: dbConfig.user,
+  password: dbConfig.password,
+  database: dbConfig.name,
+  schema: dbConfig.schema,
+  ssl: dbConfig.ssl ? { rejectUnauthorized: false } : false,
+  synchronize: dbConfig.synchronize,
+  logging: dbConfig.logging,
   entities: [`${__dirname}/../modules/**/*.entity.{ts,js}`],
   namingStrategy: new SnakeNamingStrategy(),
   migrations: [`${__dirname}/migrations/*.{ts,js}`],
-  synchronize: false,
 });

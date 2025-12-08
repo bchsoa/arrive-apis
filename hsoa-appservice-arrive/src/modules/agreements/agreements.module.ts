@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AgreementService } from './agreement.service';
 import { AgreementController } from './agreement.controller';
 import { DocusignService } from '../esign/services/docusign.service';
 import { DocusignTemplateService } from '../esign/services/template.service';
 import { OptionalJwtAuthGuard } from '../../guards/optional-jwt-auth.guard';
-import esignConfig from '../../config/esign.config';
 import { BrokerageApiModule } from '@hsoa/hsoa-api-brokerage';
 import { AuthApiModule } from '@hsoa/hsoa-api-auth';
 import { MessagingApiModule } from '@hsoa/hsoa-api-messaging';
@@ -19,7 +18,7 @@ import {
 
 @Module({
   imports: [
-    ConfigModule.forFeature(esignConfig),
+    ConfigModule,
     BrokerageApiModule,
     AuthApiModule,
     AuthModule,

@@ -5,7 +5,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable no-useless-catch */
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService, DocuSignConfig } from '@hsoa/hsoa-library-config';
 import * as docusign from 'docusign-esign';
 import {
   DocusignTemplateResponse,
@@ -15,14 +15,16 @@ import {
 @Injectable()
 export class DocusignTemplateService {
   private apiClient: docusign.ApiClient;
+  private docusignConfig: DocuSignConfig;
 
   constructor(private configService: ConfigService) {
+    this.docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.apiClient = new docusign.ApiClient();
-    const authServer = this.configService.get<string>(
-      'esign.docusign.authServer',
-      'esign.account.docusign.com',
+    const oauthBasePath = this.docusignConfig.authServer.replace(
+      'https://',
+      '',
     );
-    this.apiClient.setOAuthBasePath(authServer.replace('https://', ''));
+    this.apiClient.setOAuthBasePath(oauthBasePath);
   }
 
   async listTemplates(): Promise<DocusignTemplateListResponse[]> {
@@ -80,11 +82,9 @@ export class DocusignTemplateService {
   }
 
   private async getAccessToken(): Promise<string> {
-    const integrationKey = this.configService.get<string>(
-      'esign.docusign.integrationKey',
-    );
-    const userId = this.configService.get<string>('esign.docusign.userId');
-    const scopes = ['signature', 'impersonation'];
+    const integrationKey = this.docusignConfig.integrationKey;
+    const userId = this.docusignConfig.userId;
+    const scopes = this.docusignConfig.scopes;
     const privateKey = this.getPrivateKey();
 
     try {
@@ -108,12 +108,7 @@ export class DocusignTemplateService {
   }
 
   private getPrivateKey(): string {
-    const base64Key = this.configService.get<string>(
-      'esign.docusign.privateKeyBase64',
-    );
-    if (!base64Key) {
-      throw new Error('DocuSign private key not configured');
-    }
+    const base64Key = this.docusignConfig.privateKeyBase64;
     return Buffer.from(base64Key, 'base64').toString('utf-8');
   }
 }

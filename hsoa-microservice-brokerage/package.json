@@ -28,6 +28,7 @@
     "@hsoa/hsoa-api-brokerage": "workspace:*",
     "@hsoa/hsoa-api-auth": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
+    "@hsoa/hsoa-library-config": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/config": "catalog:appservice",
     "@nestjs/core": "catalog:",

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { AuthModule } from '@hsoa/hsoa-library-auth';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -9,10 +9,7 @@ import { ProfileModule } from './modules/profile/profile.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: '.env',
-    }),
+    ConfigModule,
     AuthModule,
     AgreementsModule,
     EsignModule,

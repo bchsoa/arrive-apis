@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 import { DocusignService, CreateEnvelopeOptions } from './docusign.service';
 import * as docusign from 'docusign-esign';
 
@@ -53,17 +53,17 @@ describe('DocusignService', () => {
   let capturedViewRequest: any;
 
   const createMockConfigService = (overrides: Record<string, any> = {}) => ({
-    get: jest.fn().mockImplementation((key: string) => {
-      const defaults: Record<string, any> = {
-        'esign.docusign.authServer': 'https://account-d.docusign.com',
-        'esign.docusign.integrationKey': 'test-integration-key',
-        'esign.docusign.userId': 'test-user-id',
-        'esign.docusign.privateKeyBase64':
-          Buffer.from('test-private-key').toString('base64'),
-        'esign.docusign.scopes': ['signature', 'impersonation'],
-        ...overrides,
-      };
-      return defaults[key];
+    getDocuSignConfig: jest.fn().mockReturnValue({
+      integrationKey: 'test-integration-key',
+      userId: 'test-user-id',
+      authServer: 'https://account-d.docusign.com',
+      apiHost: 'https://demo.docusign.net',
+      apiVersion: 'v2/',
+      scopes: ['signature', 'impersonation'],
+      redirectUri: 'http://localhost:3000',
+      privateKeyBase64: Buffer.from('test-private-key').toString('base64'),
+      baaTemplateId: 'test-template-id',
+      ...overrides,
     }),
   });
 
@@ -166,18 +166,9 @@ describe('DocusignService', () => {
 
       it('should use production DocuSign apps domain when authServer is account.docusign.com', async () => {
         // Arrange - reconfigure for production
-        mockConfigService.get.mockImplementation((key: string) => {
-          if (key === 'esign.docusign.authServer') {
-            return 'https://account.docusign.com';
-          }
-          if (key === 'esign.docusign.privateKeyBase64') {
-            return Buffer.from('test-private-key').toString('base64');
-          }
-          if (key === 'esign.docusign.scopes') {
-            return ['signature', 'impersonation'];
-          }
-          return 'test-value';
-        });
+        mockConfigService = createMockConfigService({
+          authServer: 'https://account.docusign.com',
+        }) as unknown as jest.Mocked<ConfigService>;
 
         // Recreate service with new config
         const module: TestingModule = await Test.createTestingModule({
@@ -241,18 +232,9 @@ describe('DocusignService', () => {
 
       it('should default to demo when authServer is not configured', async () => {
         // Arrange - no authServer configured
-        mockConfigService.get.mockImplementation((key: string) => {
-          if (key === 'esign.docusign.authServer') {
-            return undefined; // Not configured
-          }
-          if (key === 'esign.docusign.privateKeyBase64') {
-            return Buffer.from('test-private-key').toString('base64');
-          }
-          if (key === 'esign.docusign.scopes') {
-            return ['signature', 'impersonation'];
-          }
-          return 'test-value';
-        });
+        mockConfigService = createMockConfigService({
+          authServer: undefined, // Not configured
+        }) as unknown as jest.Mocked<ConfigService>;
 
         // Recreate service
         const module: TestingModule = await Test.createTestingModule({

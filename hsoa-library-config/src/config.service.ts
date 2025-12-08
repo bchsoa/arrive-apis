@@ -1,27 +1,172 @@
-import defaultConfig from './environments/default';
+import { Injectable } from '@nestjs/common';
+import { ConfigLoader } from './loaders/config-loader';
+import {
+  GlobalConfig,
+  CognitoConfig,
+  CognitoSchema,
+} from './schemas/global.schema';
+import {
+  DatabaseConfig,
+  DatabaseConfigSchema,
+} from './schemas/database.schema';
+import {
+  DocuSignConfig,
+  DocuSignConfigSchema,
+} from './schemas/docusign.schema';
+import { EnvLoader } from './loaders/env-loader';
+import { ConfigValidator } from './validation/config-validator';
 
-type ServiceName = keyof typeof defaultConfig.services;
-
+@Injectable()
 export class ConfigService {
-  private readonly config = defaultConfig;
+  private readonly globalConfig: GlobalConfig;
+  private cognitoConfig?: CognitoConfig;
 
-  getServiceUrl(name: ServiceName): string {
-    return this.config.services[name].url;
+  constructor() {
+    this.globalConfig = ConfigLoader.loadGlobalConfig();
   }
 
-  getServicePort(name: ServiceName): number {
-    return this.config.services[name].port;
+  /**
+   * Get global configuration
+   */
+  getGlobal(): GlobalConfig {
+    return this.globalConfig;
   }
 
-  getCurrentServicePort(current: ServiceName): number {
+  /**
+   * Get service URL by name
+   */
+  getServiceUrl(name: keyof GlobalConfig['services']): string {
+    return this.globalConfig.services[name].url;
+  }
+
+  /**
+   * Get service port by name
+   */
+  getServicePort(name: keyof GlobalConfig['services']): number {
+    return this.globalConfig.services[name].port;
+  }
+
+  /**
+   * Get service URL by name
+   */
+  getAppServiceUrl(name: keyof GlobalConfig['appServices']): string {
+    return this.globalConfig.appServices[name].url;
+  }
+
+  /**
+   * Get service port by name
+   */
+  getAppServicePort(name: keyof GlobalConfig['appServices']): number {
+    return this.globalConfig.appServices[name].port;
+  }
+
+  /**
+   * Get current service port (legacy method)
+   * @deprecated Use getServicePort instead
+   */
+  getCurrentServicePort(current: keyof GlobalConfig['services']): number {
     return this.getServicePort(current);
   }
 
+  /**
+   * Get Cognito configuration (lazy-loaded)
+   * Only validates Cognito env vars when this method is called
+   */
+  getCognito(): CognitoConfig {
+    // Return cached config if already loaded
+    if (this.cognitoConfig) {
+      return this.cognitoConfig;
+    }
+
+    // Lazy load Cognito configuration
+    const cognitoUserPoolId = EnvLoader.getString('COGNITO_USER_POOL_ID');
+    const cognitoRegion = EnvLoader.getString('COGNITO_REGION');
+
+    const rawConfig = {
+      userPoolId: cognitoUserPoolId,
+      clientId: EnvLoader.getString('COGNITO_APP_CLIENT_ID'),
+      region: cognitoRegion,
+      authority: `https://cognito-idp.${cognitoRegion}.amazonaws.com/${cognitoUserPoolId}`,
+    };
+
+    // Validate and cache the result
+    this.cognitoConfig = ConfigValidator.validateOrExit(
+      CognitoSchema,
+      rawConfig as unknown,
+      'Cognito',
+    );
+
+    return this.cognitoConfig;
+  }
+
+  /**
+   * Get environment
+   */
+  getEnvironment() {
+    return this.globalConfig.environment;
+  }
+
+  /**
+   * Load and validate database configuration
+   */
+  getDatabaseConfig(serviceName: string): DatabaseConfig {
+    const rawConfig = {
+      host: EnvLoader.getString('DATABASE_HOST', 'localhost'),
+      port: EnvLoader.parseInt('DATABASE_PORT', 5432),
+      name: EnvLoader.getString('DATABASE_NAME', 'hsoa_db'),
+      schema: EnvLoader.getString('DATABASE_SCHEMA'),
+      user: EnvLoader.getString('DATABASE_USER', 'admin'),
+      password: EnvLoader.getString('DATABASE_PASSWORD', 'admin'),
+      ssl: EnvLoader.parseBoolean('DATABASE_SSL', false),
+      synchronize: EnvLoader.parseBoolean('DATABASE_SYNCHRONIZE', false),
+      logging: EnvLoader.parseBoolean('DATABASE_LOGGING', false),
+    };
+
+    return ConfigValidator.validateOrExit(
+      DatabaseConfigSchema,
+      rawConfig as unknown,
+      serviceName,
+    );
+  }
+
+  /**
+   * Load and validate DocuSign configuration
+   */
+  getDocuSignConfig(serviceName: string): DocuSignConfig {
+    const rawConfig = {
+      integrationKey: EnvLoader.getString('DOCUSIGN_INTEGRATION_KEY'),
+      userId: EnvLoader.getString('DOCUSIGN_USER_ID'),
+      authServer: EnvLoader.getString('DOCUSIGN_AUTH_SERVER'),
+      apiHost: EnvLoader.getString('DOCUSIGN_API_HOST'),
+      apiVersion: EnvLoader.getString('DOCUSIGN_API_VERSION', 'v2/'),
+      scopes: EnvLoader.getArray('DOCUSIGN_SCOPES', [
+        'signature',
+        'impersonation',
+      ]),
+      redirectUri: EnvLoader.getString(
+        'DOCUSIGN_REDIRECT_URI',
+        'http://localhost:3000',
+      ),
+      privateKeyBase64: EnvLoader.getString('DOCUSIGN_PRIVATE_KEY_BASE64'),
+      baaTemplateId: EnvLoader.getString('DOCUSIGN_BAA_TEMPLATE_ID'),
+    };
+
+    return ConfigValidator.validateOrExit(
+      DocuSignConfigSchema,
+      rawConfig as unknown,
+      serviceName,
+    );
+  }
+
+  /**
+   * Generic get method for backward compatibility
+   * @deprecated Use specific getters instead
+   */
   get<T>(path: string): T | undefined {
     /* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access */
     return path
       .split('.')
-      .reduce((obj: any, key) => obj?.[key], this.config) as T;
+      .reduce((obj: any, key) => obj?.[key], this.globalConfig) as T;
     /* eslint-enable @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access */
   }
 }

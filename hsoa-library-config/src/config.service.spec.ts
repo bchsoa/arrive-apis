@@ -1,0 +1,338 @@
+import { ConfigService } from './config.service';
+
+describe('ConfigService', () => {
+  let originalEnv: NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    // Save original environment
+    originalEnv = { ...process.env };
+
+    // Set up required test environment variables
+    process.env.COGNITO_USER_POOL_ID = 'test-pool-id';
+    process.env.COGNITO_APP_CLIENT_ID = 'test-client-id';
+    process.env.COGNITO_REGION = 'us-east-1';
+    process.env.NODE_ENV = 'development';
+  });
+
+  afterEach(() => {
+    // Restore original environment
+    process.env = originalEnv;
+  });
+
+  describe('constructor', () => {
+    it('should create an instance with valid environment variables', () => {
+      const service = new ConfigService();
+      expect(service).toBeDefined();
+    });
+
+    it('should not throw error when Cognito variables are missing (lazy-loading)', () => {
+      delete process.env.COGNITO_USER_POOL_ID;
+
+      // Constructor should not throw - Cognito is lazy-loaded
+      expect(() => new ConfigService()).not.toThrow();
+    });
+  });
+
+  describe('getGlobal', () => {
+    it('should return complete global configuration', () => {
+      const service = new ConfigService();
+      const globalConfig = service.getGlobal();
+
+      expect(globalConfig).toBeDefined();
+      expect(globalConfig.services).toBeDefined();
+      expect(globalConfig.environment).toBe('development');
+      // Cognito is no longer in global config (lazy-loaded via getCognito())
+    });
+
+    it('should have all required services', () => {
+      const service = new ConfigService();
+      const globalConfig = service.getGlobal();
+
+      expect(globalConfig.services.arrive).toBeDefined();
+      expect(globalConfig.services.auth).toBeDefined();
+      expect(globalConfig.services.brokerage).toBeDefined();
+      expect(globalConfig.services.consumer).toBeDefined();
+      expect(globalConfig.services.messaging).toBeDefined();
+      expect(globalConfig.services.documents).toBeDefined();
+    });
+
+    it('should have all required app services', () => {
+      const service = new ConfigService();
+      const globalConfig = service.getGlobal();
+
+      expect(globalConfig.appServices).toBeDefined();
+      expect(globalConfig.appServices.agent).toBeDefined();
+      expect(globalConfig.appServices.buyer).toBeDefined();
+    });
+  });
+
+  describe('getServiceUrl', () => {
+    it('should return service URL with default value', () => {
+      const service = new ConfigService();
+      const url = service.getServiceUrl('arrive');
+
+      expect(url).toBe('http://localhost:3000');
+    });
+
+    it('should return service URL from environment variable', () => {
+      process.env.BROKERAGE_SERVICE_URL = 'http://brokerage.example.com';
+      const service = new ConfigService();
+      const url = service.getServiceUrl('brokerage');
+
+      expect(url).toBe('http://brokerage.example.com');
+    });
+  });
+
+  describe('getServicePort', () => {
+    it('should return service port with default value', () => {
+      const service = new ConfigService();
+      const port = service.getServicePort('arrive');
+
+      expect(port).toBe(3000);
+    });
+
+    it('should return service port from environment variable', () => {
+      process.env.BROKERAGE_SERVICE_PORT = '3100';
+      const service = new ConfigService();
+      const port = service.getServicePort('brokerage');
+
+      expect(port).toBe(3100);
+    });
+
+    it('should throw error for invalid port format', () => {
+      process.env.ARRIVE_SERVICE_PORT = 'invalid';
+
+      expect(() => new ConfigService()).toThrow(/must be a valid integer/);
+    });
+  });
+
+  describe('getAppServiceUrl', () => {
+    it('should return app service URL with default value', () => {
+      const service = new ConfigService();
+      const url = service.getAppServiceUrl('agent');
+
+      expect(url).toBe('http://localhost:5173');
+    });
+
+    it('should return app service URL from environment variable', () => {
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+      const url = service.getAppServiceUrl('buyer');
+
+      expect(url).toBe('http://buyer.example.com');
+    });
+  });
+
+  describe('getAppServicePort', () => {
+    it('should return app service port with default value', () => {
+      const service = new ConfigService();
+      const port = service.getAppServicePort('buyer');
+
+      expect(port).toBe(5174);
+    });
+
+    it('should return app service port from environment variable', () => {
+      process.env.AGENT_APP_PORT = '8080';
+      const service = new ConfigService();
+      const port = service.getAppServicePort('agent');
+
+      expect(port).toBe(8080);
+    });
+
+    it('should throw error for invalid port format', () => {
+      process.env.AGENT_APP_PORT = 'invalid';
+
+      expect(() => new ConfigService()).toThrow(/must be a valid integer/);
+    });
+  });
+
+  describe('getCognito', () => {
+    it('should return Cognito configuration', () => {
+      const service = new ConfigService();
+      const cognito = service.getCognito();
+
+      expect(cognito.userPoolId).toBe('test-pool-id');
+      expect(cognito.clientId).toBe('test-client-id');
+      expect(cognito.region).toBe('us-east-1');
+      expect(cognito.authority).toBe(
+        'https://cognito-idp.us-east-1.amazonaws.com/test-pool-id',
+      );
+    });
+
+    it('should construct authority URL correctly', () => {
+      process.env.COGNITO_REGION = 'eu-west-1';
+      process.env.COGNITO_USER_POOL_ID = 'eu-pool-123';
+      const service = new ConfigService();
+      const cognito = service.getCognito();
+
+      expect(cognito.authority).toBe(
+        'https://cognito-idp.eu-west-1.amazonaws.com/eu-pool-123',
+      );
+    });
+  });
+
+  describe('getEnvironment', () => {
+    it('should return development environment by default', () => {
+      const service = new ConfigService();
+      const env = service.getEnvironment();
+
+      expect(env).toBe('development');
+    });
+
+    it('should return production environment when set', () => {
+      process.env.NODE_ENV = 'production';
+      const service = new ConfigService();
+      const env = service.getEnvironment();
+
+      expect(env).toBe('production');
+    });
+  });
+
+  describe('getDatabaseConfig', () => {
+    it('should return validated database configuration with defaults', () => {
+      process.env.DATABASE_SCHEMA = 'test_schema';
+      const service = new ConfigService();
+      const dbConfig = service.getDatabaseConfig('test-service');
+
+      expect(dbConfig.host).toBe('localhost');
+      expect(dbConfig.port).toBe(5432);
+      expect(dbConfig.name).toBe('hsoa_db');
+      expect(dbConfig.schema).toBe('test_schema');
+      expect(dbConfig.user).toBe('admin');
+      expect(dbConfig.password).toBe('admin');
+      expect(dbConfig.ssl).toBe(false);
+      expect(dbConfig.synchronize).toBe(false);
+      expect(dbConfig.logging).toBe(false);
+    });
+
+    it('should return database configuration from environment variables', () => {
+      process.env.DATABASE_HOST = 'db.example.com';
+      process.env.DATABASE_PORT = '5433';
+      process.env.DATABASE_NAME = 'production_db';
+      process.env.DATABASE_SCHEMA = 'brokerage';
+      process.env.DATABASE_USER = 'dbuser';
+      process.env.DATABASE_PASSWORD = 'dbpass';
+      process.env.DATABASE_SSL = 'true';
+      process.env.DATABASE_SYNCHRONIZE = 'true';
+      process.env.DATABASE_LOGGING = 'true';
+
+      const service = new ConfigService();
+      const dbConfig = service.getDatabaseConfig('brokerage');
+
+      expect(dbConfig.host).toBe('db.example.com');
+      expect(dbConfig.port).toBe(5433);
+      expect(dbConfig.name).toBe('production_db');
+      expect(dbConfig.schema).toBe('brokerage');
+      expect(dbConfig.user).toBe('dbuser');
+      expect(dbConfig.password).toBe('dbpass');
+      expect(dbConfig.ssl).toBe(true);
+      expect(dbConfig.synchronize).toBe(true);
+      expect(dbConfig.logging).toBe(true);
+    });
+
+    it('should throw error when schema is missing', () => {
+      const service = new ConfigService();
+
+      expect(() => service.getDatabaseConfig('test-service')).toThrow(
+        'Environment variable DATABASE_SCHEMA is required',
+      );
+    });
+  });
+
+  describe('getDocuSignConfig', () => {
+    beforeEach(() => {
+      process.env.DOCUSIGN_INTEGRATION_KEY = 'test-integration-key';
+      process.env.DOCUSIGN_USER_ID = 'test-user-id';
+      process.env.DOCUSIGN_AUTH_SERVER = 'https://account-d.docusign.com';
+      process.env.DOCUSIGN_API_HOST = 'https://demo.docusign.net';
+      process.env.DOCUSIGN_PRIVATE_KEY_BASE64 = 'dGVzdC1rZXk='; // base64 "test-key"
+      process.env.DOCUSIGN_BAA_TEMPLATE_ID = 'template-123';
+    });
+
+    it('should return validated DocuSign configuration with defaults', () => {
+      const service = new ConfigService();
+      const docusignConfig = service.getDocuSignConfig('arrive');
+
+      expect(docusignConfig.integrationKey).toBe('test-integration-key');
+      expect(docusignConfig.userId).toBe('test-user-id');
+      expect(docusignConfig.authServer).toBe('https://account-d.docusign.com');
+      expect(docusignConfig.apiHost).toBe('https://demo.docusign.net');
+      expect(docusignConfig.apiVersion).toBe('v2/');
+      expect(docusignConfig.scopes).toEqual(['signature', 'impersonation']);
+      expect(docusignConfig.redirectUri).toBe('http://localhost:3000');
+      expect(docusignConfig.privateKeyBase64).toBe('dGVzdC1rZXk=');
+      expect(docusignConfig.baaTemplateId).toBe('template-123');
+    });
+
+    it('should return DocuSign configuration from environment variables', () => {
+      process.env.DOCUSIGN_API_VERSION = 'v3/';
+      process.env.DOCUSIGN_SCOPES = 'signature,impersonation,extended';
+      process.env.DOCUSIGN_REDIRECT_URI = 'https://app.example.com/callback';
+
+      const service = new ConfigService();
+      const docusignConfig = service.getDocuSignConfig('arrive');
+
+      expect(docusignConfig.apiVersion).toBe('v3/');
+      expect(docusignConfig.scopes).toEqual([
+        'signature',
+        'impersonation',
+        'extended',
+      ]);
+      expect(docusignConfig.redirectUri).toBe(
+        'https://app.example.com/callback',
+      );
+    });
+
+    it('should throw error when required field is missing', () => {
+      delete process.env.DOCUSIGN_INTEGRATION_KEY;
+      const service = new ConfigService();
+
+      expect(() => service.getDocuSignConfig('arrive')).toThrow(
+        'Environment variable DOCUSIGN_INTEGRATION_KEY is required',
+      );
+    });
+
+    it('should exit process for invalid URL format', () => {
+      process.env.DOCUSIGN_AUTH_SERVER = 'not-a-url';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getDocuSignConfig('arrive')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleError.mockRestore();
+    });
+  });
+
+  describe('get (legacy method)', () => {
+    it('should return nested configuration value', () => {
+      const service = new ConfigService();
+      const value = service.get<string>('services.arrive.url');
+
+      expect(value).toBe('http://localhost:3000');
+    });
+
+    it('should return undefined for non-existent path', () => {
+      const service = new ConfigService();
+      const value = service.get('nonexistent.path');
+
+      expect(value).toBeUndefined();
+    });
+
+    it('should handle deep nested paths', () => {
+      const service = new ConfigService();
+      const value = service.get<string>('services.arrive.url');
+
+      expect(value).toBe('http://localhost:3000');
+    });
+  });
+});

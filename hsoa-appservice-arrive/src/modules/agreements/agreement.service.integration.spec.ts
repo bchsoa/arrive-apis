@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
@@ -102,11 +102,16 @@ describe('AgreementService Integration Tests', () => {
     } as any;
 
     mockConfigService = {
-      get: jest.fn().mockImplementation((key: string) => {
-        if (key === 'esign.docusign.baaTemplateId') {
-          return 'test-template-id';
-        }
-        return null;
+      getDocuSignConfig: jest.fn().mockReturnValue({
+        integrationKey: 'test-integration-key',
+        userId: 'test-user-id',
+        authServer: 'https://account-d.docusign.com',
+        apiHost: 'https://demo.docusign.net',
+        apiVersion: 'v2/',
+        scopes: ['signature', 'impersonation'],
+        redirectUri: 'http://localhost:3000',
+        privateKeyBase64: 'test-private-key',
+        baaTemplateId: 'test-template-id',
       }),
     } as any;
 
@@ -985,7 +990,7 @@ describe('AgreementService Integration Tests', () => {
           email: 'buyer@example.com',
           firstName: 'John',
           lastName: 'Doe',
-        },
+        } as any,
       });
 
       // Mock transaction with existing envelope
@@ -993,7 +998,7 @@ describe('AgreementService Integration Tests', () => {
         transaction: {
           id: transactionId,
           envelopeId: existingEnvelopeId,
-        },
+        } as any,
       });
 
       const sessionResponse = {
@@ -1041,7 +1046,7 @@ describe('AgreementService Integration Tests', () => {
           email: 'buyer@example.com',
           firstName: 'John',
           lastName: 'Doe',
-        },
+        } as any,
       });
 
       // Mock transaction without envelope
@@ -1049,7 +1054,7 @@ describe('AgreementService Integration Tests', () => {
         transaction: {
           id: transactionId,
           envelopeId: null,
-        },
+        } as any,
       });
 
       await expect(

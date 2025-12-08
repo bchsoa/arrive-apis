@@ -56,6 +56,9 @@ catalogs:
     uuidv7:
       specifier: ^1.0.2
       version: 1.0.2
+    zod:
+      specifier: ^3.22.4
+      version: 3.25.76
   dev:
     '@eslint/eslintrc':
       specifier: ^3.2.0
@@ -816,6 +819,9 @@ importers:
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons
+      '@hsoa/hsoa-library-config':
+        specifier: workspace:*
+        version: link:../hsoa-library-config
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1197,12 +1203,18 @@ importers:
       '@nestjs/platform-express':
         specifier: ^11.0.1
         version: 11.1.8(@nestjs/common@11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.1.8)
+      dotenv:
+        specifier: catalog:microservice
+        version: 17.2.3
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
       rxjs:
         specifier: ^7.8.1
         version: 7.8.2
+      zod:
+        specifier: catalog:default
+        version: 3.25.76
     devDependencies:
       '@eslint/eslintrc':
         specifier: ^3.2.0
@@ -1285,6 +1297,9 @@ importers:
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons
+      '@hsoa/hsoa-library-config':
+        specifier: workspace:*
+        version: link:../hsoa-library-config
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1415,6 +1430,9 @@ importers:
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons
+      '@hsoa/hsoa-library-config':
+        specifier: workspace:*
+        version: link:../hsoa-library-config
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1539,6 +1557,9 @@ importers:
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons
+      '@hsoa/hsoa-library-config':
+        specifier: workspace:*
+        version: link:../hsoa-library-config
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -1660,6 +1681,9 @@ importers:
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons
+      '@hsoa/hsoa-library-config':
+        specifier: workspace:*
+        version: link:../hsoa-library-config
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.1.8(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -5527,6 +5551,9 @@ packages:
   zip-stream@6.0.1:
     resolution: {integrity: sha512-zK7YHHz4ZXpW89AHXUPbQVGKI7uvkd3hzusTdotCg1UxyaVtg0zFJSTfW/Dq5f7OBBVnq6cZIaC8Ti4hb6dtCA==}
     engines: {node: '>= 14'}
+
+  zod@3.25.76:
+    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
 
 snapshots:
 
@@ -9792,3 +9819,5 @@ snapshots:
       archiver-utils: 5.0.2
       compress-commons: 6.0.2
       readable-stream: 4.7.0
+
+  zod@3.25.76: {}

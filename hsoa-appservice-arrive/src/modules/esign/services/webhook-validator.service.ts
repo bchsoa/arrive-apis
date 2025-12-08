@@ -1,5 +1,4 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 /**
@@ -11,16 +10,17 @@ export class WebhookValidatorService {
   private readonly logger = new Logger(WebhookValidatorService.name);
   private readonly webhookSecret: string;
 
-  constructor(private readonly configService: ConfigService) {
-    const tempWebhookSecret = this.configService.get<string>(
-      'esign.webhookSecret',
-    );
+  constructor() {
+    const tempWebhookSecret = process.env.ESIGN_WEBHOOK_SECRET;
 
     if (!tempWebhookSecret) {
-      throw new Error('ESIGN_WEBHOOK_SECRET is required but not configured');
+      this.logger.warn(
+        'ESIGN_WEBHOOK_SECRET is not configured. Webhook signature validation will fail.',
+      );
+      this.webhookSecret = '';
+    } else {
+      this.webhookSecret = tempWebhookSecret;
     }
-
-    this.webhookSecret = tempWebhookSecret;
   }
 
   /**

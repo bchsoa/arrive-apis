@@ -1,5 +1,4 @@
 import { Injectable, ExecutionContext } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
 
 /**
@@ -13,13 +12,8 @@ import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
  */
 @Injectable()
 export class OptionalJwtAuthGuard extends JwtAuthGuard {
-  constructor(private configService: ConfigService) {
-    super();
-  }
-
   canActivate(context: ExecutionContext) {
-    const authDisabled =
-      this.configService.get<string>('DISABLE_AUTH') === 'true';
+    const authDisabled = process.env.DISABLE_AUTH === 'true';
 
     if (authDisabled) {
       // Auth is disabled, allow all requests
