@@ -63,7 +63,6 @@ export class EmailService {
       html: bodyHtml,
       messageCategories: messageCategories,
       partyId: request.recipient.partyId,
-      disableClickTracking: true,
     };
     return await this.sendEmail(sendPayload);
   }

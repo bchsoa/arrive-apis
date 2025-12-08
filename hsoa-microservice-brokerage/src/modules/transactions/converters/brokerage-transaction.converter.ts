@@ -26,6 +26,7 @@ export function convertBrokerageTransactionEntity(
     status: rest.status ?? null,
     isUnderContract: rest.isUnderContract ?? false,
     isActive: rest.isActive ?? true,
+    envelopeId: rest.envelopeId ?? null,
     buyerAgentId: buyerAgent?.id ?? null,
     sellerAgentId: sellerAgent?.id ?? null,
     brokerageTransactionAgreements: transactionAgreements

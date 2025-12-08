@@ -12,6 +12,13 @@ import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { BrokerageTransactionAgreementEntity } from './transaction-agreement.entity';
 import { BrokerageTransactionDocumentEntity } from './transaction-document.entity';
 
+/**
+ * NOTE: PostgreSQL truncates enum type names to 63 characters (NAMEDATALEN limit).
+ * The enum `brokerage_transaction_agreements_transaction_agreement_status_enum` (66 chars)
+ * is stored as `..._status_e` (63 chars) in the database. This causes TypeORM's
+ * `migration:generate` to detect false drift. This is cosmetic and does NOT affect
+ * runtime queries (which use enum VALUES, not type names). See ENVELOPE_LIFECYCLE_CLEANUP.md.
+ */
 @Entity('brokerage_transactions')
 export class BrokerageTransactionEntity extends BaseEntity {
   @ManyToOne(() => AgentEntity)
@@ -121,4 +128,7 @@ export class BrokerageTransactionEntity extends BaseEntity {
 
   @Column({ default: true })
   isActive?: boolean = true;
+
+  @Column({ nullable: true })
+  envelopeId?: string;
 }

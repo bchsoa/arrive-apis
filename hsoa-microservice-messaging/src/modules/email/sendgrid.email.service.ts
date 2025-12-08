@@ -1,11 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import sgMail from '@sendgrid/mail';
 import { MailDataRequired } from '@sendgrid/mail';
-import { fileTypeFromFile } from 'file-type';
 import { SendEmailRequest, SendEmailResponse } from '@hsoa/hsoa-api-messaging';
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
 import { SendGridAttachment } from '../../models/send-grid-attachment.model';
 import { randomUUID } from 'crypto';
+
+// file-type is ESM-only, use dynamic import
+async function getFileType(filePath: string) {
+  const { fileTypeFromFile } = await import('file-type');
+  return fileTypeFromFile(filePath);
+}
 
 //https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send
 
@@ -30,7 +35,7 @@ export class SendgridEmailService {
       const attachPathsArray: string[] = payload.attachmentPaths.split(';');
       for (const fullAttachmentPath of attachPathsArray) {
         if (await checkFileExistence(fullAttachmentPath)) {
-          const fileType = await fileTypeFromFile(fullAttachmentPath);
+          const fileType = await getFileType(fullAttachmentPath);
           if (fileType) {
             attachments.push({
               content: fs.readFileSync(fullAttachmentPath).toString('base64'),
@@ -72,7 +77,7 @@ export class SendgridEmailService {
       categories: messageCategoryArray,
       trackingSettings: {
         clickTracking: {
-          enable: payload.disableClickTracking !== true,
+          enable: true,
           enableText: false,
         },
         openTracking: {

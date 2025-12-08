@@ -248,6 +248,8 @@ export class TransactionsService {
       transaction.transactionType = request.transactionType;
     if (request.status !== undefined) transaction.status = request.status;
     if (request.isActive !== undefined) transaction.isActive = request.isActive;
+    if (request.envelopeId !== undefined)
+      transaction.envelopeId = request.envelopeId;
 
     await this.brokerageTransactionRepository.save(transaction);
   }

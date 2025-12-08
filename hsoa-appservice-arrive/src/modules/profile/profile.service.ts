@@ -1,4 +1,4 @@
-import { Injectable, HttpException } from '@nestjs/common';
+import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
 import { UserClient } from '@hsoa/hsoa-api-auth';
 import { AgentClient } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
@@ -17,7 +17,7 @@ export class ProfileService {
       const userResponse = await this.userClient.findBySub(userId);
 
       if (!userResponse || !userResponse.user) {
-        return null;
+        throw new NotFoundException('Profile not found');
       }
 
       const user = userResponse.user;
@@ -38,7 +38,7 @@ export class ProfileService {
         profileCompleted: !!agent,
       };
     } catch {
-      return null;
+      throw new NotFoundException('Profile not found');
     }
   }
 
@@ -73,17 +73,27 @@ export class ProfileService {
         }
       }
 
-      const agentResponse = await this.agentClient.createOrUpdate({
-        userId: request.userId,
-        companyId: request.companyId,
-        commissionPercentage: request.commissionPercentage,
-        licenseNumber: request.licenseNumber,
-        licenseState: request.licenseState,
-      });
+      // Only create/update agent record if agent-specific data is provided
+      let agentId: string | undefined;
+      if (
+        request.companyId ||
+        request.licenseNumber ||
+        request.licenseState ||
+        request.commissionPercentage
+      ) {
+        const agentResponse = await this.agentClient.createOrUpdate({
+          userId: request.userId,
+          companyId: request.companyId,
+          commissionPercentage: request.commissionPercentage,
+          licenseNumber: request.licenseNumber,
+          licenseState: request.licenseState,
+        });
+        agentId = agentResponse.id;
+      }
 
       return {
         userId: request.userId,
-        agentId: agentResponse.id,
+        agentId,
         message: 'Profile completed successfully',
       };
     } catch (error) {

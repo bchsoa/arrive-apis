@@ -11,6 +11,14 @@ export class InitiateESignRequest {
   returnUrl: string;
 
   @ApiProperty({
+    description: 'Email of the signer',
+    example: 'buyer@example.com',
+  })
+  @IsString()
+  @IsNotEmpty()
+  email: string;
+
+  @ApiProperty({
     description: 'First name of the signer',
     example: 'John',
   })
@@ -25,4 +33,12 @@ export class InitiateESignRequest {
   @IsString()
   @IsNotEmpty()
   lastName: string;
+
+  @ApiProperty({
+    description: 'Document type code',
+    example: 'BAA',
+  })
+  @IsString()
+  @IsNotEmpty()
+  documentTypeCode: string;
 }

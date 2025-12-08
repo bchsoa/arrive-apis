@@ -13,7 +13,6 @@
 export function extractKeyValuePairs(data: string): Record<string, string> {
   const pairs = data.split('+');
   const result: Record<string, string> = {};
-  console.log(result);
 
   for (const pair of pairs) {
     const [key, value] = pair.split(':');

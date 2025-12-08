@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AgreementController } from './agreement.controller';
 import { AgreementService } from './agreement.service';
-import { DocusignTemplateService } from './services/docusign-template.service';
+import { DocusignTemplateService } from '../esign/services/template.service';
 import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { InitiateESignRequest } from './models/input/initiate-esign.request';
+import { SendLinksRequest } from './models/input/send-links.request';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { User } from '@hsoa/hsoa-api-auth';
 
@@ -19,9 +21,9 @@ describe('AgreementController', () => {
     findOne: jest.fn(),
     remove: jest.fn(),
     sendLink: jest.fn(),
+    sendLinks: jest.fn(),
     initiateBuyerSigning: jest.fn(),
     initiateAgentSigning: jest.fn(),
-    createDraftPreview: jest.fn(),
     getEnvelopeDocument: jest.fn(),
   };
 
@@ -159,7 +161,7 @@ describe('AgreementController', () => {
 
         expect(validated).toBeDefined();
         expect(validated.buyer.coBuyers).toHaveLength(1);
-        expect(validated.buyer.coBuyers[0].firstName).toBe('Jane');
+        expect(validated.buyer.coBuyers![0].firstName).toBe('Jane');
       });
     });
 
@@ -425,8 +427,8 @@ describe('AgreementController', () => {
 
         expect(validated).toBeDefined();
         expect(validated.buyer.coBuyers).toHaveLength(2);
-        expect(validated.buyer.coBuyers[0].firstName).toBe('Jane');
-        expect(validated.buyer.coBuyers[1].firstName).toBe('Bob');
+        expect(validated.buyer.coBuyers![0].firstName).toBe('Jane');
+        expect(validated.buyer.coBuyers![1].firstName).toBe('Bob');
       });
 
       it('should fail when co-buyer has invalid data', async () => {
@@ -689,6 +691,48 @@ describe('AgreementController', () => {
       });
     });
 
+    describe('sendLinks()', () => {
+      it('should send links to all buyers when user is authenticated', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const transactionId = 'transaction-123';
+        const request: SendLinksRequest = {
+          deliveries: [
+            { partyId: 'party-1', sendEmail: true, sendSms: false },
+            { partyId: 'party-2', sendEmail: true, sendSms: true },
+          ],
+        };
+        mockAgreementService.sendLinks.mockResolvedValue(undefined);
+
+        await controller.sendLinks(transactionId, request);
+
+        expect(mockAgreementService.sendLinks).toHaveBeenCalledWith(
+          transactionId,
+          request.deliveries,
+        );
+        expect(mockAgreementService.sendLinks).toHaveBeenCalledTimes(1);
+      });
+
+      it('should handle empty deliveries array', async () => {
+        const mockUser = createMockUser();
+        mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+        const transactionId = 'transaction-123';
+        const request: SendLinksRequest = {
+          deliveries: [],
+        };
+        mockAgreementService.sendLinks.mockResolvedValue(undefined);
+
+        await controller.sendLinks(transactionId, request);
+
+        expect(mockAgreementService.sendLinks).toHaveBeenCalledWith(
+          transactionId,
+          [],
+        );
+      });
+    });
+
     describe('remove()', () => {
       it('should remove agreement when user is authenticated', () => {
         const mockUser = createMockUser();
@@ -712,10 +756,12 @@ describe('AgreementController', () => {
         mockAuthContextService.getEmail.mockReturnValue(mockUser.email);
 
         const agreementId = 'agreement-123';
-        const request = {
+        const request: InitiateESignRequest = {
           firstName: 'Jane',
           lastName: 'Agent',
+          email: 'agent@example.com',
           returnUrl: 'https://example.com/return',
+          documentTypeCode: 'BAA',
         };
 
         const expectedResponse = {
@@ -735,9 +781,9 @@ describe('AgreementController', () => {
         expect(result).toEqual(expectedResponse);
         expect(mockAgreementService.initiateAgentSigning).toHaveBeenCalledWith(
           agreementId,
-          'agent@example.com',
-          'Jane Agent',
           request.returnUrl,
+          request.documentTypeCode,
+          undefined, // origin header
         );
       });
     });
@@ -786,32 +832,6 @@ describe('AgreementController', () => {
         expect(result).toEqual(expectedTemplate);
         expect(mockDocusignTemplateService.getTemplate).toHaveBeenCalledWith(
           templateId,
-        );
-      });
-    });
-
-    describe('createDraftPreview()', () => {
-      it('should create draft preview when authenticated', async () => {
-        const mockUser = createMockUser();
-        mockAuthContextService.getUser.mockReturnValue(mockUser);
-
-        const request = {
-          templateId: 'template-123',
-          recipientEmail: 'buyer@example.com',
-          recipientName: 'John Doe',
-        };
-
-        const expectedResponse = { envelopeId: 'envelope-123' };
-
-        mockAgreementService.createDraftPreview.mockResolvedValue(
-          expectedResponse,
-        );
-
-        const result = await controller.createDraftPreview(request);
-
-        expect(result).toEqual(expectedResponse);
-        expect(mockAgreementService.createDraftPreview).toHaveBeenCalledWith(
-          request,
         );
       });
     });

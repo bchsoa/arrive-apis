@@ -205,4 +205,12 @@ export class UpdateBrokerageTransactionRequest {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  @ApiProperty({
+    description: 'DocuSign Envelope ID',
+    example: 'abc123-def456-ghi789',
+  })
+  @IsString()
+  @IsOptional()
+  envelopeId?: string;
 }

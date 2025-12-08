@@ -35,21 +35,27 @@ export class CompleteProfileRequest {
   @IsOptional()
   address?: string;
 
-  @ApiProperty({ description: 'Brokerage company ID' })
-  @IsNotEmpty()
+  @ApiProperty({ description: 'Brokerage company ID', required: false })
+  @IsOptional()
   @IsUUID()
-  companyId: string;
+  companyId?: string;
 
-  @ApiProperty({ description: 'License number' })
-  @IsNotEmpty()
-  licenseNumber: string;
+  @ApiProperty({ description: 'License number', required: false })
+  @IsOptional()
+  licenseNumber?: string;
 
-  @ApiProperty({ description: 'License state (2-letter code)' })
-  @IsNotEmpty()
-  licenseState: string;
+  @ApiProperty({
+    description: 'License state (2-letter code)',
+    required: false,
+  })
+  @IsOptional()
+  licenseState?: string;
 
-  @ApiProperty({ description: 'Commission percentage (e.g., 3.0 for 3%)' })
-  @IsNotEmpty()
+  @ApiProperty({
+    description: 'Commission percentage (e.g., 3.0 for 3%)',
+    required: false,
+  })
+  @IsOptional()
   @IsNumber()
-  commissionPercentage: number;
+  commissionPercentage?: number;
 }

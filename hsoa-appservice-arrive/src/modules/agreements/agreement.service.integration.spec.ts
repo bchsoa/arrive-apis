@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
-import { CreateDraftPreviewRequest } from './models/input/create-draft-preview.request';
+import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import {
   BrokerageTransactionClient,
   PartyClient,
@@ -18,8 +18,16 @@ import {
 } from '@hsoa/hsoa-api-brokerage';
 import { UserClient, User } from '@hsoa/hsoa-api-auth';
 import { EmailClient } from '@hsoa/hsoa-api-messaging';
+import {
+  DocumentTemplateClient,
+  DocumentTypeClient,
+  DocumentClient,
+  EsignDocumentClient,
+  DocumentSignerClient,
+} from '@hsoa/hsoa-api-documents';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
-import { DocusignService } from './services/docusign.service';
+import { unhash } from '@hsoa/hsoa-library-commons';
+import { DocusignService } from '../esign/services/docusign.service';
 
 describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;
@@ -30,6 +38,11 @@ describe('AgreementService Integration Tests', () => {
   let mockDocusignService: jest.Mocked<DocusignService>;
   let mockAuthContextService: jest.Mocked<AuthContextService>;
   let mockConfigService: jest.Mocked<ConfigService>;
+  let mockDocumentTemplateClient: jest.Mocked<DocumentTemplateClient>;
+  let mockDocumentTypeClient: jest.Mocked<DocumentTypeClient>;
+  let mockDocumentClient: jest.Mocked<DocumentClient>;
+  let mockEsignDocumentClient: jest.Mocked<EsignDocumentClient>;
+  let mockDocumentSignerClient: jest.Mocked<DocumentSignerClient>;
   let module: TestingModule;
 
   // Increase timeout for integration tests
@@ -74,10 +87,11 @@ describe('AgreementService Integration Tests', () => {
 
     mockDocusignService = {
       createEmbeddedSigningSession: jest.fn(),
+      createSigningSessionForEnvelope: jest.fn(),
       createResponsiveHtmlPreview: jest.fn(),
       createDraftEnvelope: jest.fn(),
-      updateDraftEnvelope: jest.fn(),
       getDocument: jest.fn(),
+      listDocuments: jest.fn(),
     } as any;
 
     mockAuthContextService = {
@@ -89,11 +103,52 @@ describe('AgreementService Integration Tests', () => {
 
     mockConfigService = {
       get: jest.fn().mockImplementation((key: string) => {
-        if (key === 'docusign.baaTemplateId') {
+        if (key === 'esign.docusign.baaTemplateId') {
           return 'test-template-id';
         }
         return null;
       }),
+    } as any;
+
+    mockDocumentTemplateClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      findByDocumentTypeCode: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockDocumentTypeClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      findByDocumentTypeCode: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockDocumentClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockEsignDocumentClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
+    } as any;
+
+    mockDocumentSignerClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
     } as any;
 
     // Create NestJS Testing Module
@@ -128,6 +183,26 @@ describe('AgreementService Integration Tests', () => {
           provide: ConfigService,
           useValue: mockConfigService,
         },
+        {
+          provide: DocumentTemplateClient,
+          useValue: mockDocumentTemplateClient,
+        },
+        {
+          provide: DocumentTypeClient,
+          useValue: mockDocumentTypeClient,
+        },
+        {
+          provide: DocumentClient,
+          useValue: mockDocumentClient,
+        },
+        {
+          provide: EsignDocumentClient,
+          useValue: mockEsignDocumentClient,
+        },
+        {
+          provide: DocumentSignerClient,
+          useValue: mockDocumentSignerClient,
+        },
       ],
     }).compile();
 
@@ -158,7 +233,7 @@ describe('AgreementService Integration Tests', () => {
       provider: 'cognito',
       username: 'testuser',
       firstName: overrides?.firstName || 'John',
-      middleName: null,
+      middleName: undefined,
       lastName: overrides?.lastName || 'Doe',
       displayName: overrides?.displayName || 'John Doe',
       email: overrides?.email || 'john.doe@example.com',
@@ -168,7 +243,7 @@ describe('AgreementService Integration Tests', () => {
       verified: true,
       enabled: true,
       ...overrides,
-    };
+    } as User;
   }
 
   function createTestTransaction(
@@ -181,31 +256,29 @@ describe('AgreementService Integration Tests', () => {
       updatedAt: new Date(),
       deleted: false,
       buyerAgentId: overrides?.buyerAgentId || 'agent-123',
-      sellerAgentId: overrides?.sellerAgentId || null,
+      sellerAgentId: overrides?.sellerAgentId || undefined,
       title: overrides?.title || '123 Main St',
-      photo: overrides?.photo || null,
-      streetDirectionPrefix: overrides?.streetDirectionPrefix || null,
+      photo: overrides?.photo || undefined,
+      streetDirectionPrefix: overrides?.streetDirectionPrefix || undefined,
       streetName: overrides?.streetName || 'Main',
       streetSuffix: overrides?.streetSuffix || 'St',
-      unitNumber: overrides?.unitNumber || null,
+      unitNumber: overrides?.unitNumber || undefined,
       city: overrides?.city || 'Wichita',
       state: overrides?.state || 'Kansas',
       postalCode: overrides?.postalCode || '67202',
-      reviewDate: overrides?.reviewDate || null,
+      reviewDate: overrides?.reviewDate || undefined,
       isUnderContract: overrides?.isUnderContract || false,
-      contractDate: overrides?.contractDate || null,
-      closedDate: overrides?.closedDate || null,
-      closedReason: overrides?.closedReason || null,
-      financingType: overrides?.financingType || null,
-      propertyType: overrides?.propertyType || null,
-      sourceSystem: overrides?.sourceSystem || 'ARRIVE',
-      transactionType: overrides?.transactionType || null,
+      contractDate: overrides?.contractDate || undefined,
+      closedDate: overrides?.closedDate || undefined,
+      closedReason: overrides?.closedReason || undefined,
+      financingType: overrides?.financingType || undefined,
+      propertyType: overrides?.propertyType || undefined,
+      sourceSystem: overrides?.sourceSystem || ('ARRIVE' as any),
+      transactionType: overrides?.transactionType || undefined,
       status: overrides?.status || TransactionStatus.PENDING,
       isActive: overrides?.isActive !== undefined ? overrides.isActive : true,
-      agreements: overrides?.agreements || [],
-      documents: overrides?.documents || [],
       ...overrides,
-    };
+    } as BrokerageTransaction;
   }
 
   function createTestParty(overrides?: Partial<Party>): Party {
@@ -238,7 +311,7 @@ describe('AgreementService Integration Tests', () => {
       postalCode: '67202',
       coBuyers: [],
       ...overrides?.buyer,
-    };
+    } as CreateBuyerRequest;
     request.startDate = overrides?.startDate || new Date('2025-01-01');
     request.endDate = overrides?.endDate || new Date('2026-01-01');
     request.state = overrides?.state || 'Kansas';
@@ -328,16 +401,23 @@ describe('AgreementService Integration Tests', () => {
         return Promise.reject(new Error('User not found'));
       });
 
-      // Mock email sending
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
-        success: true,
-      } as any);
-
       const request = createTestAgreementRequest();
       const response = await agreementService.create(request);
 
       expect(response).toBeDefined();
-      expect(response.id).toBeDefined();
+      expect(response.transactionId).toBe('new-transaction-123');
+
+      // Verify buyers array is returned with correct structure
+      expect(response.buyers).toBeDefined();
+      expect(response.buyers).toHaveLength(1);
+      expect(response.buyers[0].partyId).toBe('party-123');
+      expect(response.buyers[0].email).toBe('john.doe@example.com');
+      expect(response.buyers[0].firstName).toBe('John');
+      expect(response.buyers[0].lastName).toBe('Doe');
+      expect(response.buyers[0].isPrimary).toBe(true);
+      expect(response.buyers[0].hashedId).toBeDefined();
+      expect(typeof response.buyers[0].hashedId).toBe('string');
+      expect(response.buyers[0].hashedId.length).toBeGreaterThan(0);
 
       // Verify transaction client was called with agentId
       expect(mockTransactionClient.create).toHaveBeenCalledWith(
@@ -346,8 +426,8 @@ describe('AgreementService Integration Tests', () => {
         }),
       );
 
-      // Verify email was sent
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalled();
+      // Email is no longer sent automatically - it's a separate action via /send-links
+      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
     });
 
     it('should throw error when user is not authenticated', async () => {
@@ -401,12 +481,25 @@ describe('AgreementService Integration Tests', () => {
         } as any,
       });
       const buyerParty = createTestParty({
+        id: 'buyer-party-123',
         userId: 'buyer-user-123',
         partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-456',
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
       });
       const agentParty = createTestParty({
         userId: 'agent-user-123',
         partyType: PartyType.BUYER_AGENT,
+      });
+      const coBuyerUser = createTestUser({
+        id: 'cobuyer-user-456',
+        firstName: 'Jane',
+        lastName: 'Smith',
+        email: 'jane.smith@example.com',
+        phone: '+15035551235',
       });
 
       mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
@@ -417,13 +510,15 @@ describe('AgreementService Integration Tests', () => {
         transaction: createdTransaction,
       });
       mockPartyClient.findByTransactionId.mockResolvedValue({
-        parties: [buyerParty, agentParty],
+        parties: [buyerParty, coBuyerParty, agentParty],
       });
       mockUserClient.findOne.mockImplementation((id: string) => {
         if (id === 'buyer-user-123') {
           return Promise.resolve({ user: buyerUser });
         } else if (id === 'agent-user-123') {
           return Promise.resolve({ user: agentUser });
+        } else if (id === 'cobuyer-user-456') {
+          return Promise.resolve({ user: coBuyerUser });
         }
         return Promise.reject(new Error('User not found'));
       });
@@ -451,14 +546,40 @@ describe('AgreementService Integration Tests', () => {
               city: 'Wichita',
               state: 'Kansas',
               postalCode: '67202',
-            },
+            } as any,
           ],
-        },
+        } as any,
       });
 
       const response = await agreementService.create(request);
 
       expect(response).toBeDefined();
+      expect(response.transactionId).toBe('new-transaction-123');
+
+      // Verify buyers array contains both primary buyer and co-buyer
+      expect(response.buyers).toBeDefined();
+      expect(response.buyers).toHaveLength(2);
+
+      // Verify primary buyer
+      const primaryBuyer = response.buyers.find((b) => b.isPrimary);
+      expect(primaryBuyer).toBeDefined();
+      expect(primaryBuyer?.partyId).toBe('buyer-party-123');
+      expect(primaryBuyer?.email).toBe('john.doe@example.com');
+      expect(primaryBuyer?.firstName).toBe('John');
+      expect(primaryBuyer?.lastName).toBe('Doe');
+      expect(primaryBuyer?.hashedId).toBeDefined();
+
+      // Verify co-buyer
+      const coBuyer = response.buyers.find((b) => !b.isPrimary);
+      expect(coBuyer).toBeDefined();
+      expect(coBuyer?.partyId).toBe('cobuyer-party-456');
+      expect(coBuyer?.email).toBe('jane.smith@example.com');
+      expect(coBuyer?.firstName).toBe('Jane');
+      expect(coBuyer?.lastName).toBe('Smith');
+      expect(coBuyer?.hashedId).toBeDefined();
+
+      // Verify hashedIds are unique
+      expect(primaryBuyer?.hashedId).not.toBe(coBuyer?.hashedId);
 
       // Verify transaction was created with buyer and co-buyer parties
       expect(mockTransactionClient.create).toHaveBeenCalledWith(
@@ -484,6 +605,113 @@ describe('AgreementService Integration Tests', () => {
       await expect(agreementService.create(request)).rejects.toThrow(
         'Could not create Agreement',
       );
+    });
+
+    it('should generate hashedId using userId (not partyId)', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const createdTransaction = createTestTransaction({
+        id: 'new-transaction-123',
+      });
+      const buyerParty = createTestParty({
+        id: 'party-id-should-not-be-in-hash', // party ID
+        userId: 'buyer-user-id-should-be-in-hash', // user ID - THIS should be in the hash
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+      mockTransactionClient.create.mockResolvedValue({
+        id: createdTransaction.id,
+      });
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createdTransaction,
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+
+      const request = createTestAgreementRequest();
+      const response = await agreementService.create(request);
+
+      // Decode the hashedId and verify it contains userId, not partyId
+      const decodedHash = unhash(response.buyers[0].hashedId);
+
+      // Should contain the userId
+      expect(decodedHash).toContain('buyerId:buyer-user-id-should-be-in-hash');
+      // Should NOT contain the partyId
+      expect(decodedHash).not.toContain('party-id-should-not-be-in-hash');
+      // Should contain the transactionId
+      expect(decodedHash).toContain('transactionId:new-transaction-123');
+    });
+
+    it('should generate unique hashedIds for primary buyer and co-buyer using their userIds', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const createdTransaction = createTestTransaction({
+        id: 'transaction-abc',
+      });
+      const buyerParty = createTestParty({
+        id: 'primary-party-id',
+        userId: 'primary-buyer-user-id',
+        partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-id',
+        userId: 'cobuyer-user-id',
+        partyType: PartyType.COBUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+      mockTransactionClient.create.mockResolvedValue({
+        id: createdTransaction.id,
+      });
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createdTransaction,
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, coBuyerParty, agentParty],
+      });
+
+      const request = createTestAgreementRequest({
+        buyer: {
+          firstName: 'Primary',
+          lastName: 'Buyer',
+          email: 'primary@example.com',
+          phone: '+15035551234',
+          addressOne: '123 Main St',
+          city: 'Wichita',
+          state: 'Kansas',
+          postalCode: '67202',
+          coBuyers: [
+            {
+              firstName: 'Co',
+              lastName: 'Buyer',
+              email: 'cobuyer@example.com',
+              phone: '+15035551235',
+            } as any,
+          ],
+        } as any,
+      });
+
+      const response = await agreementService.create(request);
+
+      // Verify primary buyer hash contains their userId
+      const primaryBuyer = response.buyers.find((b) => b.isPrimary);
+      const primaryDecodedHash = unhash(primaryBuyer!.hashedId);
+      expect(primaryDecodedHash).toContain('buyerId:primary-buyer-user-id');
+      expect(primaryDecodedHash).not.toContain('primary-party-id');
+
+      // Verify co-buyer hash contains their userId
+      const coBuyer = response.buyers.find((b) => !b.isPrimary);
+      const coBuyerDecodedHash = unhash(coBuyer!.hashedId);
+      expect(coBuyerDecodedHash).toContain('buyerId:cobuyer-user-id');
+      expect(coBuyerDecodedHash).not.toContain('cobuyer-party-id');
     });
   });
 
@@ -661,6 +889,79 @@ describe('AgreementService Integration Tests', () => {
         'Buyer agent not found',
       );
     });
+
+    it('should return agreement for co-buyer using COBUYER party type', async () => {
+      const transaction = createTestTransaction();
+      const coBuyerUser = createTestUser({ id: 'cobuyer-user-456' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+
+      // Primary buyer and co-buyer with different userIds
+      const primaryBuyerParty = createTestParty({
+        id: 'primary-party-id',
+        userId: 'primary-buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-id',
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({ transaction });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [primaryBuyerParty, coBuyerParty, agentParty],
+      });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: coBuyerUser })
+        .mockResolvedValueOnce({ user: agentUser });
+
+      // Hash with co-buyer's userId
+      const hashedId = Buffer.from(
+        'buyerId:cobuyer-user-456+transactionId:transaction-123',
+      ).toString('base64');
+
+      const response = await agreementService.findOne(hashedId);
+
+      expect(response).toBeDefined();
+      expect(response.buyer).toBeDefined();
+      // Verify we fetched the co-buyer user, not the primary buyer
+      expect(mockUserClient.findOne).toHaveBeenCalledWith('cobuyer-user-456');
+    });
+
+    it('should reject when userId in hash does not match any party', async () => {
+      const transaction = createTestTransaction();
+      const primaryBuyerParty = createTestParty({
+        id: 'primary-party-id',
+        userId: 'primary-buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({ transaction });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [primaryBuyerParty, agentParty],
+      });
+
+      // Hash has a userId that doesn't exist in the parties
+      const hashedId = Buffer.from(
+        'buyerId:non-existent-user-id+transactionId:transaction-123',
+      ).toString('base64');
+
+      await expect(agreementService.findOne(hashedId)).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(agreementService.findOne(hashedId)).rejects.toThrow(
+        'Buyer party not found',
+      );
+    });
   });
 
   // ============================================================================
@@ -668,121 +969,583 @@ describe('AgreementService Integration Tests', () => {
   // ============================================================================
 
   describe('initiateBuyerSigning()', () => {
-    it('should initiate buyer signing session', async () => {
+    it('should initiate buyer signing session using existing envelope', async () => {
+      const buyerId = 'buyer-user-123';
+      const transactionId = 'transaction-456';
+      const existingEnvelopeId = 'existing-envelope-789';
+      // Hash format: buyerId:xxx+transactionId:xxx encoded in base64
+      const hash = Buffer.from(
+        `buyerId:${buyerId}+transactionId:${transactionId}`,
+      ).toString('base64');
+
+      // Mock buyer lookup
+      mockUserClient.findOne.mockResolvedValue({
+        user: {
+          id: buyerId,
+          email: 'buyer@example.com',
+          firstName: 'John',
+          lastName: 'Doe',
+        },
+      });
+
+      // Mock transaction with existing envelope
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: {
+          id: transactionId,
+          envelopeId: existingEnvelopeId,
+        },
+      });
+
       const sessionResponse = {
-        url: 'https://docusign.com/session/abc123',
-        sessionId: 'session-123',
+        signingUrl: 'https://docusign.com/session/abc123',
+        expiresAt: new Date(),
       };
 
-      mockDocusignService.createEmbeddedSigningSession.mockResolvedValue(
+      mockDocusignService.createSigningSessionForEnvelope.mockResolvedValue(
         sessionResponse,
       );
 
       const result = await agreementService.initiateBuyerSigning(
-        'agreement-123',
-        'buyer@example.com',
-        'John',
-        'Doe',
+        hash,
         'https://example.com/return',
       );
 
-      expect(result).toEqual(sessionResponse);
+      expect(result).toEqual({
+        signingUrl: sessionResponse.signingUrl,
+        envelopeId: existingEnvelopeId,
+        expiresAt: sessionResponse.expiresAt,
+      });
       expect(
-        mockDocusignService.createEmbeddedSigningSession,
+        mockDocusignService.createSigningSessionForEnvelope,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          templateId: 'test-template-id',
-          roleName: 'Buyer 1',
+          envelopeId: existingEnvelopeId,
           signerEmail: 'buyer@example.com',
           signerName: 'John Doe',
+          signerClientUserId: `buyer-${buyerId}`,
         }),
       );
+    });
+
+    it('should throw error if transaction has no envelope', async () => {
+      const buyerId = 'buyer-user-no-env';
+      const transactionId = 'transaction-no-envelope';
+      const hash = Buffer.from(
+        `buyerId:${buyerId}+transactionId:${transactionId}`,
+      ).toString('base64');
+
+      // Mock buyer lookup
+      mockUserClient.findOne.mockResolvedValue({
+        user: {
+          id: buyerId,
+          email: 'buyer@example.com',
+          firstName: 'John',
+          lastName: 'Doe',
+        },
+      });
+
+      // Mock transaction without envelope
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: {
+          id: transactionId,
+          envelopeId: null,
+        },
+      });
+
+      await expect(
+        agreementService.initiateBuyerSigning(
+          hash,
+          'https://example.com/return',
+        ),
+      ).rejects.toThrow('has no envelope');
+    });
+
+    it('should throw error for invalid hash', async () => {
+      await expect(
+        agreementService.initiateBuyerSigning(
+          'invalid-hash',
+          'https://example.com/return',
+        ),
+      ).rejects.toThrow('Invalid or malformed agreement hash');
     });
   });
 
   describe('initiateAgentSigning()', () => {
-    it('should initiate agent signing session', async () => {
+    it('should initiate agent signing session using existing envelope', async () => {
+      const mockUser = createTestUser({
+        id: 'agent-user-id',
+        firstName: 'Jane',
+        lastName: 'Agent',
+        email: 'agent@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+      // agreementId is the transactionId (UUID) as returned by findAll()
+      const transactionId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
+      const existingEnvelopeId = 'existing-envelope-123';
+
+      // Mock transaction with existing envelope
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: {
+          id: transactionId,
+          envelopeId: existingEnvelopeId,
+        },
+      } as any);
+
       const sessionResponse = {
-        url: 'https://docusign.com/session/xyz789',
-        sessionId: 'session-456',
+        signingUrl: 'https://docusign.com/session/xyz789',
+        expiresAt: new Date(),
       };
 
-      mockDocusignService.createEmbeddedSigningSession.mockResolvedValue(
-        sessionResponse,
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'auto-generated-uuid',
+          documentTypeCode: 'BAA',
+          documentTypeName: 'Buyer Agency Agreement',
+          documentTypeDescription: 'Test description',
+          businessType: 'BROKERAGE',
+          multipleAllowed: false,
+          clientVisible: true,
+          eSignEnabled: true,
+          enabled: true,
+        },
+      } as any);
+
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'auto-generated-uuid',
+          templateCode: 'test-template-id',
+          templateName: 'BAA Template',
+          documentTypeCode: 'BAA',
+          templateProviderCode: 'DOCUSIGN',
+          templateVersion: 1,
+          enabled: true,
+        },
+      } as any);
+
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'auto-generated-uuid',
+      } as any);
+
+      mockDocusignService.createSigningSessionForEnvelope.mockResolvedValue(
+        sessionResponse as any,
       );
 
       const result = await agreementService.initiateAgentSigning(
-        'agreement-123',
-        'agent@example.com',
-        'Jane Agent',
+        transactionId,
         'https://example.com/return',
+        'BAA',
       );
 
-      expect(result).toEqual(sessionResponse);
+      expect(result).toEqual({
+        signingUrl: sessionResponse.signingUrl,
+        envelopeId: existingEnvelopeId,
+        expiresAt: sessionResponse.expiresAt,
+      });
+      expect(mockTransactionClient.findOne).toHaveBeenCalledWith(transactionId);
       expect(
-        mockDocusignService.createEmbeddedSigningSession,
+        mockDocumentTypeClient.findByDocumentTypeCode,
+      ).toHaveBeenCalledWith('BAA');
+      expect(
+        mockDocumentTemplateClient.findByDocumentTypeCode,
+      ).toHaveBeenCalledWith('BAA');
+      expect(mockDocumentClient.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          documentName: 'Buyer Agency Agreement',
+          businessTransactionId: transactionId,
+          status: 'CREATED',
+        }),
+      );
+      // Should use existing envelope, not create new one
+      expect(
+        mockDocusignService.createSigningSessionForEnvelope,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          templateId: 'test-template-id',
-          roleName: 'Agent',
+          envelopeId: existingEnvelopeId,
           signerEmail: 'agent@example.com',
           signerName: 'Jane Agent',
         }),
       );
+      expect(
+        mockDocusignService.createEmbeddedSigningSession,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('should throw error if transaction has no envelope', async () => {
+      const mockUser = createTestUser({
+        id: 'agent-user-id',
+        firstName: 'Jane',
+        lastName: 'Agent',
+        email: 'agent@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(mockUser);
+
+      const transactionId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
+
+      // Mock transaction WITHOUT envelope
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: {
+          id: transactionId,
+          envelopeId: null,
+        },
+      } as any);
+
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BAA',
+        ),
+      ).rejects.toThrow('has no envelope');
     });
   });
 
-  describe('createDraftPreview()', () => {
-    it('should create new draft envelope', async () => {
-      mockDocusignService.createDraftEnvelope.mockResolvedValue('envelope-123');
+  // ============================================================================
+  // Tests: sendLinks()
+  // ============================================================================
 
-      const request: CreateDraftPreviewRequest = {
-        buyerName: 'John',
+  describe('sendLinks()', () => {
+    const transactionId = 'test-transaction-123';
+
+    it('should send emails to all buyers with unique URLs', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-456',
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
         lastName: 'Doe',
-        buyerEmail: 'john.doe@example.com',
-      };
+        email: 'john.doe@example.com',
+      });
+      const coBuyerUser = createTestUser({
+        id: 'cobuyer-user-456',
+        firstName: 'Jane',
+        lastName: 'Smith',
+        email: 'jane.smith@example.com',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+      });
 
-      const result = await agreementService.createDraftPreview(request);
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, coBuyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'cobuyer-user-456')
+          return Promise.resolve({ user: coBuyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
 
-      expect(result.envelopeId).toBe('envelope-123');
-      expect(mockDocusignService.createDraftEnvelope).toHaveBeenCalled();
-    });
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+        { partyId: 'cobuyer-party-456', sendEmail: true, sendSms: false },
+      ];
 
-    it('should reuse existing envelope when data unchanged', async () => {
-      const request: CreateDraftPreviewRequest = {
-        buyerName: 'John',
-        lastName: 'Doe',
-        buyerEmail: 'john.doe@example.com',
-        existingEnvelopeId: 'existing-envelope-123',
-        dataChanged: false,
-      };
+      await agreementService.sendLinks(transactionId, deliveries);
 
-      const result = await agreementService.createDraftPreview(request);
+      // Verify email was sent to both buyers
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(2);
 
-      expect(result.envelopeId).toBe('existing-envelope-123');
-      expect(mockDocusignService.createDraftEnvelope).not.toHaveBeenCalled();
-      expect(mockDocusignService.updateDraftEnvelope).not.toHaveBeenCalled();
-    });
-
-    it('should update existing envelope when data changed', async () => {
-      mockDocusignService.updateDraftEnvelope.mockResolvedValue(undefined);
-
-      const request: CreateDraftPreviewRequest = {
-        buyerName: 'John',
-        lastName: 'Doe',
-        buyerEmail: 'john.doe@example.com',
-        existingEnvelopeId: 'existing-envelope-123',
-        dataChanged: true,
-      };
-
-      const result = await agreementService.createDraftPreview(request);
-
-      expect(result.envelopeId).toBe('existing-envelope-123');
-      expect(mockDocusignService.updateDraftEnvelope).toHaveBeenCalledWith(
-        'existing-envelope-123',
-        'John Doe',
-        'john.doe@example.com',
+      // Verify first call was for primary buyer
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          recipient: expect.objectContaining({
+            emailAddress: 'john.doe@example.com',
+          }),
+        }),
       );
+
+      // Verify second call was for co-buyer
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          recipient: expect.objectContaining({
+            emailAddress: 'jane.smith@example.com',
+          }),
+        }),
+      );
+    });
+
+    it('should skip email when sendEmail is false', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        email: 'john.doe@example.com',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        email: 'agent@example.com',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: false, sendSms: false },
+      ];
+
+      await agreementService.sendLinks(transactionId, deliveries);
+
+      // Verify no email was sent
+      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when email fails', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        email: 'john.doe@example.com',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        email: 'agent@example.com',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockEmailClient.sendEmailTemplate.mockRejectedValue(
+        new Error('SMTP connection failed'),
+      );
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+      ];
+
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow('Failed to send links to: john.doe@example.com');
+    });
+
+    it('should continue processing other buyers after one fails', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-456',
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        email: 'john.doe@example.com',
+      });
+      const coBuyerUser = createTestUser({
+        id: 'cobuyer-user-456',
+        email: 'jane.smith@example.com',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        email: 'agent@example.com',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, coBuyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'cobuyer-user-456')
+          return Promise.resolve({ user: coBuyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      // First call fails, second succeeds
+      mockEmailClient.sendEmailTemplate
+        .mockRejectedValueOnce(new Error('First email failed'))
+        .mockResolvedValueOnce({ status: 200 } as any);
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+        { partyId: 'cobuyer-party-456', sendEmail: true, sendSms: false },
+      ];
+
+      // Should throw because one failed
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(BadRequestException);
+
+      // But both emails should have been attempted
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(2);
+    });
+
+    it('should throw BadRequestException when agent not found', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        partyType: PartyType.BUYER,
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty], // No agent party
+      });
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+      ];
+
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow('Buyer agent not found');
+    });
+
+    it('should generate email URLs with userId in hash (not partyId)', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-id-not-in-url',
+        userId: 'buyer-user-id-should-be-in-url',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-id-should-be-in-url',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-id-should-be-in-url')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+
+      const deliveries = [
+        {
+          partyId: 'buyer-party-id-not-in-url',
+          sendEmail: true,
+          sendSms: false,
+        },
+      ];
+
+      await agreementService.sendLinks(transactionId, deliveries);
+
+      // Capture the URL sent in the email
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
+      const emailCall = mockEmailClient.sendEmailTemplate.mock
+        .calls[0][0] as any;
+      const url = emailCall.data.url as string;
+
+      // Extract the hash from the URL (after /#/)
+      const hashMatch = url.match(/\/#\/(.+)$/);
+      expect(hashMatch).toBeTruthy();
+      const hash = hashMatch![1];
+
+      // Decode and verify it contains userId, not partyId
+      const decodedHash = unhash(hash);
+      expect(decodedHash).toContain('buyerId:buyer-user-id-should-be-in-url');
+      expect(decodedHash).not.toContain('buyer-party-id-not-in-url');
+      expect(decodedHash).toContain(`transactionId:${transactionId}`);
     });
   });
 });

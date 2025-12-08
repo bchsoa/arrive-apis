@@ -1,0 +1,16 @@
+import { SignerRole } from './signer-role.enum';
+
+export class DocumentSigner {
+  id!: string;
+  createdBy!: string;
+  createdAt!: Date;
+  updatedAt!: Date;
+  deletedAt?: Date;
+  deleted!: boolean;
+  documentId: string;
+  partyId!: string;
+  signerRole: SignerRole;
+  signerOrder: number;
+  isSigned: boolean;
+  signedAt: Date;
+}

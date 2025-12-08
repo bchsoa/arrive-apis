@@ -43,4 +43,6 @@ export class BrokerageTransaction {
   transactionType!: TransactionType | null;
   status!: TransactionStatus | null;
   isActive!: boolean;
+
+  envelopeId?: string | null;
 }

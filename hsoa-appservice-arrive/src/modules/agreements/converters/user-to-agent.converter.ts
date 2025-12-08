@@ -9,6 +9,6 @@ export function convertUserToAgent(user: User, agentId: string): Agent {
   agent.lastName = user.lastName;
   agent.email = user.email;
   agent.phone = user.phone;
-  agent.notes = "Notes that we still don't know where they come from.";
+  agent.notes = 'Let me know if you have any questions!';
   return agent;
 }

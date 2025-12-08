@@ -29,6 +29,10 @@ export default {
       url: process.env.MESSAGING_SERVICE_URL || 'http://localhost:3004',
       port: parseInt(process.env.MESSAGING_SERVICE_PORT || '3004', 10),
     },
+    documents: {
+      url: process.env.DOCUMENTS_SERVICE_URL || 'http://localhost:3005',
+      port: parseInt(process.env.DOCUMENTS_SERVICE_PORT || '3005', 10),
+    },
   },
   cognito: {
     userPoolId,

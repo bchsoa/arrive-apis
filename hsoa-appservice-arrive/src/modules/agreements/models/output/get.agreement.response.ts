@@ -36,4 +36,11 @@ export class GetAgreementResponse {
     isArray: true,
   })
   documents: TransactionDocument[];
+
+  @ApiProperty({
+    description: 'DocuSign Envelope ID',
+    example: 'abc123-def456-ghi789',
+    required: false,
+  })
+  envelopeId?: string;
 }

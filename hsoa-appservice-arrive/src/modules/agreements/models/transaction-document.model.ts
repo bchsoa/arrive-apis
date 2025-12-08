@@ -12,4 +12,11 @@ export class TransactionDocument {
     example: 'Purchase_Agreement.pdf',
   })
   documentName: string;
+
+  @ApiProperty({
+    description: 'Number of pages in the document',
+    example: 3,
+    required: false,
+  })
+  pageCount?: number;
 }

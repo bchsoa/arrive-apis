@@ -138,7 +138,7 @@ pnpm --filter hsoa-microservice-<name> typeorm -- migration:generate ./src/db/mi
 **From within the service directory:**
 ```bash
 cd hsoa-microservice-<name>
-npm run typeorm -- migration:generate ./src/db/migrations/<migration-name> -d ./src/db/data-source.ts.tpl
+npm run typeorm -- migration:generate ./src/db/migrations/<migration-name> -d ./src/db/data-source.ts
 ```
 
 To generate a migration script, execute the following:

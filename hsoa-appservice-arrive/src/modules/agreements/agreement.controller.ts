@@ -9,6 +9,7 @@ import {
   UseInterceptors,
   Res,
   UseGuards,
+  Headers,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -26,14 +27,15 @@ import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { InitiateESignRequest } from './models/input/initiate-esign.request';
+import { InitiateBuyerSigningRequest } from './models/input/initiate-buyer-signing.request';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import {
   DocusignTemplateResponse,
   DocusignTemplateListResponse,
 } from './models/output/docusign-template.response';
-import { DocusignTemplateService } from './services/docusign-template.service';
-import { CreateDraftPreviewRequest } from './models/input/create-draft-preview.request';
+import { DocusignTemplateService } from '../esign/services/template.service';
 import { SendLinkRequest } from './models/input/send-link.request';
+import { SendLinksRequest } from './models/input/send-links.request';
 import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
 
 @ApiTags('Agreements')
@@ -79,7 +81,43 @@ export class AgreementController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   async sendLink(@Body() request: SendLinkRequest): Promise<void> {
+    console.log(
+      `[SendLink Controller] Received send-link request: ${JSON.stringify(request)}`,
+    );
     await this.agreementsService.sendLink(request.id);
+    console.log(`[SendLink Controller] Send-link completed successfully`);
+  }
+
+  @Post(':transactionId/send-links')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Send links to all buyers',
+    description:
+      'Sends agreement links to all specified buyers via their preferred delivery methods (email/SMS)',
+  })
+  @ApiParam({
+    name: 'transactionId',
+    description: 'Transaction UUID',
+    example: '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Links sent successfully to all buyers',
+  })
+  @ApiBadRequestResponse({ description: 'Invalid input data' })
+  async sendLinks(
+    @Param('transactionId') transactionId: string,
+    @Body() request: SendLinksRequest,
+  ): Promise<void> {
+    console.log(
+      `[SendLinks Controller] Received send-links request for transaction ${transactionId}: ${JSON.stringify(request)}`,
+    );
+    await this.agreementsService.sendLinks(transactionId, request.deliveries);
+    console.log(
+      `[SendLinks Controller] Send-links completed successfully for transaction ${transactionId}`,
+    );
   }
 
   @Get()
@@ -142,29 +180,33 @@ export class AgreementController {
     return this.agreementsService.remove(+id);
   }
 
-  @Post(':id/esign/buyer/initiate')
-  // @UseGuards(JwtAuthGuard)
-  // @ApiBearerAuth()
-  @ApiOperation({ summary: 'Initiate DocuSign embedded signing for buyer' })
-  @ApiParam({ name: 'id', description: 'Agreement ID' })
+  @Post(':hash/esign/buyer/initiate')
+  // @UseGuards(JwtAuthGuard) - Buyer is unauthenticated, hash provides security
+  @ApiOperation({
+    summary:
+      'Initiate DocuSign embedded signing for buyer using agreement hash',
+  })
+  @ApiParam({
+    name: 'hash',
+    description:
+      'Base64 encoded hash containing buyerId and transactionId (from agreement link)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Signing session created successfully',
     type: DocusignSessionResponse,
   })
+  @ApiResponse({ status: 400, description: 'Invalid or malformed hash' })
   @ApiResponse({ status: 404, description: 'Agreement not found' })
   async initiateBuyerSigning(
-    @Param('id') agreementId: string,
-    @Body() request: InitiateESignRequest,
+    @Param('hash') hash: string,
+    @Body() request: InitiateBuyerSigningRequest,
+    @Headers('origin') origin?: string,
   ): Promise<DocusignSessionResponse> {
-    const buyerEmail = 'buyer@example.com';
-
     return this.agreementsService.initiateBuyerSigning(
-      agreementId,
-      buyerEmail,
-      request.firstName,
-      request.lastName,
+      hash,
       request.returnUrl,
+      origin,
     );
   }
 
@@ -182,15 +224,14 @@ export class AgreementController {
   async initiateAgentSigning(
     @Param('id') agreementId: string,
     @Body() request: InitiateESignRequest,
+    @Headers('origin') origin?: string,
   ): Promise<DocusignSessionResponse> {
-    const agentEmail = 'agent@example.com';
-    const agentName = 'Jane Agent';
-
+    console.log(`[DocuSign] Received origin header: ${origin}`);
     return this.agreementsService.initiateAgentSigning(
       agreementId,
-      agentEmail,
-      agentName,
       request.returnUrl,
+      request.documentTypeCode,
+      origin,
     );
   }
 
@@ -222,31 +263,6 @@ export class AgreementController {
     @Param('templateId') templateId: string,
   ): Promise<DocusignTemplateResponse> {
     return this.docusignTemplateService.getTemplate(templateId);
-  }
-
-  @Post('docusign/preview-draft')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Create draft envelope and get preview info',
-    description:
-      'Creates a draft DocuSign envelope and returns the envelope ID for PDF preview',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Draft created successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        envelopeId: { type: 'string' },
-      },
-    },
-  })
-  @ApiResponse({ status: 400, description: 'Invalid request' })
-  async createDraftPreview(
-    @Body() request: CreateDraftPreviewRequest,
-  ): Promise<{ envelopeId: string }> {
-    return this.agreementsService.createDraftPreview(request);
   }
 
   @Get('docusign/preview/:envelopeId/pdf')
