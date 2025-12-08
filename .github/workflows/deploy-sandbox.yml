@@ -228,10 +228,10 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname="api.sandbox.arrivehome.net" \
             --set externalSecrets.enabled=true \
-            --set env.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
-            --set env.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
-            --set env.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
-            --set env.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-app --timeout=600s
@@ -319,7 +319,6 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname="auth.sandbox.arrivehome.net" \
             --set externalSecrets.enabled=true \
-            --set env.DATABASE_SSL=true \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -401,7 +400,6 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
-            --set env.DATABASE_SSL=true \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -483,7 +481,6 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
-            --set env.DATABASE_SSL=true \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s

@@ -73,36 +73,28 @@ externalSecrets:
       key: arrive/sandbox/docusign
       property: baaTemplateId
 
-# Environment variables
-env:
+# ConfigMap values (non-secret configuration, visible in Rancher UI)
+# NOTE: Secrets (Cognito, DocuSign) are managed via External Secrets from AWS Secrets Manager
+configMapValues:
+  # Service metadata
+  ENV: "sandbox"
+  EPHEMERAL: "false"
+  # Application configuration
   PORT: "3000"
   NODE_ENV: "production"
-  # Service discovery - these are set by workflow for cross-namespace communication
+  # Service discovery - set by workflow for cross-namespace communication
   BROKERAGE_SERVICE_URL: "http://brokerage:3100"
   CONSUMER_SERVICE_URL: "http://consumer:3003"
   MESSAGING_SERVICE_URL: "http://messaging:3004"
   AUTH_SERVICE_URL: "http://auth:3001"
-  # Cognito - placeholder values for ephemeral envs (External Secrets overrides for production)
-  COGNITO_USER_POOL_ID: "us-east-1_placeholder"
-  COGNITO_CLIENT_ID: "placeholder-client-id"
+  # Cognito region (not a secret)
   COGNITO_REGION: "us-east-1"
-  # DocuSign - placeholder values for ephemeral envs (External Secrets overrides for production)
-  DOCUSIGN_BAA_TEMPLATE_ID: "placeholder-template-id"
-  DOCUSIGN_INTEGRATION_KEY: "placeholder-integration-key"
-  DOCUSIGN_USER_ID: "placeholder-user-id"
-  DOCUSIGN_AUTH_SERVER: "account.docusign.com"
-  DOCUSIGN_API_HOST: "https://demo.docusign.net"
+  # DocuSign non-secret configuration
+  DOCUSIGN_AUTH_SERVER: "https://account-d.docusign.com"
+  DOCUSIGN_API_HOST: "https://demo.docusign.net/restapi"
   DOCUSIGN_API_VERSION: "v2/"
-  DOCUSIGN_REDIRECT_URI: "https://localhost:3000/callback"
-  DOCUSIGN_PRIVATE_KEY_BASE64: "cGxhY2Vob2xkZXI="
-
-# ConfigMap values
-configMapValues:
-  env: "sandbox"
-  ephemeral: "false"
-
-# Secrets from Kubernetes secrets (for ephemeral environments)
-secretEnv: {}
+  DOCUSIGN_REDIRECT_URI: "http://localhost:3000"
+  DOCUSIGN_SCOPES: "signature impersonation"
 
 resources:
   requests:

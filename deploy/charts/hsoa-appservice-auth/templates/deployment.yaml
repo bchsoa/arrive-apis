@@ -24,27 +24,14 @@ spec:
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         command:
           {{- toYaml .Values.migrations.command | nindent 10 }}
-        {{- if .Values.externalSecrets.enabled }}
-        # When externalSecrets is enabled, load DATABASE_* from secrets first
         envFrom:
+        # Non-secret configuration from ConfigMap
+        - configMapRef:
+            name: {{ include "hsoa-appservice-auth.fullname" . }}-config
+        {{- if .Values.externalSecrets.enabled }}
+        # Database credentials from AWS Secrets Manager
         - secretRef:
             name: {{ include "hsoa-appservice-auth.fullname" . }}-secrets
-        {{- end }}
-        env:
-        {{- range $key, $value := .Values.env }}
-        {{- /* Skip DATABASE_* secrets when externalSecrets is enabled, but allow DATABASE_SSL and DATABASE_SCHEMA */ -}}
-        {{- $isDbSecret := and (hasPrefix "DATABASE_" $key) (not (eq $key "DATABASE_SSL")) (not (eq $key "DATABASE_SCHEMA")) }}
-        {{- if not (and $.Values.externalSecrets.enabled $isDbSecret) }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
-        {{- end }}
-        {{- end }}
-        {{- range $key, $secret := .Values.secretEnv }}
-        - name: {{ $key }}
-          valueFrom:
-            secretKeyRef:
-              name: {{ $secret.secretName }}
-              key: {{ $secret.key }}
         {{- end }}
       {{- end }}
       containers:
@@ -55,27 +42,14 @@ spec:
         - name: http
           containerPort: {{ .Values.service.port }}
           protocol: TCP
-        {{- if .Values.externalSecrets.enabled }}
-        # When externalSecrets is enabled, load DATABASE_* from secrets first
         envFrom:
+        # Non-secret configuration from ConfigMap (visible in Rancher UI)
+        - configMapRef:
+            name: {{ include "hsoa-appservice-auth.fullname" . }}-config
+        {{- if .Values.externalSecrets.enabled }}
+        # Database credentials from AWS Secrets Manager via External Secrets Operator
         - secretRef:
             name: {{ include "hsoa-appservice-auth.fullname" . }}-secrets
-        {{- end }}
-        env:
-        {{- range $key, $value := .Values.env }}
-        {{- /* Skip DATABASE_* secrets when externalSecrets is enabled, but allow DATABASE_SSL and DATABASE_SCHEMA */ -}}
-        {{- $isDbSecret := and (hasPrefix "DATABASE_" $key) (not (eq $key "DATABASE_SSL")) (not (eq $key "DATABASE_SCHEMA")) }}
-        {{- if not (and $.Values.externalSecrets.enabled $isDbSecret) }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
-        {{- end }}
-        {{- end }}
-        {{- range $key, $secret := .Values.secretEnv }}
-        - name: {{ $key }}
-          valueFrom:
-            secretKeyRef:
-              name: {{ $secret.secretName }}
-              key: {{ $secret.key }}
         {{- end }}
         resources:
           {{- toYaml .Values.resources | nindent 10 }}

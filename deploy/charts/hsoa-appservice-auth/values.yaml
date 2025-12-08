@@ -79,25 +79,24 @@ migrations:
         migration:run \
         -d dist/db/data-source.js
 
-# Environment variables (defaults for ephemeral environments)
-# These are overridden by External Secrets when externalSecrets.enabled=true
-env:
+# ConfigMap values (non-secret configuration, visible in Rancher UI)
+# NOTE: DATABASE_* credentials (host, port, name, user, password) are:
+#   - For PR builds: Set explicitly via --set in workflow (visible in ConfigMap)
+#   - For Sandbox/Prod: Only from External Secrets (NOT in ConfigMap)
+configMapValues:
+  # Service metadata
+  ENV: "sandbox"
+  EPHEMERAL: "false"
+  # Application configuration
   PORT: "3001"
   NODE_ENV: "production"
-  # Database defaults (for ephemeral PR environments using postgres pod)
-  DATABASE_HOST: "postgres.default.svc.cluster.local"
-  DATABASE_PORT: "5432"
-  DATABASE_NAME: "hsoa_db"
+  # Database - service-specific configuration only
   DATABASE_SCHEMA: "auth"
-  DATABASE_USER: "admin"
-  DATABASE_PASSWORD: "admin"
-  DATABASE_SSL: "false"  # Set to "true" for RDS (via --set in workflow)
-
-configMapValues:
-  env: "sandbox"
-  ephemeral: "false"
-
-secretEnv: {}
+  DATABASE_SSL: "true"  # Production default (RDS requires SSL)
+  # DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD
+  # are NOT set here to avoid confusion. They come from:
+  #   - PR builds: workflow --set commands → ConfigMap
+  #   - Sandbox/Prod: External Secrets → Secret
 
 resources:
   requests:

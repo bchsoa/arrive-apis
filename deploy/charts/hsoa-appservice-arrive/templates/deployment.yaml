@@ -25,21 +25,12 @@ spec:
         - name: http
           containerPort: {{ .Values.service.port }}
           protocol: TCP
-        env:
-        {{- range $key, $value := .Values.env }}
-        - name: {{ $key }}
-          value: {{ $value | quote }}
-        {{- end }}
-        {{- range $key, $secret := .Values.secretEnv }}
-        - name: {{ $key }}
-          valueFrom:
-            secretKeyRef:
-              name: {{ $secret.secretName }}
-              key: {{ $secret.key }}
-        {{- end }}
-        {{- if .Values.externalSecrets.enabled }}
-        # Cognito/DocuSign credentials from External Secrets (AWS Secrets Manager)
         envFrom:
+        # Non-secret configuration from ConfigMap (visible in Rancher UI)
+        - configMapRef:
+            name: {{ include "hsoa-appservice-arrive.fullname" . }}-config
+        {{- if .Values.externalSecrets.enabled }}
+        # Secrets from AWS Secrets Manager via External Secrets Operator
         - secretRef:
             name: {{ include "hsoa-appservice-arrive.fullname" . }}-secrets
         {{- end }}

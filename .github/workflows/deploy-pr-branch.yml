@@ -186,16 +186,24 @@ jobs:
         run: |
           aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
 
-      - name: Create PR Branch Namespace in k8s If Not Exists
+      - name: Clean Up Previous Environment
         env:
           NAMESPACE: ${{ needs.setenv.outputs.namespace }}
         run: |
-          # Create namespace if not exists (idempotent - keeps ALB stable)
+          # Uninstall all helm releases (cleans up deployments properly)
+          helm uninstall -n $NAMESPACE hsoa-appservice-arrive || echo "appservice-arrive not installed"
+          helm uninstall -n $NAMESPACE hsoa-appservice-auth || echo "appservice-auth not installed"
+          helm uninstall -n $NAMESPACE hsoa-microservice-brokerage || echo "microservice-brokerage not installed"
+          helm uninstall -n $NAMESPACE hsoa-microservice-consumer || echo "microservice-consumer not installed"
+          helm uninstall -n $NAMESPACE hsoa-microservice-messaging || echo "microservice-messaging not installed"
+          helm uninstall -n $NAMESPACE postgres || echo "postgres not installed"
+          
+          # Delete namespace and wait for it to terminate
+          kubectl delete ns $NAMESPACE --ignore-not-found --wait=true --timeout=60s || echo "Namespace deletion timed out or not found"
+          
+          # Create fresh namespace
           kubectl create namespace $NAMESPACE --dry-run=client -o yaml | kubectl apply -f -
           kubectl label namespace $NAMESPACE app.kubernetes.io/managed-by=github-actions --overwrite
-          
-          # Delete postgres pod to get fresh database (emptyDir is cleared on pod restart)
-          kubectl delete pod postgres-0 -n $NAMESPACE --ignore-not-found || true
 
       - name: Deploy PostgreSQL (Ephemeral)
         env:
@@ -221,32 +229,52 @@ jobs:
         run: |
           cd deploy/charts
           
-          # Deploy microservices first (no ingress, internal only)
+          # ============================================================================
+          # MICROSERVICES (internal only, no ingress)
+          # - brokerage, consumer: Use ephemeral postgres (hardcoded creds)
+          # - messaging: Use External Secrets for SendGrid/Twilio from AWS Secrets Manager
+          # ============================================================================
+          
           echo "Deploying microservice-brokerage..."
           helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
-            --set configMapValues.ephemeral="true" \
-            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.DATABASE_PORT="5432" \
+            --set configMapValues.DATABASE_NAME="hsoa_db" \
+            --set configMapValues.DATABASE_USER="admin" \
+            --set configMapValues.DATABASE_PASSWORD="admin" \
+            --set configMapValues.DATABASE_SSL="false" \
             --timeout 300s
           
           echo "Deploying microservice-consumer..."
           helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
-            --set configMapValues.ephemeral="true" \
-            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.DATABASE_PORT="5432" \
+            --set configMapValues.DATABASE_NAME="hsoa_db" \
+            --set configMapValues.DATABASE_USER="admin" \
+            --set configMapValues.DATABASE_PASSWORD="admin" \
+            --set configMapValues.DATABASE_SSL="false" \
             --timeout 300s
           
-          echo "Deploying microservice-messaging..."
+          echo "Deploying microservice-messaging (with External Secrets for SendGrid/Twilio)..."
           helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
-            --set configMapValues.ephemeral="true" \
-            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.EPHEMERAL="true" \
+            --set externalSecrets.enabled=true \
             --timeout 300s
           
-          # Deploy app services (with ingress)
+          # ============================================================================
+          # APP SERVICES (with ingress)
+          # - auth: Use ephemeral postgres (hardcoded creds)
+          # - arrive: Use External Secrets for Cognito/DocuSign from AWS Secrets Manager
+          # ============================================================================
+          
           echo "Deploying appservice-auth..."
           helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
             --namespace $NAMESPACE \
@@ -254,38 +282,51 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname=$AUTH_HOSTNAME \
             --set ingress.groupName="arrive-sandbox" \
-            --set configMapValues.ephemeral="true" \
-            --set env.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.DATABASE_PORT="5432" \
+            --set configMapValues.DATABASE_NAME="hsoa_db" \
+            --set configMapValues.DATABASE_USER="admin" \
+            --set configMapValues.DATABASE_PASSWORD="admin" \
+            --set configMapValues.DATABASE_SSL="false" \
             --timeout 300s
           
-          echo "Deploying appservice-arrive..."
+          echo "Deploying appservice-arrive (with External Secrets for Cognito/DocuSign)..."
           helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
             --set ingress.enabled=true \
             --set ingress.hostname=$API_HOSTNAME \
             --set ingress.groupName="arrive-sandbox" \
-            --set configMapValues.ephemeral="true" \
-            --set env.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
-            --set env.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
-            --set env.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
-            --set env.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set configMapValues.EPHEMERAL="true" \
+            --set externalSecrets.enabled=true \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
             --timeout 300s
-
-      - name: Wait for Deployments
-        env:
-          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
-        run: |
-          echo "Waiting for all deployments to be ready..."
-          kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s || true
-          kubectl rollout status deployment/consumer -n $NAMESPACE --timeout=300s || true
-          kubectl rollout status deployment/messaging -n $NAMESPACE --timeout=300s || true
-          kubectl rollout status deployment/auth -n $NAMESPACE --timeout=300s || true
-          kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s || true
           
-          echo "All deployments ready!"
+          # Wait for all deployments to be ready (fail if any deployment fails)
+          echo "Waiting for all deployments to be ready..."
+          
+          FAILED=0
+          kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s || FAILED=1
+          kubectl rollout status deployment/consumer -n $NAMESPACE --timeout=300s || FAILED=1
+          kubectl rollout status deployment/messaging -n $NAMESPACE --timeout=300s || FAILED=1
+          kubectl rollout status deployment/auth -n $NAMESPACE --timeout=300s || FAILED=1
+          kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s || FAILED=1
+          
+          echo "Deployment status:"
           kubectl get pods -n $NAMESPACE
           kubectl get ingress -n $NAMESPACE
+          
+          if [ $FAILED -eq 1 ]; then
+            echo "❌ One or more deployments failed!"
+            echo "Check pod logs with: kubectl logs -n $NAMESPACE <pod-name>"
+            exit 1
+          fi
+          
+          echo "✅ All deployments ready!"
 
       - name: Post Deployment URL to PR
         uses: mshick/add-pr-comment@v2

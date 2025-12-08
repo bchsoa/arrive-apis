@@ -33,13 +33,16 @@ externalSecrets:
     SENDGRID_API_KEY:
       key: arrive/sandbox/sendgrid
       property: apiKey
+    SENDGRID_SENDER_EMAIL:
+      key: arrive/sandbox/sendgrid
+      property: senderEmail
     TWILIO_ACCOUNT_SID:
       key: arrive/sandbox/twilio
       property: accountSid
     TWILIO_AUTH_TOKEN:
       key: arrive/sandbox/twilio
       property: authToken
-    TWILIO_PHONE_NUMBER:
+    TWILIO_SMS_FROM:
       key: arrive/sandbox/twilio
       property: phoneNumber
 
@@ -47,22 +50,17 @@ externalSecrets:
 migrations:
   enabled: false
 
-# Environment variables
-env:
+# ConfigMap values (non-secret configuration, visible in Rancher UI)
+# NOTE: SendGrid/Twilio credentials come from External Secrets (AWS Secrets Manager)
+configMapValues:
+  # Service metadata
+  ENV: "sandbox"
+  EPHEMERAL: "false"
+  # Application configuration
   PORT: "3004"
   NODE_ENV: "production"
-  # SendGrid/Twilio (empty defaults - won't work without real credentials)
-  # For production, use External Secrets
-  SENDGRID_API_KEY: ""
-  TWILIO_ACCOUNT_SID: ""
-  TWILIO_AUTH_TOKEN: ""
-  TWILIO_PHONE_NUMBER: ""
-
-configMapValues:
-  env: "sandbox"
-  ephemeral: "false"
-
-secretEnv: {}
+  # No database configuration needed - messaging uses SendGrid/Twilio APIs only
+  # SENDGRID_* and TWILIO_* credentials are provided via External Secrets
 
 resources:
   requests:

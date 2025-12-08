@@ -46,10 +46,9 @@ export class ProfileService {
     request: CompleteProfileRequest,
   ): Promise<CompleteProfileResponse> {
     try {
-      let userExists = false;
       try {
         await this.userClient.findBySub(request.userId);
-        userExists = true;
+        // User exists, continue
       } catch {
         try {
           await this.userClient.create({
@@ -67,7 +66,10 @@ export class ProfileService {
             enabled: true,
           });
         } catch (createError) {
-          console.warn('User creation failed, possibly duplicate:', createError.message);
+          console.warn(
+            'User creation failed, possibly duplicate:',
+            createError.message,
+          );
         }
       }
 
@@ -87,7 +89,9 @@ export class ProfileService {
     } catch (error) {
       console.error('Profile creation error:', error);
       throw new HttpException(
-        error.response?.data?.message || error.message || 'Failed to complete profile',
+        error.response?.data?.message ||
+          error.message ||
+          'Failed to complete profile',
         error.response?.status || error.status || 500,
       );
     }
