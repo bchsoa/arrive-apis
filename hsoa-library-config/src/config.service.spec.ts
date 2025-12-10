@@ -313,6 +313,67 @@ describe('ConfigService', () => {
     });
   });
 
+  describe('getStorageConfig', () => {
+    beforeEach(() => {
+      process.env.AWS_ACCESS_KEY_ID = 'test-access-key';
+      process.env.AWS_SECRET_ACCESS_KEY = 'test-secret-key';
+      process.env.AWS_S3_BUCKET = 'test-bucket';
+    });
+
+    it('should return validated storage configuration with defaults', () => {
+      const service = new ConfigService();
+      const storageConfig = service.getStorageConfig('documents');
+
+      expect(storageConfig.provider).toBe('s3');
+      expect(storageConfig.accessKeyId).toBe('test-access-key');
+      expect(storageConfig.secretAccessKey).toBe('test-secret-key');
+      expect(storageConfig.region).toBe('us-east-1');
+      expect(storageConfig.defaultBucket).toBe('test-bucket');
+      expect(storageConfig.signedUrlExpiration).toBe(3600);
+      expect(storageConfig.forcePathStyle).toBe(false);
+    });
+
+    it('should return storage configuration from environment variables', () => {
+      process.env.AWS_REGION = 'us-west-2';
+      process.env.AWS_S3_ENDPOINT = 'http://localhost:4566';
+      process.env.AWS_S3_FORCE_PATH_STYLE = 'true';
+      process.env.AWS_S3_SIGNED_URL_EXPIRATION = '7200';
+
+      const service = new ConfigService();
+      const storageConfig = service.getStorageConfig('documents');
+
+      expect(storageConfig.region).toBe('us-west-2');
+      expect(storageConfig.endpoint).toBe('http://localhost:4566');
+      expect(storageConfig.forcePathStyle).toBe(true);
+      expect(storageConfig.signedUrlExpiration).toBe(7200);
+    });
+
+    it('should throw error when required field is missing', () => {
+      delete process.env.AWS_ACCESS_KEY_ID;
+      const service = new ConfigService();
+
+      expect(() => service.getStorageConfig('documents')).toThrow(
+        'Environment variable AWS_ACCESS_KEY_ID is required',
+      );
+    });
+
+    it('should default to s3 provider when not specified', () => {
+      const service = new ConfigService();
+      const storageConfig = service.getStorageConfig('documents');
+
+      expect(storageConfig.provider).toBe('s3');
+    });
+
+    it('should throw error for unsupported provider', () => {
+      process.env.STORAGE_PROVIDER = 'azure-blob';
+      const service = new ConfigService();
+
+      expect(() => service.getStorageConfig('documents')).toThrow(
+        'Unsupported storage provider: azure-blob',
+      );
+    });
+  });
+
   describe('get (legacy method)', () => {
     it('should return nested configuration value', () => {
       const service = new ConfigService();

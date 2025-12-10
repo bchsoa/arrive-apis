@@ -11,30 +11,30 @@ import { EnvelopeSummary } from '../envelope-summary.model';
 export class ProcessDocusignWebhookRequest {
   @ApiProperty({ description: 'Event type', example: 'envelope-completed' })
   @IsString()
-  event!: string;
+  event: string;
 
   @ApiProperty({ description: 'API version', example: 'v2.1' })
   @IsString()
-  apiVersion!: string;
+  apiVersion: string;
 
   @ApiProperty({ description: 'URI for the webhook' })
   @IsString()
-  uri!: string;
+  uri: string;
 
   @ApiProperty({ description: 'Number of retry attempts', example: 0 })
   @IsNumber()
-  retryCount!: number;
+  retryCount: number;
 
   @ApiProperty({
-    description: 'When thE webhook was generated (ISO 8601)',
+    description: 'When the webhook was generated (ISO 8601)',
     example: 0,
   })
   @IsString()
-  generatedDateTime!: string;
+  generatedDateTime: string;
 
   @ApiProperty({ description: 'Envelope data and metadata' })
   @IsObject()
-  data!: {
+  data: {
     accountId: string;
     userId: string;
     envelopeSummary: EnvelopeSummary;

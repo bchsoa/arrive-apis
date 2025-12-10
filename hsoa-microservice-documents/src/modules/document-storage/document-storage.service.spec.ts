@@ -6,8 +6,16 @@ import { DocumentStorageEntity } from './entities/document-storage.entity';
 import {
   CreateDocumentStorageRequest,
   FileType,
-  StorageProvider,
+  StorageProvider as StorageProviderEnum,
+  DownloadDocusignDocumentRequest,
 } from '@hsoa/hsoa-api-documents';
+import { ConfigService } from '@hsoa/hsoa-library-config';
+import { StorageProvider } from '@hsoa/hsoa-library-storage';
+import {
+  DocuSignApiError,
+  DocumentValidationError,
+  DocumentNotFoundError,
+} from './errors/document-retrieval.errors';
 
 describe('DocumentStorageService', () => {
   let service: DocumentStorageService;
@@ -18,6 +26,12 @@ describe('DocumentStorageService', () => {
     remove: jest.Mock;
     create: jest.Mock;
   };
+  let mockConfigService: {
+    getDocuSignConfig: jest.Mock;
+  };
+  let mockStorageProvider: {
+    upload: jest.Mock;
+  };
 
   const mockDocumentStorage = {
     id: 'storage-1',
@@ -27,7 +41,7 @@ describe('DocumentStorageService', () => {
     fileSize: 102400,
     fileType: FileType.PDF,
     fileName: 'file.pdf',
-    storageProviderCode: StorageProvider.AWS_S3,
+    storageProviderCode: StorageProviderEnum.AWS_S3,
     checksum: 'abc123def456',
     versionNumber: 1,
     enabled: true,
@@ -35,6 +49,14 @@ describe('DocumentStorageService', () => {
     createdBy: 'system',
     createdAt: new Date(),
     updatedAt: new Date(),
+  };
+
+  const mockDocuSignConfig = {
+    integrationKey: 'test-integration-key',
+    userId: 'test-user-id',
+    scopes: ['signature', 'impersonation'],
+    privateKeyBase64: Buffer.from('test-private-key').toString('base64'),
+    authServer: 'https://account-d.docusign.com',
   };
 
   beforeEach(async () => {
@@ -46,12 +68,28 @@ describe('DocumentStorageService', () => {
       create: jest.fn(),
     };
 
+    mockConfigService = {
+      getDocuSignConfig: jest.fn().mockReturnValue(mockDocuSignConfig),
+    };
+
+    mockStorageProvider = {
+      upload: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DocumentStorageService,
         {
           provide: getRepositoryToken(DocumentStorageEntity),
           useValue: mockRepository,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
+        {
+          provide: StorageProvider,
+          useValue: mockStorageProvider,
         },
       ],
     }).compile();
@@ -72,7 +110,7 @@ describe('DocumentStorageService', () => {
         fileSize: 102400,
         fileType: FileType.PDF,
         fileName: 'file.pdf',
-        storageProviderCode: StorageProvider.AWS_S3,
+        storageProviderCode: StorageProviderEnum.AWS_S3,
         checksum: 'abc123def456',
         versionNumber: 1,
         createdBy: 'system',
@@ -97,7 +135,7 @@ describe('DocumentStorageService', () => {
         fileSize: 102400,
         fileType: FileType.PDF,
         fileName: 'file.pdf',
-        storageProviderCode: StorageProvider.AWS_S3,
+        storageProviderCode: StorageProviderEnum.AWS_S3,
         checksum: 'abc123def456',
         versionNumber: 1,
         createdBy: '',
@@ -211,4 +249,542 @@ describe('DocumentStorageService', () => {
       );
     });
   });
+
+  /* eslint-disable @typescript-eslint/no-unsafe-assignment */
+  /* eslint-disable @typescript-eslint/no-unsafe-call */
+  /* eslint-disable @typescript-eslint/no-unsafe-member-access */
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  describe('getDocument', () => {
+    let mockApiClient: any;
+
+    beforeEach(() => {
+      // Mock the DocuSign API client
+      mockApiClient = {
+        requestJWTUserToken: jest.fn(),
+        addDefaultHeader: jest.fn(),
+        getUserInfo: jest.fn(),
+        setBasePath: jest.fn(),
+        setOAuthBasePath: jest.fn(),
+      };
+
+      // Replace the apiClient in the service with our mock
+
+      (service as any).apiClient = mockApiClient;
+    });
+
+    it('should successfully download a document from DocuSign', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+        documentId: 'doc-1',
+      });
+
+      const mockDocumentBuffer = Buffer.from('PDF content here');
+      const mockAccessToken = 'mock-access-token';
+      const mockUserInfo = {
+        accounts: [
+          {
+            accountId: 'account-123',
+            baseUri: 'https://demo.docusign.net',
+          },
+        ],
+      };
+
+      mockApiClient.requestJWTUserToken.mockResolvedValueOnce({
+        body: { access_token: mockAccessToken },
+      });
+      mockApiClient.getUserInfo.mockResolvedValueOnce(mockUserInfo);
+
+      // Mock the EnvelopesApi
+      const mockEnvelopesApi = {
+        getDocument: jest.fn().mockResolvedValueOnce(mockDocumentBuffer),
+      };
+      jest
+        .spyOn(require('docusign-esign'), 'EnvelopesApi')
+        .mockImplementation(() => mockEnvelopesApi);
+
+      // Act
+      const result = await service.getDocument(request);
+
+      // Assert
+      expect(result).toBeDefined();
+      expect(result.content).toEqual(mockDocumentBuffer);
+      expect(result.fileName).toContain('envelope-123');
+      expect(result.fileName).toContain('doc-1');
+      expect(result.fileSize).toBe(mockDocumentBuffer.length);
+      expect(result.contentType).toBe('application/pdf');
+      expect(mockApiClient.requestJWTUserToken).toHaveBeenCalled();
+      expect(mockApiClient.getUserInfo).toHaveBeenCalledWith(mockAccessToken);
+      expect(mockApiClient.setBasePath).toHaveBeenCalledWith(
+        'https://demo.docusign.net/restapi',
+      );
+      expect(mockEnvelopesApi.getDocument).toHaveBeenCalledWith(
+        'account-123',
+        'envelope-123',
+        'doc-1',
+      );
+    });
+
+    it('should use "combined" as default documentId when not provided', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+      });
+
+      const mockDocumentBuffer = Buffer.from('PDF content here');
+      const mockAccessToken = 'mock-access-token';
+      const mockUserInfo = {
+        accounts: [
+          {
+            accountId: 'account-123',
+            baseUri: 'https://demo.docusign.net',
+          },
+        ],
+      };
+
+      mockApiClient.requestJWTUserToken.mockResolvedValueOnce({
+        body: { access_token: mockAccessToken },
+      });
+      mockApiClient.getUserInfo.mockResolvedValueOnce(mockUserInfo);
+
+      const mockEnvelopesApi = {
+        getDocument: jest.fn().mockResolvedValueOnce(mockDocumentBuffer),
+      };
+      jest
+        .spyOn(require('docusign-esign'), 'EnvelopesApi')
+        .mockImplementation(() => mockEnvelopesApi);
+
+      // Act
+      const result = await service.getDocument(request);
+
+      // Assert
+      expect(result.fileName).toContain('combined');
+      expect(mockEnvelopesApi.getDocument).toHaveBeenCalledWith(
+        'account-123',
+        'envelope-123',
+        'combined',
+      );
+    });
+
+    it('should throw DocumentValidationError when envelopeId is missing', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: '',
+      });
+
+      // Act & Assert
+      await expect(service.getDocument(request)).rejects.toThrow(
+        DocumentValidationError,
+      );
+    });
+
+    it('should throw DocuSignApiError when JWT authentication fails', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+      });
+
+      mockApiClient.requestJWTUserToken.mockRejectedValueOnce(
+        new Error('Authentication failed'),
+      );
+
+      // Act & Assert
+      await expect(service.getDocument(request)).rejects.toThrow(
+        DocuSignApiError,
+      );
+    });
+
+    it('should throw DocuSignApiError when getUserInfo fails', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+      });
+
+      const mockAccessToken = 'mock-access-token';
+      mockApiClient.requestJWTUserToken.mockResolvedValueOnce({
+        body: { access_token: mockAccessToken },
+      });
+      mockApiClient.getUserInfo.mockRejectedValueOnce(
+        new Error('Failed to get user info'),
+      );
+
+      // Act & Assert
+      await expect(service.getDocument(request)).rejects.toThrow(
+        DocuSignApiError,
+      );
+    });
+
+    it('should throw DocumentNotFoundError when document buffer is empty', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+        documentId: 'doc-1',
+      });
+
+      const mockAccessToken = 'mock-access-token';
+      const mockUserInfo = {
+        accounts: [
+          {
+            accountId: 'account-123',
+            baseUri: 'https://demo.docusign.net',
+          },
+        ],
+      };
+
+      mockApiClient.requestJWTUserToken.mockResolvedValueOnce({
+        body: { access_token: mockAccessToken },
+      });
+      mockApiClient.getUserInfo.mockResolvedValueOnce(mockUserInfo);
+
+      const mockEnvelopesApi = {
+        getDocument: jest.fn().mockResolvedValueOnce(Buffer.from('')),
+      };
+      jest
+        .spyOn(require('docusign-esign'), 'EnvelopesApi')
+        .mockImplementation(() => mockEnvelopesApi);
+
+      // Act & Assert
+      await expect(service.getDocument(request)).rejects.toThrow(
+        DocumentNotFoundError,
+      );
+    });
+
+    it('should throw DocuSignApiError when document download fails', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+      });
+
+      const mockAccessToken = 'mock-access-token';
+      const mockUserInfo = {
+        accounts: [
+          {
+            accountId: 'account-123',
+            baseUri: 'https://demo.docusign.net',
+          },
+        ],
+      };
+
+      mockApiClient.requestJWTUserToken.mockResolvedValueOnce({
+        body: { access_token: mockAccessToken },
+      });
+      mockApiClient.getUserInfo.mockResolvedValueOnce(mockUserInfo);
+
+      const mockEnvelopesApi = {
+        getDocument: jest
+          .fn()
+          .mockRejectedValueOnce(new Error('Download failed')),
+      };
+      jest
+        .spyOn(require('docusign-esign'), 'EnvelopesApi')
+        .mockImplementation(() => mockEnvelopesApi);
+
+      // Act & Assert
+      await expect(service.getDocument(request)).rejects.toThrow(
+        DocuSignApiError,
+      );
+    });
+
+    it('should throw DocuSignApiError when private key is not configured', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+      });
+
+      // Mock config without private key
+      mockConfigService.getDocuSignConfig.mockReturnValueOnce({
+        ...mockDocuSignConfig,
+        privateKeyBase64: undefined,
+      });
+
+      // Recreate service with new config
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          DocumentStorageService,
+          {
+            provide: getRepositoryToken(DocumentStorageEntity),
+            useValue: mockRepository,
+          },
+          {
+            provide: ConfigService,
+            useValue: mockConfigService,
+          },
+          {
+            provide: StorageProvider,
+            useValue: mockStorageProvider,
+          },
+        ],
+      }).compile();
+
+      const newService = module.get<DocumentStorageService>(
+        DocumentStorageService,
+      );
+
+      (newService as any).apiClient = mockApiClient;
+
+      // Act & Assert
+      await expect(newService.getDocument(request)).rejects.toThrow(
+        DocuSignApiError,
+      );
+    });
+
+    it('should handle unexpected errors during document retrieval', async () => {
+      // Arrange
+      const request = Object.assign(new DownloadDocusignDocumentRequest(), {
+        envelopeId: 'envelope-123',
+      });
+
+      mockApiClient.requestJWTUserToken.mockRejectedValueOnce('Unknown error');
+
+      // Act & Assert
+      await expect(service.getDocument(request)).rejects.toThrow(
+        DocuSignApiError,
+      );
+    });
+  });
+
+  /* eslint-enable @typescript-eslint/no-unsafe-assignment */
+  /* eslint-enable @typescript-eslint/no-unsafe-call */
+  /* eslint-enable @typescript-eslint/no-unsafe-member-access */
+  /* eslint-enable @typescript-eslint/no-require-imports */
+
+  /* eslint-disable @typescript-eslint/no-unsafe-assignment */
+  /* eslint-disable @typescript-eslint/no-unsafe-call */
+  /* eslint-disable @typescript-eslint/no-unsafe-member-access */
+  describe('uploadDocumentToS3', () => {
+    it('should successfully upload a document to S3', async () => {
+      // Arrange
+      const documentId = 'doc-123';
+      const envelopeId = 'envelope-456';
+      const fileName = 'test-document.pdf';
+      const buffer = Buffer.from('test content');
+      const mockUploadResult = {
+        bucket: 'test-bucket',
+        key: `documents/${new Date().getFullYear()}/${documentId}/${envelopeId}/${fileName}`,
+      };
+
+      mockStorageProvider.upload.mockResolvedValueOnce(mockUploadResult);
+
+      // Act
+
+      const result = await (service as any).uploadDocumentToS3(
+        documentId,
+        envelopeId,
+        fileName,
+        buffer,
+      );
+
+      // Assert
+      expect(result).toBe(
+        `s3://${mockUploadResult.bucket}/${mockUploadResult.key}`,
+      );
+      expect(mockStorageProvider.upload).toHaveBeenCalledWith(buffer, {
+        key: expect.stringContaining(`${documentId}/${envelopeId}/${fileName}`),
+        contentType: 'application/pdf',
+        metadata: {
+          envelopeId,
+          originalFileName: fileName,
+          uploadedAt: expect.any(String),
+        },
+      });
+    });
+
+    it('should generate correct S3 key with year, documentId, and envelopeId', async () => {
+      // Arrange
+      const documentId = 'doc-789';
+      const envelopeId = 'envelope-101';
+      const fileName = 'agreement.pdf';
+      const buffer = Buffer.from('pdf content');
+      const currentYear = new Date().getFullYear();
+      const expectedKey = `documents/${currentYear}/${documentId}/${envelopeId}/${fileName}`;
+
+      mockStorageProvider.upload.mockResolvedValueOnce({
+        bucket: 'my-bucket',
+        key: expectedKey,
+      });
+
+      // Act
+
+      await (service as any).uploadDocumentToS3(
+        documentId,
+        envelopeId,
+        fileName,
+        buffer,
+      );
+
+      // Assert
+      expect(mockStorageProvider.upload).toHaveBeenCalledWith(
+        buffer,
+        expect.objectContaining({
+          key: expectedKey,
+        }),
+      );
+    });
+
+    it('should include metadata with envelopeId and uploadedAt timestamp', async () => {
+      // Arrange
+      const documentId = 'doc-555';
+      const envelopeId = 'envelope-999';
+      const fileName = 'contract.pdf';
+      const buffer = Buffer.from('contract content');
+
+      mockStorageProvider.upload.mockResolvedValueOnce({
+        bucket: 'bucket',
+        key: 'key',
+      });
+
+      // Act
+
+      await (service as any).uploadDocumentToS3(
+        documentId,
+        envelopeId,
+        fileName,
+        buffer,
+      );
+
+      // Assert
+      expect(mockStorageProvider.upload).toHaveBeenCalledWith(
+        buffer,
+        expect.objectContaining({
+          metadata: {
+            envelopeId,
+            originalFileName: fileName,
+            uploadedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+          },
+        }),
+      );
+    });
+
+    it('should throw error when S3 upload fails', async () => {
+      // Arrange
+      const documentId = 'doc-error';
+      const envelopeId = 'envelope-error';
+      const fileName = 'error.pdf';
+      const buffer = Buffer.from('content');
+      const uploadError = new Error('S3 connection timeout');
+
+      mockStorageProvider.upload.mockRejectedValueOnce(uploadError);
+
+      // Act & Assert
+
+      await expect(
+        (service as any).uploadDocumentToS3(
+          documentId,
+          envelopeId,
+          fileName,
+          buffer,
+        ),
+      ).rejects.toThrow('S3 upload failed: S3 connection timeout');
+    });
+
+    it('should handle non-Error exceptions during upload', async () => {
+      // Arrange
+      const documentId = 'doc-string';
+      const envelopeId = 'envelope-string';
+      const fileName = 'string.pdf';
+      const buffer = Buffer.from('content');
+
+      mockStorageProvider.upload.mockRejectedValueOnce('String error');
+
+      // Act & Assert
+
+      await expect(
+        (service as any).uploadDocumentToS3(
+          documentId,
+          envelopeId,
+          fileName,
+          buffer,
+        ),
+      ).rejects.toThrow('S3 upload failed: String error');
+    });
+
+    it('should log debug message on upload start', async () => {
+      // Arrange
+      const documentId = 'doc-log';
+      const envelopeId = 'envelope-log';
+      const fileName = 'log.pdf';
+      const buffer = Buffer.from('log content');
+      const loggerSpy = jest.spyOn(service['logger'], 'debug');
+
+      mockStorageProvider.upload.mockResolvedValueOnce({
+        bucket: 'bucket',
+        key: 'key',
+      });
+
+      // Act
+
+      await (service as any).uploadDocumentToS3(
+        documentId,
+        envelopeId,
+        fileName,
+        buffer,
+      );
+
+      // Assert
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Uploading document to S3'),
+      );
+    });
+
+    it('should log success message after upload completes', async () => {
+      // Arrange
+      const documentId = 'doc-success';
+      const envelopeId = 'envelope-success';
+      const fileName = 'success.pdf';
+      const buffer = Buffer.from('success content');
+      const loggerSpy = jest.spyOn(service['logger'], 'log');
+
+      mockStorageProvider.upload.mockResolvedValueOnce({
+        bucket: 'test-bucket',
+        key: 'test-key',
+      });
+
+      // Act
+
+      await (service as any).uploadDocumentToS3(
+        documentId,
+        envelopeId,
+        fileName,
+        buffer,
+      );
+
+      // Assert
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Successfully uploaded document to S3'),
+      );
+    });
+
+    it('should log error message when upload fails', async () => {
+      // Arrange
+      const documentId = 'doc-fail';
+      const envelopeId = 'envelope-fail';
+      const fileName = 'fail.pdf';
+      const buffer = Buffer.from('fail content');
+      const loggerSpy = jest.spyOn(service['logger'], 'error');
+      const uploadError = new Error('Upload failed');
+
+      mockStorageProvider.upload.mockRejectedValueOnce(uploadError);
+
+      // Act
+      try {
+        await (service as any).uploadDocumentToS3(
+          documentId,
+          envelopeId,
+          fileName,
+          buffer,
+        );
+      } catch {
+        // Expected to throw
+      }
+
+      // Assert
+      expect(loggerSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to upload document to S3'),
+        expect.any(String),
+      );
+    });
+  });
+  /* eslint-enable @typescript-eslint/no-unsafe-assignment */
+  /* eslint-enable @typescript-eslint/no-unsafe-call */
+  /* eslint-enable @typescript-eslint/no-unsafe-member-access */
 });

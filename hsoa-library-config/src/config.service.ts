@@ -13,6 +13,11 @@ import {
   DocuSignConfig,
   DocuSignConfigSchema,
 } from './schemas/docusign.schema';
+import {
+  ProviderConfig,
+  S3ConfigSchema,
+  StorageProvider,
+} from './schemas/storage.schema';
 import { EnvLoader } from './loaders/env-loader';
 import { ConfigValidator } from './validation/config-validator';
 
@@ -156,6 +161,45 @@ export class ConfigService {
       rawConfig as unknown,
       serviceName,
     );
+  }
+
+  /**
+   * Load and validate storage configuration
+   */
+  getStorageConfig(serviceName: string): ProviderConfig {
+    const provider = EnvLoader.getString(
+      'STORAGE_PROVIDER',
+      's3',
+    ) as StorageProvider;
+
+    if (provider === StorageProvider.S3) {
+      const endpoint = process.env.AWS_S3_ENDPOINT;
+
+      const rawConfig = {
+        provider: StorageProvider.S3,
+        accessKeyId: EnvLoader.getString('AWS_ACCESS_KEY_ID'),
+        secretAccessKey: EnvLoader.getString('AWS_SECRET_ACCESS_KEY'),
+        region: EnvLoader.getString('AWS_REGION', 'us-east-1'),
+        defaultBucket: EnvLoader.getString('AWS_S3_BUCKET'),
+        forcePathStyle: EnvLoader.parseBoolean(
+          'AWS_S3_FORCE_PATH_STYLE',
+          false,
+        ),
+        signedUrlExpiration: EnvLoader.parseInt(
+          'AWS_S3_SIGNED_URL_EXPIRATION',
+          3600,
+        ),
+        ...(endpoint && { endpoint }),
+      };
+
+      return ConfigValidator.validateOrExit(
+        S3ConfigSchema,
+        rawConfig as unknown,
+        serviceName,
+      ) as ProviderConfig;
+    }
+
+    throw new Error(`Unsupported storage provider: ${provider}`);
   }
 
   /**

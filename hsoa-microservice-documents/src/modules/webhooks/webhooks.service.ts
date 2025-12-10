@@ -41,7 +41,7 @@ export class WebhooksService {
         null,
         event,
         'WARNING',
-        `Recieved webhook for unknown envelope ${envelopeId}`,
+        `Received webhook for unknown envelope ${envelopeId}`,
         request,
       );
       return;

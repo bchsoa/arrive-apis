@@ -75,6 +75,7 @@ export { UpdateDocumentRequest } from './api/documents/input/update.document.req
 // ============================================================================
 export { CreateEsignDocumentRequest } from './api/esign-documents/input/create.esign-document.request';
 export { UpdateEsignDocumentRequest } from './api/esign-documents/input/update.esign-document.request';
+export { DownloadDocusignDocumentRequest } from './api/esign-documents/input/download-docusign-document.request';
 
 // ============================================================================
 // Response DTOs - Audit Logs
@@ -124,6 +125,7 @@ export { GetDocumentsResponse } from './api/documents/output/get.documents.respo
 export { CreateEsignDocumentResponse } from './api/esign-documents/output/create.esign-document.response';
 export { GetEsignDocumentResponse } from './api/esign-documents/output/get.esign-document.response';
 export { GetEsignDocumentsResponse } from './api/esign-documents/output/get.esign-documents.response';
+export { DownloadDocusignDocumentResponse } from './api/esign-documents/output/download-docusign-document.response';
 
 // ============================================================================
 // HTTP Clients

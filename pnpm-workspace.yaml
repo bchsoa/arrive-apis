@@ -15,6 +15,9 @@ catalogs:
     uuidv7: ^1.0.2
     file-type: ^21.1.0
     zod: ^3.22.4
+    '@aws-sdk/client-s3': ^3.705.0
+    '@aws-sdk/s3-request-presigner': ^3.705.0
+    docusign-esign: ^8.5.0
 
   # Development dependencies (shared across all projects)
   dev:
