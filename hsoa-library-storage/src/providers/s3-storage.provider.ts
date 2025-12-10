@@ -135,7 +135,9 @@ export class S3StorageProvider extends StorageProvider {
       }
 
       // Convert stream to buffer
-      const buffer = await this.streamToBuffer(response.Body);
+      const buffer = await this.streamToBuffer(
+        response.Body as AsyncIterable<Uint8Array>,
+      );
 
       this.logger.log(
         `Successfully downloaded file: ${key} (${buffer.length} bytes)`,
@@ -143,7 +145,10 @@ export class S3StorageProvider extends StorageProvider {
 
       return buffer;
     } catch (error) {
-      if (error instanceof NoSuchKey || error.name === 'NoSuchKey') {
+      if (
+        error instanceof NoSuchKey ||
+        (error instanceof Error && error.name === 'NoSuchKey')
+      ) {
         throw new FileNotFoundError(key, targetBucket);
       }
       this.logger.error(`Failed to download file: ${key}`, error);
@@ -164,7 +169,7 @@ export class S3StorageProvider extends StorageProvider {
         `Generating signed URL for: ${options.key}, operation: ${operation}, expires in: ${expiresIn}s`,
       );
 
-      let command;
+      let command: GetObjectCommand | PutObjectCommand | DeleteObjectCommand;
 
       switch (operation) {
         case SignedUrlType.GET:
@@ -193,7 +198,7 @@ export class S3StorageProvider extends StorageProvider {
         default:
           throw new SignedUrlError(
             options.key,
-            new Error(`Unsupported operation: ${operation}`),
+            new Error(`Unsupported operation: ${String(operation)}`),
           );
       }
 
@@ -259,8 +264,8 @@ export class S3StorageProvider extends StorageProvider {
     } catch (error) {
       if (
         error instanceof NoSuchKey ||
-        error.name === 'NoSuchKey' ||
-        error.name === 'NotFound'
+        (error instanceof Error &&
+          (error.name === 'NoSuchKey' || error.name === 'NotFound'))
       ) {
         this.logger.debug(`File does not exist: ${key}`);
         return false;
@@ -303,7 +308,10 @@ export class S3StorageProvider extends StorageProvider {
 
       return metadata;
     } catch (error) {
-      if (error instanceof NoSuchKey || error.name === 'NoSuchKey') {
+      if (
+        error instanceof NoSuchKey ||
+        (error instanceof Error && error.name === 'NoSuchKey')
+      ) {
         throw new FileNotFoundError(key, targetBucket);
       }
       this.logger.error(`Failed to get metadata for: ${key}`, error);
@@ -383,7 +391,7 @@ export class S3StorageProvider extends StorageProvider {
         CopySource: `${srcBucket}/${sourceKey}`,
       });
 
-      const response = await this.s3Client.send(command);
+      await this.s3Client.send(command);
 
       this.logger.log(
         `Successfully copied file from ${sourceKey} to ${destinationKey}`,
@@ -436,7 +444,9 @@ export class S3StorageProvider extends StorageProvider {
   /**
    * Helper method to convert a readable stream to a buffer
    */
-  private async streamToBuffer(stream: any): Promise<Buffer> {
+  private async streamToBuffer(
+    stream: AsyncIterable<Uint8Array>,
+  ): Promise<Buffer> {
     const chunks: Uint8Array[] = [];
 
     for await (const chunk of stream) {

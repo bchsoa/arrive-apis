@@ -374,6 +374,71 @@ describe('ConfigService', () => {
     });
   });
 
+  describe('getSendGridConfig', () => {
+    beforeEach(() => {
+      process.env.SENDGRID_API_KEY = 'test-api-key';
+      process.env.SENDGRID_SENDER_EMAIL = 'sender@example.com';
+    });
+
+    it('should return validated SendGrid configuration without template ID', () => {
+      const service = new ConfigService();
+      const sendgridConfig = service.getSendGridConfig('messaging');
+
+      expect(sendgridConfig.apiKey).toBe('test-api-key');
+      expect(sendgridConfig.senderEmail).toBe('sender@example.com');
+      expect(sendgridConfig.emailTemplateId).toBeUndefined();
+    });
+
+    it('should return SendGrid configuration with template ID when provided', () => {
+      process.env.SENDGRID_EMAIL_TEMPLATE_ID = 'd-1234567890abcdef';
+
+      const service = new ConfigService();
+      const sendgridConfig = service.getSendGridConfig('messaging');
+
+      expect(sendgridConfig.apiKey).toBe('test-api-key');
+      expect(sendgridConfig.senderEmail).toBe('sender@example.com');
+      expect(sendgridConfig.emailTemplateId).toBe('d-1234567890abcdef');
+    });
+
+    it('should throw error when API key is missing', () => {
+      delete process.env.SENDGRID_API_KEY;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_API_KEY is required',
+      );
+    });
+
+    it('should throw error when sender email is missing', () => {
+      delete process.env.SENDGRID_SENDER_EMAIL;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_SENDER_EMAIL is required',
+      );
+    });
+
+    it('should exit process for invalid email format', () => {
+      process.env.SENDGRID_SENDER_EMAIL = 'not-an-email';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleError.mockRestore();
+    });
+  });
+
   describe('get (legacy method)', () => {
     it('should return nested configuration value', () => {
       const service = new ConfigService();

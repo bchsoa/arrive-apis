@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import { S3StorageProvider } from './s3-storage.provider';
 import {
   S3Client,

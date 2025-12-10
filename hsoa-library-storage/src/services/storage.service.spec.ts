@@ -1,5 +1,9 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import { StorageService } from './storage.service';
-import { ConfigService, StorageProvider as StorageProviderEnum } from '@hsoa/hsoa-library-config';
+import {
+  ConfigService,
+  StorageProvider as StorageProviderEnum,
+} from '@hsoa/hsoa-library-config';
 import { S3StorageProvider } from '../providers/s3-storage.provider';
 import { ConfigurationError } from '../errors/storage.errors';
 import { SignedUrlType } from '../types/storage.types';
@@ -43,23 +47,25 @@ describe('StorageService', () => {
     } as unknown as jest.Mocked<S3StorageProvider>;
 
     // Mock S3StorageProvider constructor
-    (S3StorageProvider as jest.MockedClass<typeof S3StorageProvider>).mockImplementation(
-      () => mockS3Provider,
-    );
+    (
+      S3StorageProvider as jest.MockedClass<typeof S3StorageProvider>
+    ).mockImplementation(() => mockS3Provider);
   });
 
   describe('constructor', () => {
     it('should create service with S3 provider', () => {
       service = new StorageService(mockConfigService);
 
-      expect(mockConfigService.getStorageConfig).toHaveBeenCalledWith('storage');
+      expect(mockConfigService.getStorageConfig).toHaveBeenCalledWith(
+        'storage',
+      );
       expect(S3StorageProvider).toHaveBeenCalledWith(mockS3Config);
     });
 
     it('should throw ConfigurationError for unsupported provider', () => {
       const unsupportedConfig = {
         ...mockS3Config,
-        provider: 'unsupported' as any,
+        provider: 'unsupported' as unknown as StorageProviderEnum,
       };
 
       // Mock config service to return unsupported provider
@@ -112,7 +118,10 @@ describe('StorageService', () => {
 
       const result = await service.download('test/file.txt');
 
-      expect(mockS3Provider.download).toHaveBeenCalledWith('test/file.txt', undefined);
+      expect(mockS3Provider.download).toHaveBeenCalledWith(
+        'test/file.txt',
+        undefined,
+      );
       expect(result).toEqual(expectedBuffer);
     });
 
@@ -178,7 +187,10 @@ describe('StorageService', () => {
 
       const result = await service.exists('test/file.txt');
 
-      expect(mockS3Provider.exists).toHaveBeenCalledWith('test/file.txt', undefined);
+      expect(mockS3Provider.exists).toHaveBeenCalledWith(
+        'test/file.txt',
+        undefined,
+      );
       expect(result).toBe(true);
     });
 

@@ -18,6 +18,10 @@ import {
   S3ConfigSchema,
   StorageProvider,
 } from './schemas/storage.schema';
+import {
+  SendGridConfig,
+  SendGridConfigSchema,
+} from './schemas/sendgrid.schema';
 import { EnvLoader } from './loaders/env-loader';
 import { ConfigValidator } from './validation/config-validator';
 
@@ -200,6 +204,25 @@ export class ConfigService {
     }
 
     throw new Error(`Unsupported storage provider: ${provider}`);
+  }
+
+  /**
+   * Load and validate SendGrid configuration
+   */
+  getSendGridConfig(serviceName: string): SendGridConfig {
+    const rawConfig = {
+      // required
+      apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
+      senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
+      // optional
+      emailTemplateId: process.env.SENDGRID_EMAIL_TEMPLATE_ID,
+    };
+
+    return ConfigValidator.validateOrExit(
+      SendGridConfigSchema,
+      rawConfig as unknown,
+      serviceName,
+    );
   }
 
   /**

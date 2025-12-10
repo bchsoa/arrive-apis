@@ -47,7 +47,7 @@ export class StorageService extends StorageProvider {
 
       default:
         throw new ConfigurationError(
-          `Unsupported storage provider: ${config.provider}`,
+          `Unsupported storage provider: ${String(config.provider)}`,
         );
     }
 
