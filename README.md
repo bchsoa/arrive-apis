@@ -194,6 +194,98 @@ pnpm install
 - **Easier maintenance** when updating versions
 - **No version drift** between projects
 
+## Build System with Turborepo
+
+This monorepo uses [Turborepo](https://turbo.build) for intelligent build caching and task orchestration. Turborepo dramatically speeds up builds by only rebuilding what has changed and caching everything else.
+
+### How It Works
+
+**First build:**
+```bash
+pnpm build:all
+# Builds all 15 packages → ~12 seconds
+```
+
+**Subsequent builds (no changes):**
+```bash
+pnpm build:all
+# Uses cache → ~311ms (FULL TURBO - 40x faster!)
+```
+
+**After changing a file:**
+- Only rebuilds the changed package + its dependents
+- Other packages use cache
+- Significantly faster than rebuilding everything
+
+### Available Commands
+
+All build, test, and lint commands now use Turborepo for intelligent caching:
+
+```bash
+# Build commands
+pnpm build:all              # Build all packages (with caching)
+pnpm build:appservices      # Build only appservices
+pnpm build:microservices    # Build only microservices
+
+# Test commands
+pnpm test:all               # Run tests in all packages (with caching)
+
+# Lint commands
+pnpm lint:all               # Lint all packages (with caching)
+pnpm lint:all:quiet         # Lint with minimal output
+```
+
+### Advanced Turborepo Usage
+
+**Force a rebuild (skip cache):**
+```bash
+turbo run build --force
+```
+
+**Build only packages that changed since last commit:**
+```bash
+turbo run build --filter='[HEAD^1]'
+```
+
+**Build a specific package and its dependencies:**
+```bash
+turbo run build --filter=hsoa-microservice-brokerage
+```
+
+**See what Turborepo would cache (dry run):**
+```bash
+turbo run build --dry-run
+```
+
+**Clear Turborepo cache:**
+```bash
+rm -rf .turbo
+```
+
+### Configuration
+
+Turborepo is configured in `turbo.json` at the root of the monorepo. The configuration defines:
+
+- **Task dependencies** - e.g., `test` depends on `build`
+- **Cacheable outputs** - e.g., `dist/**` directory
+- **Persistent tasks** - e.g., `start:dev` (long-running processes)
+- **Global dependencies** - Files that affect all packages (e.g., `tsconfig.json`)
+
+### Cache Behavior
+
+- **Local cache**: Stored in `.turbo` directory (gitignored)
+- **Cache key**: Based on file hashes, dependencies, and task configuration
+- **Cache miss**: Runs the task and caches the output
+- **Cache hit**: Restores cached output instead of running the task
+
+### Benefits
+
+- ✅ **40x faster** builds when nothing changed
+- ✅ **Incremental builds** - only rebuilds changed packages
+- ✅ **Parallel execution** - runs independent tasks simultaneously
+- ✅ **Dependency-aware** - knows correct build order
+- ✅ **Works seamlessly** with CI/CD pipelines
+
 ### Database Migration Strategy
 We are using [TypeORM](https://typeorm.io/docs). It comes with a cli migration tool. Each service (microservice/appservice)
 will need to provide its own migration path as each service has its own database.

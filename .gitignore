@@ -5,6 +5,9 @@
 /tmp
 /postgres-data
 
+# Turbo
+.turbo
+
 # Logs
 logs
 *.log

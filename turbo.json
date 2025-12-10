@@ -1,0 +1,51 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"],
+      "cache": true
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "outputs": ["coverage/**"],
+      "cache": true
+    },
+    "lint": {
+      "dependsOn": [],
+      "outputs": [],
+      "cache": true
+    },
+    "lint:quiet": {
+      "dependsOn": [],
+      "outputs": [],
+      "cache": true
+    },
+    "format": {
+      "dependsOn": [],
+      "outputs": [],
+      "cache": true
+    },
+    "migration:run": {
+      "dependsOn": ["build"],
+      "outputs": [],
+      "cache": false
+    },
+    "start:dev": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    },
+    "start:debug": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true
+    }
+  },
+  "globalDependencies": [
+    "tsconfig.json",
+    "tsconfig.*.json",
+    ".env",
+    ".env.*"
+  ]
+}

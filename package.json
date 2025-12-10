@@ -1,14 +1,15 @@
 {
   "name": "hsoa-arrive-apis",
   "private": true,
+  "packageManager": "pnpm@10.21.0",
   "scripts": {
-    "build:all": "pnpm -r build",
-    "test:all": "pnpm -r test",
-    "lint:all": "pnpm -r lint",
-    "lint:all:quiet": "pnpm -r lint:quiet",
-    "format:all": "pnpm -r format",
-    "build:appservices": "pnpm --filter 'hsoa-appservice-*' build",
-    "build:microservices": "pnpm --filter 'hsoa-microservice-*' build",
+    "build:all": "turbo run build",
+    "test:all": "turbo run test",
+    "lint:all": "turbo run lint",
+    "lint:all:quiet": "turbo run lint:quiet",
+    "format:all": "turbo run format",
+    "build:appservices": "turbo run build --filter='hsoa-appservice-*'",
+    "build:microservices": "turbo run build --filter='hsoa-microservice-*'",
     "migrate:all": "pnpm -r --stream --filter './hsoa-microservice-*' --filter './hsoa-appservice-*' run migration:run",
     "migrate:microservices": "pnpm --stream --filter './hsoa-microservice-*' run migration:run",
     "migrate:appservices": "pnpm --stream --filter './hsoa-appservice-*' run migration:run",
@@ -43,7 +44,10 @@
     "hash": "ts-node scripts/generate-hash.ts"
   },
   "dependencies": {
-    "ts-node": "^10.9.2",
-    "@nestjs/mapped-types": "*"
+    "@nestjs/mapped-types": "*",
+    "ts-node": "^10.9.2"
+  },
+  "devDependencies": {
+    "turbo": "^2.6.3"
   }
 }
