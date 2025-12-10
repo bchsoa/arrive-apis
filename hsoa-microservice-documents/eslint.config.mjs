@@ -3,6 +3,7 @@ import eslint from '@eslint/js';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import turboConfig from 'eslint-config-turbo/flat';
 
 export default tseslint.config(
   {
@@ -11,6 +12,7 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   eslintPluginPrettierRecommended,
+  turboConfig,
   {
     languageOptions: {
       globals: {
@@ -30,6 +32,13 @@ export default tseslint.config(
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
+    },
+  },
+  {
+    // Disable turbo env var check for test files
+    files: ['**/*.spec.ts', '**/*.test.ts'],
+    rules: {
+      'turbo/no-undeclared-env-vars': 'off',
     },
   },
 );

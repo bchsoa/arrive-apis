@@ -2,13 +2,86 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**"],
-      "cache": true
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env"
+      ],
+      "cache": true,
+      "env": [
+        "NODE_ENV",
+        "DISABLE_AUTH",
+        "ALLOWED_FILE_ROOT",
+        "ARRIVE_SERVICE_URL",
+        "ARRIVE_SERVICE_PORT",
+        "AUTH_SERVICE_URL",
+        "AUTH_SERVICE_PORT",
+        "BROKERAGE_SERVICE_URL",
+        "BROKERAGE_SERVICE_PORT",
+        "CONSUMER_SERVICE_URL",
+        "CONSUMER_SERVICE_PORT",
+        "MESSAGING_SERVICE_URL",
+        "MESSAGING_SERVICE_PORT",
+        "DOCUMENTS_SERVICE_URL",
+        "DOCUMENTS_SERVICE_PORT",
+        "AGENT_APP_URL",
+        "AGENT_APP_PORT",
+        "BUYER_APP_URL",
+        "BUYER_APP_PORT",
+        "COGNITO_USER_POOL_ID",
+        "COGNITO_APP_CLIENT_ID",
+        "COGNITO_CLIENT_ID",
+        "COGNITO_REGION",
+        "DATABASE_HOST",
+        "DATABASE_PORT",
+        "DATABASE_NAME",
+        "DATABASE_SCHEMA",
+        "DATABASE_USER",
+        "DATABASE_PASSWORD",
+        "DATABASE_SSL",
+        "DATABASE_SYNCHRONIZE",
+        "DATABASE_LOGGING",
+        "DOCUSIGN_INTEGRATION_KEY",
+        "DOCUSIGN_USER_ID",
+        "DOCUSIGN_AUTH_SERVER",
+        "DOCUSIGN_API_HOST",
+        "DOCUSIGN_API_VERSION",
+        "DOCUSIGN_SCOPES",
+        "DOCUSIGN_REDIRECT_URI",
+        "DOCUSIGN_PRIVATE_KEY_BASE64",
+        "DOCUSIGN_BAA_TEMPLATE_ID",
+        "ESIGN_WEBHOOK_SECRET",
+        "STORAGE_PROVIDER",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_REGION",
+        "AWS_S3_BUCKET",
+        "AWS_S3_ENDPOINT",
+        "AWS_S3_FORCE_PATH_STYLE",
+        "AWS_S3_SIGNED_URL_EXPIRATION",
+        "EMAIL_PROVIDER",
+        "SMS_PROVIDER",
+        "SENDGRID_API_KEY",
+        "SENDGRID_SENDER_EMAIL",
+        "SENDGRID_REPLYTO_EMAIL",
+        "SENDGRID_EMAIL_TEMPLATE_ID",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_SMS_FROM"
+      ]
     },
     "test": {
-      "dependsOn": ["build"],
-      "outputs": ["coverage/**"],
+      "dependsOn": [
+        "build"
+      ],
+      "outputs": [
+        "coverage/**"
+      ],
       "cache": true
     },
     "lint": {
@@ -27,17 +100,23 @@
       "cache": true
     },
     "migration:run": {
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "build"
+      ],
       "outputs": [],
       "cache": false
     },
     "start:dev": {
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "build"
+      ],
       "cache": false,
       "persistent": true
     },
     "start:debug": {
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "build"
+      ],
       "cache": false,
       "persistent": true
     }
