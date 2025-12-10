@@ -14,17 +14,17 @@ export class CreateUserRequest {
   @IsNotEmpty()
   password: string;
 
-  @ApiProperty({ description: 'First name' })
-  @IsNotEmpty()
-  firstName: string;
+  @ApiProperty({ description: 'First name', required: false })
+  @IsOptional()
+  firstName?: string;
 
   @ApiProperty({ description: 'Middle name', required: false })
   @IsOptional()
   middleName?: string;
 
-  @ApiProperty({ description: 'Last name' })
-  @IsNotEmpty()
-  lastName: string;
+  @ApiProperty({ description: 'Last name', required: false })
+  @IsOptional()
+  lastName?: string;
 
   @ApiProperty({ description: 'Display name', required: false })
   @IsOptional()
@@ -35,13 +35,13 @@ export class CreateUserRequest {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ description: 'Phone number' })
-  @IsNotEmpty()
-  phone: string;
+  @ApiProperty({ description: 'Phone number', required: false })
+  @IsOptional()
+  phone?: string;
 
-  @ApiProperty({ description: 'Address' })
-  @IsNotEmpty()
-  address: string;
+  @ApiProperty({ description: 'Address', required: false })
+  @IsOptional()
+  address?: string;
 
   @ApiProperty({ description: 'Source system' })
   @IsNotEmpty()

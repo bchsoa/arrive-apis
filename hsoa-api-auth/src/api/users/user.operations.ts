@@ -10,6 +10,11 @@ export abstract class UserOperations {
   abstract findOne(id: string): Promise<GetUserResponse>;
   abstract findByEmail(email: string): Promise<GetUserResponse>;
   abstract findBySub(sub: string): Promise<GetUserResponse>;
+  abstract findOrProvisionBySub(
+    sub: string,
+    email: string,
+    provider?: string,
+  ): Promise<GetUserResponse>;
   abstract update(id: string, request: UpdateUserRequest): Promise<void>;
   abstract remove(id: string): Promise<void>;
 }

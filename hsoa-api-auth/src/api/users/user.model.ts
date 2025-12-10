@@ -10,12 +10,12 @@ export class User {
   provider!: string;
   username!: string;
   // password is intentionally excluded from the model for security
-  firstName!: string;
+  firstName?: string;
   middleName?: string;
-  lastName!: string;
+  lastName?: string;
   displayName?: string;
   email!: string;
-  phone!: string;
+  phone?: string;
   sourceSystem!: string;
   sub?: string;
   verified!: boolean;

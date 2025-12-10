@@ -4,18 +4,27 @@ import {
   Body,
   HttpCode,
   HttpStatus,
+  UseGuards,
   UseInterceptors,
   Get,
   Param,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
+import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
 import { ProfileService } from './profile.service';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
 
 @ApiTags('Profile')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('/api/v1/profile')
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}

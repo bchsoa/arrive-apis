@@ -61,6 +61,20 @@ export class UserClient extends UserOperations {
     );
   }
 
+  async findOrProvisionBySub(
+    sub: string,
+    email: string,
+    provider: string = 'cognito',
+  ): Promise<GetUserResponse> {
+    const params = new URLSearchParams({
+      email: email,
+      provider: provider,
+    });
+    return this.getData<GetUserResponse>(
+      `${this.serviceUrl}/api/v1/auth/users/sub/${encodeURIComponent(sub)}/provision?${params.toString()}`,
+    );
+  }
+
   async update(id: string, request: UpdateUserRequest): Promise<void> {
     await firstValueFrom(
       this.http.patch<void>(

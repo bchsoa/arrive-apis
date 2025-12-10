@@ -27,6 +27,14 @@ describe('JwtStrategy', () => {
         lastName: 'User',
       },
     }),
+    findOrProvisionBySub: jest.fn().mockResolvedValue({
+      user: {
+        id: 'user-123',
+        email: 'user@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+      },
+    }),
   };
 
   beforeEach(async () => {
@@ -52,10 +60,10 @@ describe('JwtStrategy', () => {
   });
 
   describe('validate', () => {
-    it('should validate and return user object for valid Access Token with client_id', async () => {
+    it('should validate and return user object for valid ID Token', async () => {
       const payload = {
         sub: 'user-123',
-        client_id: 'test-client-id-12345',
+        aud: 'test-client-id-12345',
         email: 'user@example.com',
         'cognito:groups': ['Admin', 'User'],
       };
@@ -75,7 +83,7 @@ describe('JwtStrategy', () => {
       });
     });
 
-    it('should validate and return user object for valid ID Token with aud', async () => {
+    it('should validate ID Token with different user sub', async () => {
       const payload = {
         sub: 'user-456',
         aud: 'test-client-id-12345',
@@ -101,7 +109,7 @@ describe('JwtStrategy', () => {
     it('should return empty roles array when cognito:groups is not present', async () => {
       const payload = {
         sub: 'user-789',
-        client_id: 'test-client-id-12345',
+        aud: 'test-client-id-12345',
         email: 'user@example.com',
       };
 
@@ -120,22 +128,7 @@ describe('JwtStrategy', () => {
       });
     });
 
-    it('should throw UnauthorizedException when client_id does not match', async () => {
-      const payload = {
-        sub: 'user-123',
-        client_id: 'wrong-client-id',
-        email: 'user@example.com',
-      };
-
-      await expect(strategy.validate(payload)).rejects.toThrow(
-        UnauthorizedException,
-      );
-      await expect(strategy.validate(payload)).rejects.toThrow(
-        'Invalid client_id or audience',
-      );
-    });
-
-    it('should throw UnauthorizedException when aud does not match', async () => {
+    it('should throw UnauthorizedException when aud does not match expected client ID', async () => {
       const payload = {
         sub: 'user-123',
         aud: 'wrong-audience',
@@ -146,31 +139,7 @@ describe('JwtStrategy', () => {
         UnauthorizedException,
       );
       await expect(strategy.validate(payload)).rejects.toThrow(
-        'Invalid client_id or audience',
-      );
-    });
-
-    it('should throw UnauthorizedException when neither client_id nor aud is present', async () => {
-      const payload = {
-        sub: 'user-123',
-        email: 'user@example.com',
-      };
-
-      await expect(strategy.validate(payload)).rejects.toThrow(
-        UnauthorizedException,
-      );
-    });
-
-    it('should throw UnauthorizedException when both client_id and aud are wrong', async () => {
-      const payload = {
-        sub: 'user-123',
-        client_id: 'wrong-client-id',
-        aud: 'wrong-audience',
-        email: 'user@example.com',
-      };
-
-      await expect(strategy.validate(payload)).rejects.toThrow(
-        UnauthorizedException,
+        'Invalid token audience',
       );
     });
 
@@ -178,7 +147,7 @@ describe('JwtStrategy', () => {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const payload = {
         sub: 'user-123',
-        client_id: 'test-client-id-12345',
+        aud: 'test-client-id-12345',
       } as any;
 
       const result = await strategy.validate(payload);
@@ -199,7 +168,7 @@ describe('JwtStrategy', () => {
     it('should call configService.getCognito when validating', async () => {
       const payload = {
         sub: 'user-123',
-        client_id: 'test-client-id-12345',
+        aud: 'test-client-id-12345',
         email: 'test-client@email.com',
       };
 

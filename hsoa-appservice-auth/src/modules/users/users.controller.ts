@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   UseInterceptors,
+  Query,
 } from '@nestjs/common';
 import {
   CreateUserRequest,
@@ -47,6 +48,15 @@ export class UsersController implements UserOperations {
   @Get('sub/:sub')
   async findBySub(@Param('sub') sub: string): Promise<GetUserResponse> {
     return this.usersService.findBySub(sub);
+  }
+
+  @Get('sub/:sub/provision')
+  async findOrProvisionBySub(
+    @Param('sub') sub: string,
+    @Query('email') email: string,
+    @Query('provider') provider: string = 'cognito',
+  ): Promise<GetUserResponse> {
+    return this.usersService.findOrProvisionBySub(sub, email, provider);
   }
 
   @Get(':id')

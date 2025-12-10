@@ -25,10 +25,10 @@ export class ProfileService {
 
       return {
         userId: user.sub || userId,
-        firstName: user.firstName,
-        lastName: user.lastName,
+        firstName: user.firstName ?? '',
+        lastName: user.lastName ?? '',
         email: user.email,
-        phone: user.phone,
+        phone: user.phone ?? '',
         address: user.profile?.address,
         agentId: agent?.id,
         companyId: agent?.companyId,

@@ -1,16 +1,21 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { UserClient, User } from '@hsoa/hsoa-api-auth';
 
-interface CognitoJwtPayload {
+/**
+ * Cognito ID Token payload structure.
+ * Note: We use ID Tokens (not Access Tokens) because they contain user identity
+ * claims like email, which are required for JIT user provisioning.
+ */
+interface CognitoIdTokenPayload {
   sub: string;
+  aud: string; // App client ID - used for audience validation
   email: string;
   'cognito:groups'?: string[];
-  client_id?: string;
-  aud?: string;
+  token_use?: 'id'; // ID tokens have token_use: 'id'
   [key: string]: unknown;
 }
 
@@ -23,6 +28,8 @@ interface ValidationResponse {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  private readonly logger = new Logger(JwtStrategy.name);
+
   constructor(
     private readonly configService: ConfigService,
     private readonly userClient: UserClient,
@@ -31,14 +38,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const authority = cognito.authority;
     const jwksUri = `${authority}/.well-known/jwks.json`;
 
-    console.log('AUTHORITY', authority);
-    console.log('JWKC_URI', jwksUri);
-
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      // We don't specify audience here because Cognito Access Tokens use 'client_id'
-      // while ID Tokens use 'aud'. We handle this validation manually in validate().
+      // Audience validation is handled manually in validate() to provide better error logging
       issuer: authority,
       algorithms: ['RS256'],
       secretOrKeyProvider: passportJwtSecret({
@@ -50,33 +53,49 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: CognitoJwtPayload): Promise<ValidationResponse> {
+  async validate(payload: CognitoIdTokenPayload): Promise<ValidationResponse> {
     const cognito = this.configService.getCognito();
-    const clientId = cognito.clientId;
-    console.log('COGNITO_CLIENT_ID', clientId);
-    console.log('PAYLOAD.aud', payload.aud);
-    console.log('PAYLOAD.sub', payload.sub);
-    console.log('PAYLOAD.client_id', payload.client_id);
+    const expectedClientId = cognito.clientId;
 
-    // Verify that the token is intended for this client
-    // Access Tokens have 'client_id', ID Tokens have 'aud'
-    if (payload.client_id !== clientId && payload.aud !== clientId) {
-      throw new UnauthorizedException('Invalid client_id or audience');
+    this.logger.debug(
+      `ID Token validation: sub=${payload.sub}, email=${payload.email}, aud=${payload.aud}`,
+    );
+
+    // Verify the ID Token's audience matches our app client ID
+    if (payload.aud !== expectedClientId) {
+      this.logger.error(
+        `Invalid audience: expected=${expectedClientId}, got aud=${payload.aud}`,
+      );
+      throw new UnauthorizedException('Invalid token audience');
     }
 
+    // JIT user provisioning: find existing user or create minimal record
+    // This enables net-new users (agents or buyers) to authenticate without pre-population
     try {
-      // look up user based on the sub.
-      const userResponse = await this.userClient.findBySub(payload.sub);
+      this.logger.log(
+        `Calling findOrProvisionBySub: sub=${payload.sub}, email=${payload.email}`,
+      );
+      const userResponse = await this.userClient.findOrProvisionBySub(
+        payload.sub,
+        payload.email,
+        'cognito',
+      );
+      this.logger.log(
+        `findOrProvisionBySub succeeded: userId=${userResponse.user?.id}`,
+      );
+
       return {
         userId: payload.sub,
         email: payload.email,
         roles: payload['cognito:groups'] || [],
         user: userResponse.user,
       };
-    } catch {
-      throw new UnauthorizedException(
-        'Could not find authorized user with sub',
+    } catch (error) {
+      this.logger.error(
+        `findOrProvisionBySub failed: sub=${payload.sub}, email=${payload.email}`,
+        error instanceof Error ? error.stack : String(error),
       );
+      throw new UnauthorizedException('User provisioning failed');
     }
   }
 }

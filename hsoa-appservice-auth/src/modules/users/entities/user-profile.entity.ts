@@ -11,8 +11,8 @@ export class UserProfileEntity extends BaseEntity {
   })
   user: AuthUserEntity;
 
-  @Column()
-  address: string;
+  @Column({ nullable: true })
+  address?: string;
 
   @Column({ nullable: true })
   preferredUsername?: string;

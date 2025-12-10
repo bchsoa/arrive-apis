@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -15,9 +15,12 @@ import {
   convertUserEntities,
 } from './converters/user.converter';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectRepository(AuthUserEntity)
     private userRepository: Repository<AuthUserEntity>,
@@ -104,18 +107,122 @@ export class UsersService {
   }
 
   async findBySub(sub: string): Promise<GetUserResponse> {
+    this.logger.log(`findBySub called: sub=${sub}`);
+
     const user = await this.userRepository.findOne({
       where: { sub },
       relations: ['profile'],
     });
 
     if (!user) {
+      this.logger.warn(`findBySub: User with SUB ${sub} not found`);
       throw new NotFoundException(`User with SUB ${sub} not found`);
     }
 
+    this.logger.log(`findBySub: Found user ${user.id}`);
     const response = new GetUserResponse();
     response.user = convertUserEntity(user);
     return response;
+  }
+
+  /**
+   * Finds an existing user by sub, or provisions a new user (JIT provisioning).
+   * If no user exists by sub but one exists by email, links the sub to that user.
+   *
+   * @param sub - Cognito subject identifier
+   * @param email - Email from JWT
+   * @param provider - Auth provider (default: 'cognito')
+   */
+  async findOrProvisionBySub(
+    sub: string,
+    email: string,
+    provider: string = 'cognito',
+  ): Promise<GetUserResponse> {
+    this.logger.log(
+      `findOrProvisionBySub called: sub=${sub}, email=${email}, provider=${provider}`,
+    );
+
+    try {
+      // 1. Try to find by sub (existing authenticated user)
+      let user = await this.userRepository.findOne({
+        where: { sub },
+        relations: ['profile'],
+      });
+
+      if (user) {
+        this.logger.log(`Found existing user by sub: ${user.id}`);
+        const response = new GetUserResponse();
+        response.user = convertUserEntity(user);
+        return response;
+      }
+
+      // 2. Try to find by email (identity linking - user created by agent, now authenticating)
+      user = await this.userRepository.findOne({
+        where: { email },
+        relations: ['profile'],
+      });
+
+      if (user) {
+        if (!user.sub) {
+          // Link Cognito identity to existing user record
+          this.logger.log(
+            `Linking Cognito identity to existing user: ${user.id}`,
+          );
+          user.sub = sub;
+          user.provider = provider;
+          user.verified = true;
+          await this.userRepository.save(user);
+
+          const response = new GetUserResponse();
+          response.user = convertUserEntity(user);
+          return response;
+        }
+        // If sub exists and is different, fall through to create new user
+        this.logger.warn(
+          `Email ${email} exists with different sub (${user.sub}), creating new user`,
+        );
+      }
+
+      // 3. Create minimal user record (JIT provisioning)
+      this.logger.log(`JIT provisioning new user: email=${email}, sub=${sub}`);
+      const newUser = new AuthUserEntity();
+      newUser.createdBy = 'system-jit';
+      newUser.provider = provider;
+      newUser.sub = sub;
+      newUser.email = email;
+      newUser.username = email;
+      newUser.password = await bcrypt.hash(crypto.randomUUID(), 10); // Placeholder, never used with Cognito
+      newUser.sourceSystem = 'arrive';
+      newUser.verified = true;
+      newUser.enabled = true;
+      // firstName, lastName, phone remain undefined (to be collected later)
+
+      await this.userRepository.save(newUser);
+      this.logger.log(`Created new user: ${newUser.id}`);
+
+      // Create empty profile
+      const userProfile = new UserProfileEntity();
+      userProfile.createdBy = 'system-jit';
+      userProfile.user = newUser;
+      await this.userProfileRepository.save(userProfile);
+      this.logger.log(`Created user profile for user: ${newUser.id}`);
+
+      // Re-fetch with relations
+      const savedUser = await this.userRepository.findOne({
+        where: { sub },
+        relations: ['profile'],
+      });
+
+      const response = new GetUserResponse();
+      response.user = convertUserEntity(savedUser!);
+      return response;
+    } catch (error) {
+      this.logger.error(
+        `findOrProvisionBySub failed: sub=${sub}, email=${email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
   }
 
   async update(id: string, request: UpdateUserRequest): Promise<void> {

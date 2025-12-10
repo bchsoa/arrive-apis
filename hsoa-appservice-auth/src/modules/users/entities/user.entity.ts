@@ -13,14 +13,14 @@ export class AuthUserEntity extends BaseEntity {
   @Column()
   password: string; // bcrypt hash
 
-  @Column()
-  firstName: string;
+  @Column({ nullable: true })
+  firstName?: string;
 
   @Column({ nullable: true })
   middleName?: string;
 
-  @Column()
-  lastName: string;
+  @Column({ nullable: true })
+  lastName?: string;
 
   @Column({ nullable: true })
   displayName?: string;
@@ -28,8 +28,8 @@ export class AuthUserEntity extends BaseEntity {
   @Column({ unique: true })
   email: string;
 
-  @Column()
-  phone: string;
+  @Column({ nullable: true })
+  phone?: string;
 
   @Column()
   sourceSystem: string;

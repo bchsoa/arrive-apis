@@ -5,7 +5,7 @@ export class UserProfile {
   updatedAt!: Date;
   deletedAt?: Date;
   deleted!: boolean;
-  address!: string;
+  address?: string;
   preferredUsername?: string;
   gender?: string;
   birthday?: Date;
