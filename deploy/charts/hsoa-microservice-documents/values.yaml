@@ -1,0 +1,138 @@
+replicaCount: 1
+
+image:
+  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/microservice-documents
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+nameOverride: ""
+fullnameOverride: "documents"
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+service:
+  type: ClusterIP
+  port: 3005
+
+# Internal service - no ingress needed
+
+# External Secrets (for RDS credentials from AWS Secrets Manager)
+# - enabled: false for ephemeral PR environments (uses hardcoded postgres creds in env below)
+# - enabled: true for production namespaces (sandbox, dev, uat, prod)
+# When enabled, secrets are pulled from AWS Secrets Manager and override env values
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreName: aws-secrets-manager
+  secretStoreKind: ClusterSecretStore
+  # Secret path in AWS Secrets Manager
+  secrets:
+    DATABASE_HOST:
+      key: arrive/sandbox/rds
+      property: host
+    DATABASE_PORT:
+      key: arrive/sandbox/rds
+      property: port
+    DATABASE_NAME:
+      key: arrive/sandbox/rds
+      property: dbname
+    DATABASE_USER:
+      key: arrive/sandbox/rds
+      property: username
+    DATABASE_PASSWORD:
+      key: arrive/sandbox/rds
+      property: password
+    # S3 credentials for document storage (stored in docusign secret temporarily)
+    AWS_S3_BUCKET:
+      key: arrive/sandbox/docusign
+      property: AWS_S3_BUCKET
+    AWS_ACCESS_KEY_ID:
+      key: arrive/sandbox/docusign
+      property: AWS_ACCESS_KEY_ID
+    AWS_SECRET_ACCESS_KEY:
+      key: arrive/sandbox/docusign
+      property: AWS_SECRET_ACCESS_KEY
+    # DocuSign credentials for document retrieval
+    DOCUSIGN_INTEGRATION_KEY:
+      key: arrive/sandbox/docusign
+      property: integrationKey
+    DOCUSIGN_USER_ID:
+      key: arrive/sandbox/docusign
+      property: userId
+    DOCUSIGN_PRIVATE_KEY_BASE64:
+      key: arrive/sandbox/docusign
+      property: privateKeyBase64
+    DOCUSIGN_BAA_TEMPLATE_ID:
+      key: arrive/sandbox/docusign
+      property: baaTemplateId
+
+migrations:
+  enabled: true
+  command:
+    - sh
+    - -c
+    - |
+      cd /app/hsoa-microservice-documents && \
+      node -r tsconfig-paths/register \
+        node_modules/typeorm/cli.js \
+        migration:run \
+        -d dist/db/data-source.js
+
+# ConfigMap values (non-secret configuration, visible in Rancher UI)
+# NOTE: DATABASE_* credentials (host, port, name, user, password) are:
+#   - For PR builds: Set explicitly via --set in workflow (visible in ConfigMap)
+#   - For Sandbox/Prod: Only from External Secrets (NOT in ConfigMap)
+configMapValues:
+  # Service metadata
+  ENV: "sandbox"
+  EPHEMERAL: "false"
+  # Application configuration
+  PORT: "3005"
+  NODE_ENV: "production"
+  # Database - service-specific configuration only
+  DATABASE_SCHEMA: "documents"
+  DATABASE_SSL: "true"  # Production default (RDS requires SSL)
+  # DocuSign configuration (non-secret)
+  DOCUSIGN_AUTH_SERVER: "https://account-d.docusign.com"
+  DOCUSIGN_API_HOST: "https://demo.docusign.net"
+  DOCUSIGN_API_VERSION: "v2/"
+  DOCUSIGN_SCOPES: "signature,impersonation"
+  DOCUSIGN_REDIRECT_URI: "http://localhost:3005"
+  # Storage configuration
+  STORAGE_PROVIDER: "s3"
+  AWS_REGION: "us-east-1"
+  # DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD
+  # are NOT set here to avoid confusion. They come from:
+  #   - PR builds: workflow --set commands → ConfigMap
+  #   - Sandbox/Prod: External Secrets → Secret
+
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "100m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
+
+livenessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 45
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  tcpSocket:
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

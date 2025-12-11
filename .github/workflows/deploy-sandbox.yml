@@ -17,6 +17,7 @@ on:
           - microservice-brokerage
           - microservice-consumer
           - microservice-messaging
+          - microservice-documents
 
 env:
   AWS_REGION: us-east-1
@@ -40,6 +41,7 @@ jobs:
       microservice-brokerage: ${{ steps.changes.outputs.microservice-brokerage }}
       microservice-consumer: ${{ steps.changes.outputs.microservice-consumer }}
       microservice-messaging: ${{ steps.changes.outputs.microservice-messaging }}
+      microservice-documents: ${{ steps.changes.outputs.microservice-documents }}
       any-changed: ${{ steps.set-flag.outputs.any-changed }}
       ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
     steps:
@@ -85,6 +87,12 @@ jobs:
               - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
               - 'deploy/charts/hsoa-microservice-messaging/**'
+            microservice-documents:
+              - 'hsoa-microservice-documents/**'
+              - 'hsoa-api-documents/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-storage/**'
+              - 'deploy/charts/hsoa-microservice-documents/**'
 
       - name: Set any-changed flag
         id: set-flag
@@ -93,7 +101,8 @@ jobs:
              [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
-             [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]]; then
+             [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
             echo "any-changed=true" >> $GITHUB_OUTPUT
           else
             echo "any-changed=false" >> $GITHUB_OUTPUT
@@ -217,12 +226,12 @@ jobs:
           echo "Configuring kubectl"
           aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
 
-          echo "Deploying to namespace: arrive-app"
+          echo "Deploying to namespace: arrive-apis"
           cd deploy/charts
           
           # External Secrets pulls Cognito/DocuSign credentials from AWS Secrets Manager
           helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
-            --namespace arrive-app \
+            --namespace arrive-apis \
             --create-namespace \
             --set image.tag=$TAG \
             --set ingress.enabled=true \
@@ -232,9 +241,10 @@ jobs:
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --timeout 600s
 
-          kubectl rollout status deployment/arrive-api -n arrive-app --timeout=600s
+          kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
           echo "Deployment successful: https://api.sandbox.arrivehome.net"
 
   # ============================================================================
@@ -316,8 +326,7 @@ jobs:
             --namespace authservice \
             --create-namespace \
             --set image.tag=$TAG \
-            --set ingress.enabled=true \
-            --set ingress.hostname="auth.sandbox.arrivehome.net" \
+            --set ingress.enabled=false \
             --set externalSecrets.enabled=true \
             --timeout 600s
 
@@ -567,6 +576,116 @@ jobs:
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
 
   # ============================================================================
+  # BUILD & DEPLOY: microservice-documents
+  # Namespace: documents
+  # Database: arrivedb.documents schema
+  # ============================================================================
+  build-microservice-documents:
+    name: Build microservice-documents
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-documents == 'true' ||
+      github.event.inputs.service == 'microservice-documents' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=sandbox-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-documents
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/documents.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+          echo "Image pushed: $ECR_REPO:$TAG"
+
+  deploy-microservice-documents:
+    name: Deploy microservice-documents → documents
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-documents]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-documents.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* and DocuSign credentials from AWS Secrets Manager
+          helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
+            --namespace documents \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/sandbox/rds" \
+            --set externalSecrets.secrets.DATABASE_HOST.property="host" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/sandbox/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.property="port" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/sandbox/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.property="dbname" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/sandbox/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.property="username" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/sandbox/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.property="password" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
+            --set externalSecrets.secrets.AWS_S3_BUCKET.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.AWS_S3_BUCKET.property="AWS_S3_BUCKET" \
+            --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.property="AWS_ACCESS_KEY_ID" \
+            --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
+            --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
+            --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
+            --set configMapValues.STORAGE_PROVIDER="s3" \
+            --set configMapValues.AWS_REGION="us-east-1" \
+            --timeout 600s
+
+          kubectl rollout status deployment/documents -n documents --timeout=600s
+
+  # ============================================================================
   # SUMMARY
   # ============================================================================
   summary:
@@ -579,6 +698,7 @@ jobs:
       - deploy-microservice-brokerage
       - deploy-microservice-consumer
       - deploy-microservice-messaging
+      - deploy-microservice-documents
     steps:
       - name: Summary
         run: |
@@ -586,8 +706,9 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Service | Namespace | Database | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-----------|----------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| appservice-arrive | arrive-app | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| appservice-auth | authservice | hsoa_db.auth | ${{ needs.deploy-appservice-auth.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| microservice-brokerage | brokerage | hsoa_db.brokerage | ${{ needs.deploy-microservice-brokerage.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| microservice-consumer | consumer | hsoa_db.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-arrive | arrive-apis | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-auth | authservice | arrivedb.auth | ${{ needs.deploy-appservice-auth.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-brokerage | brokerage | arrivedb.brokerage | ${{ needs.deploy-microservice-brokerage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-consumer | consumer | arrivedb.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-messaging | messaging | None (SendGrid/Twilio) | ${{ needs.deploy-microservice-messaging.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-documents | documents | arrivedb.documents | ${{ needs.deploy-microservice-documents.result }} |" >> $GITHUB_STEP_SUMMARY

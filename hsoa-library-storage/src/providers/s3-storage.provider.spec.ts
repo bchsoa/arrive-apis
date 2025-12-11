@@ -24,7 +24,6 @@ import {
   MetadataError,
 } from '../errors/storage.errors';
 import { SignedUrlType } from '../types/storage.types';
-import { Readable } from 'stream';
 
 // Mock AWS SDK
 jest.mock('@aws-sdk/client-s3');
@@ -189,8 +188,12 @@ describe('S3StorageProvider', () => {
     });
 
     it('should download file successfully', async () => {
-      const mockStream = Readable.from([Buffer.from('test content')]);
-      const mockResponse = { Body: mockStream };
+      const mockBody = {
+        transformToByteArray: jest
+          .fn()
+          .mockResolvedValue(new Uint8Array(Buffer.from('test content'))),
+      };
+      const mockResponse = { Body: mockBody };
 
       mockS3Client.send.mockResolvedValueOnce(mockResponse);
 
@@ -204,8 +207,12 @@ describe('S3StorageProvider', () => {
     });
 
     it('should download from custom bucket', async () => {
-      const mockStream = Readable.from([Buffer.from('test content')]);
-      mockS3Client.send.mockResolvedValueOnce({ Body: mockStream });
+      const mockBody = {
+        transformToByteArray: jest
+          .fn()
+          .mockResolvedValue(new Uint8Array(Buffer.from('test content'))),
+      };
+      mockS3Client.send.mockResolvedValueOnce({ Body: mockBody });
 
       const result = await provider.download('test/file.txt', 'custom-bucket');
 

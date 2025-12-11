@@ -134,10 +134,9 @@ export class S3StorageProvider extends StorageProvider {
         throw new DownloadError(key, new Error('Response body is empty'));
       }
 
-      // Convert stream to buffer
-      const buffer = await this.streamToBuffer(
-        response.Body as AsyncIterable<Uint8Array>,
-      );
+      // Convert stream to buffer using AWS SDK utility
+      const byteArray = await response.Body.transformToByteArray();
+      const buffer = Buffer.from(byteArray);
 
       this.logger.log(
         `Successfully downloaded file: ${key} (${buffer.length} bytes)`,
@@ -202,9 +201,11 @@ export class S3StorageProvider extends StorageProvider {
           );
       }
 
-      const signedUrl = await getSignedUrl(this.s3Client, command, {
-        expiresIn,
-      });
+      const signedUrl = await getSignedUrl(
+        this.s3Client,
+        command as Parameters<typeof getSignedUrl>[1],
+        { expiresIn },
+      );
 
       this.logger.log(`Successfully generated signed URL for: ${options.key}`);
 
@@ -441,18 +442,4 @@ export class S3StorageProvider extends StorageProvider {
     }
   }
 
-  /**
-   * Helper method to convert a readable stream to a buffer
-   */
-  private async streamToBuffer(
-    stream: AsyncIterable<Uint8Array>,
-  ): Promise<Buffer> {
-    const chunks: Uint8Array[] = [];
-
-    for await (const chunk of stream) {
-      chunks.push(chunk);
-    }
-
-    return Buffer.concat(chunks);
-  }
 }

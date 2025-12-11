@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hsoa-microservice-documents.fullname" . }}
+  labels:
+    {{- include "hsoa-microservice-documents.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "hsoa-microservice-documents.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hsoa-microservice-documents.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "hsoa-microservice-documents.serviceAccountName" . }}
+      {{- end }}
+      {{- if .Values.migrations.enabled }}
+      # Init container runs database migrations before app starts
+      initContainers:
+      - name: run-migrations
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command:
+          {{- toYaml .Values.migrations.command | nindent 10 }}
+        envFrom:
+        # Non-secret configuration from ConfigMap
+        - configMapRef:
+            name: {{ include "hsoa-microservice-documents.fullname" . }}-config
+        {{- if .Values.externalSecrets.enabled }}
+        # Database credentials from AWS Secrets Manager
+        - secretRef:
+            name: {{ include "hsoa-microservice-documents.fullname" . }}-secrets
+        {{- end }}
+      {{- end }}
+      containers:
+      - name: {{ .Chart.Name }}
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.service.port }}
+          protocol: TCP
+        envFrom:
+        # Non-secret configuration from ConfigMap (visible in Rancher UI)
+        - configMapRef:
+            name: {{ include "hsoa-microservice-documents.fullname" . }}-config
+        {{- if .Values.externalSecrets.enabled }}
+        # Database credentials from AWS Secrets Manager via External Secrets Operator
+        - secretRef:
+            name: {{ include "hsoa-microservice-documents.fullname" . }}-secrets
+        {{- end }}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        {{- if .Values.livenessProbe }}
+        livenessProbe:
+          {{- toYaml .Values.livenessProbe | nindent 10 }}
+        {{- end }}
+        {{- if .Values.readinessProbe }}
+        readinessProbe:
+          {{- toYaml .Values.readinessProbe | nindent 10 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

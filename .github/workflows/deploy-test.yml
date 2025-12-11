@@ -1,0 +1,953 @@
+name: "CI/CD: Deploy to Test"
+
+# Triggered on push to test branch
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to deploy (or all)'
+        required: true
+        type: choice
+        options:
+          - all
+          - appservice-arrive
+          - appservice-auth
+          - microservice-brokerage
+          - microservice-consumer
+          - microservice-messaging
+          - microservice-documents
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: sscawtse1TAE-eks-1
+  ECR_REGISTRY: 690550551754.dkr.ecr.us-east-1.amazonaws.com
+  TEST_EXECUTION_ROLE: arn:aws:iam::690550551754:role/TerraformExecutionRole-test
+
+# Prevent concurrent deploys to test
+concurrency:
+  group: deploy-test
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # DETECT CHANGES
+  # ============================================================================
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: arrive-apps-linux-large
+    outputs:
+      appservice-arrive: ${{ steps.changes.outputs.appservice-arrive }}
+      appservice-auth: ${{ steps.changes.outputs.appservice-auth }}
+      microservice-brokerage: ${{ steps.changes.outputs.microservice-brokerage }}
+      microservice-consumer: ${{ steps.changes.outputs.microservice-consumer }}
+      microservice-messaging: ${{ steps.changes.outputs.microservice-messaging }}
+      microservice-documents: ${{ steps.changes.outputs.microservice-documents }}
+      workflow-changed: ${{ steps.set-flag.outputs.workflow-changed }}
+      any-changed: ${{ steps.set-flag.outputs.any-changed }}
+      ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set variables
+        id: set-vars
+        run: |
+          echo "ecr_registry=${{ env.ECR_REGISTRY }}" >> $GITHUB_OUTPUT
+
+      - name: Check for changes
+        id: changes
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            appservice-arrive:
+              - 'hsoa-appservice-arrive/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-messaging/**'
+              - 'deploy/charts/hsoa-appservice-arrive/**'
+            appservice-auth:
+              - 'hsoa-appservice-auth/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-appservice-auth/**'
+            microservice-brokerage:
+              - 'hsoa-microservice-brokerage/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-microservice-brokerage/**'
+            microservice-consumer:
+              - 'hsoa-microservice-consumer/**'
+              - 'hsoa-api-consumer/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-microservice-consumer/**'
+            microservice-messaging:
+              - 'hsoa-microservice-messaging/**'
+              - 'hsoa-api-messaging/**'
+              - 'hsoa-library-commons/**'
+              - 'deploy/charts/hsoa-microservice-messaging/**'
+            microservice-documents:
+              - 'hsoa-microservice-documents/**'
+              - 'hsoa-api-documents/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-storage/**'
+              - 'deploy/charts/hsoa-microservice-documents/**'
+            workflow:
+              - '.github/workflows/deploy-test.yml'
+
+      - name: Set any-changed flag
+        id: set-flag
+        run: |
+          # If workflow file changed, trigger all services
+          if [[ "${{ steps.changes.outputs.workflow }}" == "true" ]]; then
+            echo "any-changed=true" >> $GITHUB_OUTPUT
+            echo "workflow-changed=true" >> $GITHUB_OUTPUT
+          elif [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
+             [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
+            echo "any-changed=true" >> $GITHUB_OUTPUT
+            echo "workflow-changed=false" >> $GITHUB_OUTPUT
+          else
+            echo "any-changed=false" >> $GITHUB_OUTPUT
+            echo "workflow-changed=false" >> $GITHUB_OUTPUT
+          fi
+
+  # ============================================================================
+  # QUALITY GATES
+  # ============================================================================
+  lint:
+    name: Lint
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all workspace packages
+        run: pnpm build:all
+      - name: Run ESLint on all packages
+        run: pnpm lint:all
+
+  test:
+    name: Unit Tests
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all workspace packages
+        run: pnpm build:all
+      - name: Run tests
+        run: pnpm test:all
+
+  security:
+    name: Security Audit
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Run security audit
+        run: pnpm audit --audit-level=high || echo "Audit completed with warnings"
+
+  # ============================================================================
+  # BUILD & DEPLOY: appservice-arrive
+  # Namespace: arrive-app
+  # No database - calls other microservices
+  # ============================================================================
+  build-appservice-arrive:
+    name: Build appservice-arrive
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.appservice-arrive == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
+      github.event.inputs.service == 'appservice-arrive' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=test-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive
+        run: |
+          echo "Building Docker image: $ECR_REPO:$TAG"
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/arrive.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+          echo "Image pushed: $ECR_REPO:$TAG"
+
+  deploy-appservice-arrive:
+    name: Deploy appservice-arrive → arrive-api
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-appservice-arrive]
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: test
+      url: https://api.test.arrivehome.net
+    steps:
+      - uses: actions/checkout@v4
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-appservice-arrive.outputs.image_tag }}
+        run: |
+          echo "Configuring kubectl"
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          echo "Deploying to namespace: arrive-apis"
+          cd deploy/charts
+          
+          # External Secrets pulls Cognito/DocuSign credentials from AWS Secrets Manager
+          # Override secret paths from sandbox to test
+          helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
+            --namespace arrive-apis \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
+            --set ingress.enabled=false \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/test/cognito" \
+            --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/test/cognito" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/test/docusign" \
+            --set configMapValues.ENV="test" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --timeout 600s
+
+          kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
+          echo "Deployment successful"
+
+  # ============================================================================
+  # BUILD & DEPLOY: appservice-auth
+  # Namespace: authservice
+  # Database: hsoa_db.auth schema
+  # ============================================================================
+  build-appservice-auth:
+    name: Build appservice-auth
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.appservice-auth == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
+      github.event.inputs.service == 'appservice-auth' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=test-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/auth.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-appservice-auth:
+    name: Deploy appservice-auth → authservice
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-appservice-auth]
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: test
+      url: https://auth.test.arrivehome.net
+    steps:
+      - uses: actions/checkout@v4
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-appservice-auth.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          # Override secret paths from sandbox to test
+          helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
+            --namespace authservice \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth \
+            --set ingress.enabled=false \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/test/rds" \
+            --set configMapValues.ENV="test" \
+            --timeout 600s
+
+          kubectl rollout status deployment/auth -n authservice --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-brokerage
+  # Namespace: brokerage
+  # Database: hsoa_db.brokerage schema
+  # ============================================================================
+  build-microservice-brokerage:
+    name: Build microservice-brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-brokerage == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
+      github.event.inputs.service == 'microservice-brokerage' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=test-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/brokerage.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-brokerage:
+    name: Deploy microservice-brokerage → brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-brokerage]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-brokerage.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          # Override secret paths from sandbox to test
+          helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
+            --namespace brokerage \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/test/rds" \
+            --set configMapValues.ENV="test" \
+            --timeout 600s
+
+          kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-consumer
+  # Namespace: consumer
+  # Database: hsoa_db.consumer schema
+  # ============================================================================
+  build-microservice-consumer:
+    name: Build microservice-consumer
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-consumer == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
+      github.event.inputs.service == 'microservice-consumer' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=test-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/consumer.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-consumer:
+    name: Deploy microservice-consumer → consumer
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-consumer]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-consumer.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          # Override secret paths from sandbox to test
+          helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
+            --namespace consumer \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/test/rds" \
+            --set configMapValues.ENV="test" \
+            --timeout 600s
+
+          kubectl rollout status deployment/consumer -n consumer --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-messaging
+  # Namespace: messaging
+  # No database - uses SendGrid/Twilio APIs
+  # ============================================================================
+  build-microservice-messaging:
+    name: Build microservice-messaging
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-messaging == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
+      github.event.inputs.service == 'microservice-messaging' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=test-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/messaging.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-messaging:
+    name: Deploy microservice-messaging → messaging
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-messaging]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-messaging.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls SendGrid/Twilio credentials from AWS Secrets Manager
+          # Override secret paths from sandbox to test
+          helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
+            --namespace messaging \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.TWILIO_ACCOUNT_SID.key="arrive/test/twilio" \
+            --set externalSecrets.secrets.TWILIO_AUTH_TOKEN.key="arrive/test/twilio" \
+            --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/test/twilio" \
+            --set configMapValues.ENV="test" \
+            --timeout 600s
+
+          kubectl rollout status deployment/messaging -n messaging --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-documents
+  # Namespace: documents
+  # Database: hsoa_db.documents schema
+  # ============================================================================
+  build-microservice-documents:
+    name: Build microservice-documents
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: |
+      needs.detect-changes.outputs.microservice-documents == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
+      github.event.inputs.service == 'microservice-documents' ||
+      github.event.inputs.service == 'all'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set Image Tag
+        id: set_tag
+        run: echo "tag=test-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/documents.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            -t $ECR_REPO:latest \
+            .
+          docker push $ECR_REPO:$TAG
+          docker push $ECR_REPO:latest
+
+  deploy-microservice-documents:
+    name: Deploy microservice-documents → documents
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-documents]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Step 2: Assume TerraformExecutionRole in test account
+      - name: Assume Test Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.TEST_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.TEST_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-documents.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          # External Secrets pulls DATABASE_* credentials from AWS Secrets Manager
+          # Override secret paths from sandbox to test
+          helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
+            --namespace documents \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_HOST.property="host" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.property="port" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.property="dbname" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.property="username" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/test/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.property="password" \
+            --set externalSecrets.secrets.AWS_S3_BUCKET.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.AWS_S3_BUCKET.property="AWS_S3_BUCKET" \
+            --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.property="AWS_ACCESS_KEY_ID" \
+            --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
+            --set configMapValues.ENV="test" \
+            --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
+            --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
+            --set configMapValues.STORAGE_PROVIDER="s3" \
+            --set configMapValues.AWS_REGION="us-east-1" \
+            --timeout 600s
+
+          kubectl rollout status deployment/documents -n documents --timeout=600s
+
+  # ============================================================================
+  # SUMMARY
+  # ============================================================================
+  summary:
+    name: Deployment Summary
+    runs-on: arrive-apps-linux-large
+    if: always()
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+    steps:
+      - name: Summary
+        run: |
+          echo "## Test Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Namespace | Database | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-----------|----------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-arrive | arrive-apis | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-auth | authservice | arrivedb.auth | ${{ needs.deploy-appservice-auth.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-brokerage | brokerage | arrivedb.brokerage | ${{ needs.deploy-microservice-brokerage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-consumer | consumer | arrivedb.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-messaging | messaging | None (SendGrid/Twilio) | ${{ needs.deploy-microservice-messaging.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-documents | documents | arrivedb.documents | ${{ needs.deploy-microservice-documents.result }} |" >> $GITHUB_STEP_SUMMARY

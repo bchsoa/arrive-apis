@@ -34,10 +34,11 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  // Disable unbound-method and turbo env var check in test files
   {
-    // Disable turbo env var check for test files
     files: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
+      '@typescript-eslint/unbound-method': 'off',
       'turbo/no-undeclared-env-vars': 'off',
     },
   },
