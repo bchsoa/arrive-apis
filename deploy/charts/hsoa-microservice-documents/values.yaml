@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/microservice-documents
+  repository: 589822094851.dkr.ecr.us-east-1.amazonaws.com/microservice-document
   pullPolicy: IfNotPresent
   tag: "latest"
 
