@@ -3,6 +3,7 @@ import { Buyer } from '../buyer.model';
 import { Agent } from '../agent.model';
 import { TransactionAgreement } from '../transaction-agreement.model';
 import { TransactionDocument } from '../transaction-document.model';
+import { MortgageAddendum } from '../mortgage-addendum.model';
 
 export class GetAgreementResponse {
   @ApiProperty({
@@ -43,4 +44,11 @@ export class GetAgreementResponse {
     required: false,
   })
   envelopeId?: string;
+
+  @ApiProperty({
+    description: 'Mortgage questionnaire responses',
+    type: () => MortgageAddendum,
+    required: false,
+  })
+  mortgageAddendum?: MortgageAddendum;
 }

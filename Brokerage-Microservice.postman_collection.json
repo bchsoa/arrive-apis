@@ -709,6 +709,23 @@
 			"item": [
 				{
 					"name": "Create Transaction",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const jsonData = pm.response.json();",
+									"    pm.environment.set('transaction_id', jsonData.transaction.id);",
+									"    pm.environment.set('agreement_hash', jsonData.buyerHash);",
+									"    console.log('Transaction ID:', jsonData.transaction.id);",
+									"    console.log('Agreement Hash:', jsonData.buyerHash);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
 					"request": {
 						"method": "POST",
 						"header": [
@@ -719,7 +736,7 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"transactionType\": \"PURCHASE\",\n  \"transactionStatus\": \"ACTIVE\",\n  \"propertyAddress\": \"456 Oak Ave\",\n  \"propertyCity\": \"Bellevue\",\n  \"propertyState\": \"WA\",\n  \"propertyZip\": \"98004\",\n  \"listPrice\": 750000,\n  \"sourceSystem\": \"ARRIVE\"\n}"
+							"raw": "{\n  \"parties\": [\n    {\n      \"firstName\": \"John\",\n      \"lastName\": \"Doe\",\n      \"email\": \"john.doe@example.com\",\n      \"phone\": \"206-555-1234\",\n      \"address\": \"123 Main St, Seattle, WA 98101\",\n      \"partyType\": \"BUYER\",\n      \"verified\": false,\n      \"enabled\": true\n    }\n  ],\n  \"agentId\": \"{{agent_id}}\",\n  \"commission\": 3.0,\n  \"state\": \"WA\",\n  \"startDate\": \"2025-01-01T00:00:00.000Z\",\n  \"endDate\": \"2025-12-31T23:59:59.999Z\",\n  \"data\": \"{\\\"transactionType\\\": \\\"PURCHASE\\\", \\\"transactionStatus\\\": \\\"ACTIVE\\\", \\\"propertyAddress\\\": \\\"456 Oak Ave\\\", \\\"propertyCity\\\": \\\"Bellevue\\\", \\\"propertyState\\\": \\\"WA\\\", \\\"propertyZip\\\": \\\"98004\\\", \\\"listPrice\\\": 750000, \\\"sourceSystem\\\": \\\"ARRIVE\\\"}\"\n}"
 						},
 						"url": {
 							"raw": "{{base_url}}/api/v1/brokerages/transactions",
@@ -732,7 +749,8 @@
 								"brokerages",
 								"transactions"
 							]
-						}
+						},
+						"description": "Create a new transaction with at least one BUYER party. Automatically creates users for parties if they don't exist."
 					},
 					"response": []
 				},
@@ -1019,6 +1037,105 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "Agreements (Arrive Service)",
+			"item": [
+				{
+					"name": "Get Agreement by Hash",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:3000/api/v1/agreements/:hash",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"v1",
+								"agreements",
+								":hash"
+							],
+							"variable": [
+								{
+									"key": "hash",
+									"value": "{{agreement_hash}}",
+									"description": "Unique agreement hash (no authentication required)"
+								}
+							]
+						},
+						"description": "Get agreement details by hash. No authentication required - hash acts as authentication. Returns transaction details including mortgageAddendum if completed."
+					},
+					"response": []
+				},
+				{
+					"name": "Submit Mortgage Questionnaire",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const jsonData = pm.response.json();",
+									"    console.log('Mortgage questionnaire submitted successfully');",
+									"    console.log('Message:', jsonData.message);",
+									"    console.log('Transaction ID:', jsonData.transactionId);",
+									"    console.log('Is Transaction Complete:', jsonData.isTransactionComplete);",
+									"    console.log('Is PHM Referral Eligible:', jsonData.isPhmReferralEligible);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"hasExistingMortgageCompany\": false,\n  \"interestedInLowerPayment\": true\n}"
+						},
+						"url": {
+							"raw": "http://localhost:3000/api/v1/agreements/:hash/mortgage-questionnaire",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "3000",
+							"path": [
+								"api",
+								"v1",
+								"agreements",
+								":hash",
+								"mortgage-questionnaire"
+							],
+							"variable": [
+								{
+									"key": "hash",
+									"value": "{{agreement_hash}}",
+									"description": "Unique agreement hash (no authentication required)"
+								}
+							]
+						},
+						"description": "Submit mortgage financing questionnaire after DocuSign eSign completion.\n\n**Questions:**\n- hasExistingMortgageCompany (optional): Are you working with a mortgage company?\n- interestedInLowerPayment (optional): Want to see if we can lower your monthly mortgage payment?\n- willFinance (optional): Will you be financing your home purchase? Defaults to true.\n\n**PHM Referral Logic:**\nEligible if willFinance=true (default) AND (hasExistingMortgageCompany=false OR interestedInLowerPayment=true)\n\n**Transaction Status:**\nTransaction becomes COMPLETE when both envelopeId exists (signed) AND questionnaire submitted."
+					},
+					"response": []
+				}
+			]
 		}
 	],
 	"variable": [
@@ -1081,6 +1198,12 @@
 			"key": "party_id",
 			"value": "",
 			"type": "string"
+		},
+		{
+			"key": "agreement_hash",
+			"value": "",
+			"type": "string",
+			"description": "Agreement hash from transaction creation response"
 		}
 	]
 }

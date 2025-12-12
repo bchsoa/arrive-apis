@@ -45,4 +45,8 @@ export class BrokerageTransaction {
   isActive!: boolean;
 
   envelopeId?: string | null;
+
+  mortgageAddendum?: Record<string, any> | null;
+  titleAddendum?: Record<string, any> | null;
+  insuranceAddendum?: Record<string, any> | null;
 }

@@ -3,6 +3,7 @@ import { BrokerageTransaction } from '@hsoa/hsoa-api-brokerage';
 import { User } from '@hsoa/hsoa-api-auth';
 import { convertUserToBuyer } from './user-to-buyer.converter';
 import { convertUserToAgent } from './user-to-agent.converter';
+import { MortgageAddendum } from '../models/mortgage-addendum.model';
 
 export function convertToAgreementResponse(
   transaction: BrokerageTransaction,
@@ -17,5 +18,8 @@ export function convertToAgreementResponse(
   response.agent = convertUserToAgent(agentUser, agentId);
   response.agreements = transaction.brokerageTransactionAgreements;
   response.documents = transaction.brokerageTransactionDocuments;
+  response.mortgageAddendum = transaction.mortgageAddendum
+    ? (transaction.mortgageAddendum as MortgageAddendum)
+    : undefined;
   return response;
 }

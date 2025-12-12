@@ -213,4 +213,25 @@ export class UpdateBrokerageTransactionRequest {
   @IsString()
   @IsOptional()
   envelopeId?: string;
+
+  @ApiProperty({
+    description: 'Mortgage addendum data (JSON)',
+    required: false,
+  })
+  @IsOptional()
+  mortgageAddendum?: Record<string, any>;
+
+  @ApiProperty({
+    description: 'Title addendum data (JSON)',
+    required: false,
+  })
+  @IsOptional()
+  titleAddendum?: Record<string, any>;
+
+  @ApiProperty({
+    description: 'Insurance addendum data (JSON)',
+    required: false,
+  })
+  @IsOptional()
+  insuranceAddendum?: Record<string, any>;
 }

@@ -3,6 +3,8 @@ import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import { CreateCoBuyerRequest } from './models/input/create-cobuyer.request';
+import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
+import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
 import {
   AGENT_TAB_LABELS,
   BUYER_TAB_LABELS,
@@ -31,6 +33,7 @@ import {
   BrokerageTransaction,
   CreateBrokerageTransactionRequest,
   CreatePartyRequest,
+  TransactionStatus,
 } from '@hsoa/hsoa-api-brokerage';
 import {
   EmailClient,
@@ -1053,5 +1056,82 @@ export class AgreementService {
     this.logger.log(`[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`);
 
     return tabs;
+  }
+
+  async submitMortgageQuestionnaire(
+    hash: string,
+    request: SubmitMortgageQuestionnaireRequest,
+  ): Promise<SubmitMortgageQuestionnaireResponse> {
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Processing submission for hash: ${hash}`,
+    );
+
+    const decoded = unhash(hash);
+    const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
+    );
+
+    // Validate that the transaction exists
+    const transactionResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(transactionId),
+        `Transaction with ID ${transactionId} not found`,
+      );
+
+    const transaction = transactionResponse.transaction;
+
+    if (!transaction.envelopeId) {
+      throw new BadRequestException(
+        'Transaction has not been signed yet. Complete signing before submitting the mortgage questionnaire.',
+      );
+    }
+
+    if (transaction.mortgageAddendum) {
+      throw new BadRequestException(
+        'Mortgage questionnaire has already been submitted for this transaction.',
+      );
+    }
+
+    const willFinance = request.willFinance ?? true;
+
+    const isPhmReferralEligible: boolean =
+      willFinance &&
+      (!request.hasExistingMortgageCompany ||
+        !!request.interestedInLowerPayment);
+
+    const mortgageAddendum = {
+      willFinance,
+      hasExistingMortgageCompany: request.hasExistingMortgageCompany ?? null,
+      interestedInLowerPayment: request.interestedInLowerPayment ?? null,
+      isPhmReferralEligible,
+      submittedAt: new Date().toISOString(),
+    };
+
+    const isTransactionComplete = true;
+
+    await this.transactionClient.update(transactionId, {
+      mortgageAddendum,
+      status: isTransactionComplete ? TransactionStatus.COMPLETE : (transaction.status || undefined),
+    });
+
+    if (isTransactionComplete) {
+      this.logger.log(
+        `[SubmitMortgageQuestionnaire] Transaction ${transactionId} marked as COMPLETE`,
+      );
+    }
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
+    );
+
+    const response = new SubmitMortgageQuestionnaireResponse();
+    response.message = 'Mortgage questionnaire submitted successfully';
+    response.transactionId = transactionId;
+    response.isTransactionComplete = isTransactionComplete;
+    response.isPhmReferralEligible = isPhmReferralEligible;
+
+    return response;
   }
 }

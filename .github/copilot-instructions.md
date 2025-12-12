@@ -31,6 +31,7 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Database migrations: one `db-init` migration for services not yet in production; after production use JIRA-prefixed names like `BLD-345-short-desc`.
 - Use explicit mapping between entities and DTOs (avoid returning entities directly from controllers).
 - Injection pattern: TypeORM repositories are injected with `@InjectRepository(Entity)` in services.
+- **Type safety**: Avoid using `:any` type annotations. Use proper types, interfaces, or `unknown` with type guards when the type is truly dynamic.
 
 5. Integration and cross-component communication
 - Inter-service communication primarily uses HTTP clients provided by `hsoa-api-*` packages; these clients wrap `@nestjs/axios` and return typed DTOs.

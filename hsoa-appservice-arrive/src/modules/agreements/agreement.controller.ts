@@ -37,6 +37,8 @@ import { DocusignTemplateService } from '../esign/services/template.service';
 import { SendLinkRequest } from './models/input/send-link.request';
 import { SendLinksRequest } from './models/input/send-links.request';
 import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
+import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
+import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
 
 @ApiTags('Agreements')
 @Controller('/api/v1/agreements')
@@ -303,5 +305,35 @@ export class AgreementController {
       'inline; filename="agreement-preview.pdf"',
     );
     res.send(pdfBuffer);
+  }
+
+  @Post(':hash/mortgage-questionnaire')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Submit mortgage questionnaire for a transaction',
+    description:
+      'Buyer submits their mortgage financing questionnaire after completing DocuSign eSign. Updates transaction status to complete when both signing and questionnaire are done.',
+  })
+  @ApiParam({
+    name: 'hash',
+    description:
+      'Base64 encoded hash containing buyerId and transactionId (from agreement link)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Mortgage questionnaire submitted successfully',
+    type: SubmitMortgageQuestionnaireResponse,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid hash or already submitted' })
+  @ApiResponse({ status: 404, description: 'Transaction not found' })
+  @ApiResponse({
+    status: 422,
+    description: 'Invalid questionnaire data (e.g., missing required willFinance)',
+  })
+  async submitMortgageQuestionnaire(
+    @Param('hash') hash: string,
+    @Body() request: SubmitMortgageQuestionnaireRequest,
+  ): Promise<SubmitMortgageQuestionnaireResponse> {
+    return this.agreementsService.submitMortgageQuestionnaire(hash, request);
   }
 }
