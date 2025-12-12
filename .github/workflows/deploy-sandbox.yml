@@ -612,7 +612,7 @@ jobs:
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
-          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-documents
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document
         run: |
           DOCKER_BUILDKIT=1 docker build \
             -f deploy/dockerfiles/documents.Dockerfile \
@@ -652,6 +652,7 @@ jobs:
             --namespace documents \
             --create-namespace \
             --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/sandbox/rds" \
             --set externalSecrets.secrets.DATABASE_HOST.property="host" \

@@ -1,11 +1,8 @@
 name: "CI/CD: Deploy to Dev"
 
-# Triggered on push/merge to develop branch (temporarily also on PR for testing)
+# Triggered on merge to develop branch
 on:
   push:
-    branches: [develop]
-  pull_request:
-    types: [opened, reopened, synchronize]
     branches: [develop]
   workflow_dispatch:
     inputs:
@@ -276,14 +273,17 @@ jobs:
           
           # External Secrets pulls Cognito/DocuSign credentials from AWS Secrets Manager
           # Override secret paths from sandbox to dev
-          # NOTE: Ingress disabled - dev VPC has no internet gateway access yet
-          # When ready, enable ingress with internal ALB or configure VPN/PrivateLink access
+          # ALB Ingress enabled with dev wildcard certificate (internal ALB for hub-spoke network)
           helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
             --namespace arrive-apis \
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
-            --set ingress.enabled=false \
+            --set ingress.enabled=true \
+            --set ingress.hostname="api.dev.arrivehome.net" \
+            --set ingress.certificateArn="arn:aws:acm:us-east-1:861990677492:certificate/410769db-e043-46a1-b633-08ca7e4d481c" \
+            --set ingress.groupName="arrive-dev" \
+            --set ingress.scheme="internal" \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/dev/cognito" \
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/dev/cognito" \
@@ -300,7 +300,11 @@ jobs:
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
-          echo "Deployment successful"
+          
+          echo "Deployment status:"
+          kubectl get pods -n arrive-apis
+          kubectl get ingress -n arrive-apis
+          echo "Deployment successful: https://api.dev.arrivehome.net"
 
   # ============================================================================
   # BUILD & DEPLOY: appservice-auth
@@ -928,6 +932,9 @@ jobs:
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s
+          
+          echo "Deployment status:"
+          kubectl get pods -n documents
 
   # ============================================================================
   # SUMMARY

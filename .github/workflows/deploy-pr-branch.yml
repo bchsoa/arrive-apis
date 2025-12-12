@@ -281,6 +281,7 @@ jobs:
           helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set image.repository=$ECR_REGISTRY/microservice-document \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
