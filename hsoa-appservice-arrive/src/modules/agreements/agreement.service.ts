@@ -1,4 +1,9 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -88,6 +93,12 @@ export class AgreementService {
     if (!user) {
       throw new BadRequestException(
         'Current user not found in authentication context',
+      );
+    }
+
+    if (!user.firstName || !user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
       );
     }
 
@@ -299,10 +310,22 @@ export class AgreementService {
   }
 
   async findAll(): Promise<GetAgreementsResponse> {
-    // Get all transactions
+    // Get the authenticated user's database ID (not Cognito sub) to filter transactions
+    // Agent.userId stores user.id (database UUID), not the Cognito sub
+    const user = this.authContextService.getUser();
+
+    if (!user) {
+      throw new ConflictException(
+        'Current user not found in authentication context',
+      );
+    }
+
+    const agentUserId = user.id;
+
+    // Get transactions for the authenticated agent only
     const transactionsResponse =
       await withMicroserviceErrorHandling<GetBrokerageTransactionsResponse>(
-        () => this.transactionClient.findAll(),
+        () => this.transactionClient.findAll(agentUserId),
         'Failed to retrieve transactions',
       );
 
@@ -564,8 +587,14 @@ export class AgreementService {
     );
 
     const sender = new EmailRecipientModel();
-    sender.firstName = agentUser.user.firstName || '';
-    sender.lastName = agentUser.user.lastName || '';
+    if (!agentUser.user.firstName || !agentUser.user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
+      );
+    }
+
+    sender.firstName = agentUser.user.firstName;
+    sender.lastName = agentUser.user.lastName;
     sender.emailAddress = agentUser.user.email || '';
 
     // Track delivery results
@@ -811,6 +840,12 @@ export class AgreementService {
     if (!user) {
       throw new BadRequestException(
         'Current user not found in authentication context',
+      );
+    }
+
+    if (!user.firstName || !user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
       );
     }
 

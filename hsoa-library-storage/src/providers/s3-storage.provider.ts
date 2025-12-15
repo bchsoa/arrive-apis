@@ -441,5 +441,4 @@ export class S3StorageProvider extends StorageProvider {
       throw new MetadataError(key, error as Error);
     }
   }
-
 }

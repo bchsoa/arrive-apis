@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 import { AgreementService } from './agreement.service';
@@ -718,6 +718,40 @@ describe('AgreementService Integration Tests', () => {
       expect(coBuyerDecodedHash).toContain('buyerId:cobuyer-user-id');
       expect(coBuyerDecodedHash).not.toContain('cobuyer-party-id');
     });
+
+    it('should throw ConflictException when agent profile is missing firstName', async () => {
+      const userWithoutFirstName = createTestUser({
+        id: 'agent-user-123',
+        firstName: undefined,
+      });
+      mockAuthContextService.getUser.mockReturnValue(userWithoutFirstName);
+
+      const request = createTestAgreementRequest();
+
+      await expect(agreementService.create(request)).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(agreementService.create(request)).rejects.toThrow(
+        'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
+      );
+    });
+
+    it('should throw ConflictException when agent profile is missing lastName', async () => {
+      const userWithoutLastName = createTestUser({
+        id: 'agent-user-123',
+        lastName: undefined,
+      });
+      mockAuthContextService.getUser.mockReturnValue(userWithoutLastName);
+
+      const request = createTestAgreementRequest();
+
+      await expect(agreementService.create(request)).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(agreementService.create(request)).rejects.toThrow(
+        'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
+      );
+    });
   });
 
   // ============================================================================
@@ -725,6 +759,26 @@ describe('AgreementService Integration Tests', () => {
   // ============================================================================
 
   describe('findAll()', () => {
+    const testAgentUserId = 'test-agent-user-id';
+    const mockUser = { id: testAgentUserId, email: 'agent@test.com' };
+
+    beforeEach(() => {
+      // Set up authenticated user for all findAll tests
+      // Note: We use getUser().id (database UUID), not getUserId() (Cognito sub)
+      mockAuthContextService.getUser.mockReturnValue(mockUser as any);
+    });
+
+    it('should throw ConflictException when user is not authenticated', async () => {
+      mockAuthContextService.getUser.mockReturnValue(undefined);
+
+      await expect(agreementService.findAll()).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(agreementService.findAll()).rejects.toThrow(
+        'Current user not found in authentication context',
+      );
+    });
+
     it('should return empty array when no transactions exist', async () => {
       mockTransactionClient.findAll.mockResolvedValue({ transactions: [] });
 
@@ -732,9 +786,12 @@ describe('AgreementService Integration Tests', () => {
 
       expect(response.agreements).toBeDefined();
       expect(response.agreements).toHaveLength(0);
+      expect(mockTransactionClient.findAll).toHaveBeenCalledWith(
+        testAgentUserId,
+      );
     });
 
-    it('should return all agreements', async () => {
+    it('should filter agreements by authenticated agent userId', async () => {
       const transaction1 = createTestTransaction({ id: 'transaction-1' });
       const transaction2 = createTestTransaction({ id: 'transaction-2' });
       const buyerUser = createTestUser({ id: 'buyer-user-123' });
@@ -763,6 +820,9 @@ describe('AgreementService Integration Tests', () => {
       const response = await agreementService.findAll();
 
       expect(response.agreements).toHaveLength(2);
+      expect(mockTransactionClient.findAll).toHaveBeenCalledWith(
+        testAgentUserId,
+      );
       expect(mockTransactionClient.findAll).toHaveBeenCalledTimes(1);
     });
 
@@ -797,6 +857,9 @@ describe('AgreementService Integration Tests', () => {
 
       // Should only include successful transactions
       expect(response.agreements.length).toBeLessThanOrEqual(2);
+      expect(mockTransactionClient.findAll).toHaveBeenCalledWith(
+        testAgentUserId,
+      );
     });
   });
 
@@ -1203,6 +1266,64 @@ describe('AgreementService Integration Tests', () => {
         ),
       ).rejects.toThrow('has no envelope');
     });
+
+    it('should throw ConflictException when agent profile is missing firstName', async () => {
+      const mockUserWithoutFirstName = createTestUser({
+        id: 'agent-user-id',
+        firstName: undefined,
+        lastName: 'Agent',
+        email: 'agent@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(mockUserWithoutFirstName);
+
+      const transactionId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
+
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BAA',
+        ),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BAA',
+        ),
+      ).rejects.toThrow(
+        'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
+      );
+    });
+
+    it('should throw ConflictException when agent profile is missing lastName', async () => {
+      const mockUserWithoutLastName = createTestUser({
+        id: 'agent-user-id',
+        firstName: 'Jane',
+        lastName: undefined,
+        email: 'agent@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(mockUserWithoutLastName);
+
+      const transactionId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
+
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BAA',
+        ),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BAA',
+        ),
+      ).rejects.toThrow(
+        'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
+      );
+    });
   });
 
   // ============================================================================
@@ -1551,6 +1672,96 @@ describe('AgreementService Integration Tests', () => {
       expect(decodedHash).toContain('buyerId:buyer-user-id-should-be-in-url');
       expect(decodedHash).not.toContain('buyer-party-id-not-in-url');
       expect(decodedHash).toContain(`transactionId:${transactionId}`);
+    });
+
+    it('should throw ConflictException when agent profile is missing firstName', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const agentUserWithoutFirstName = createTestUser({
+        id: 'agent-user-789',
+        firstName: undefined,
+        lastName: 'Smith',
+        email: 'agent@example.com',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUserWithoutFirstName });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+      ];
+
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(
+        'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
+      );
+    });
+
+    it('should throw ConflictException when agent profile is missing lastName', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const agentUserWithoutLastName = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: undefined,
+        email: 'agent@example.com',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUserWithoutLastName });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+      ];
+
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(
+        'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
+      );
     });
   });
 });

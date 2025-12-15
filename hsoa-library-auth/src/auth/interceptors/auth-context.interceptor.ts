@@ -27,7 +27,7 @@ export class AuthContextInterceptor implements NestInterceptor {
     if (user) {
       const authContext: AuthContext = {
         user: user.user,
-        userId: user.userId,
+        sub: user.userId, // userId from JWT strategy contains the Cognito sub
         email: user.email,
         roles: user.roles,
       };
