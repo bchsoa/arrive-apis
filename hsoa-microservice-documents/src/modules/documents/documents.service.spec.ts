@@ -66,6 +66,7 @@ describe('DocumentsService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      update: jest.fn(),
       create: jest.fn(),
       createQueryBuilder: jest.fn(),
     };
@@ -312,7 +313,7 @@ describe('DocumentsService', () => {
       expect(result.document).toBeDefined();
       expect(result.document.id).toBe('doc-1');
       expect(mockDocumentRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'doc-1' },
+        where: { id: 'doc-1', deleted: false },
       });
     });
 
@@ -349,7 +350,7 @@ describe('DocumentsService', () => {
 
       // Assert
       expect(mockDocumentRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'doc-1' },
+        where: { id: 'doc-1', deleted: false },
       });
       expect(mockDocumentRepository.save).toHaveBeenCalled();
     });
@@ -372,28 +373,40 @@ describe('DocumentsService', () => {
   });
 
   describe('remove', () => {
-    it('should delete a document', async () => {
+    it('should soft delete a document', async () => {
       // Arrange
-      mockDocumentRepository.findOne.mockResolvedValueOnce(mockDocument);
-      mockDocumentRepository.remove.mockResolvedValueOnce({});
+      mockDocumentRepository.update.mockResolvedValueOnce({
+        affected: 1,
+        raw: [],
+      });
 
       // Act
       await service.remove('doc-1');
 
       // Assert
-      expect(mockDocumentRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'doc-1' },
+      expect(mockDocumentRepository.update).toHaveBeenCalledWith('doc-1', {
+        deleted: true,
+        deletedAt: expect.any(Date),
       });
-      expect(mockDocumentRepository.remove).toHaveBeenCalledWith(mockDocument);
     });
 
-    it('should throw NotFoundException when document to delete does not exist', async () => {
+    it('should silently succeed when document to soft delete does not exist', async () => {
       // Arrange
-      mockDocumentRepository.findOne.mockResolvedValueOnce(null);
+      mockDocumentRepository.update.mockResolvedValueOnce({
+        affected: 0,
+        raw: [],
+      });
 
-      // Act & Assert
-      await expect(service.remove('non-existent')).rejects.toThrow(
-        NotFoundException,
+      // Act
+      await service.remove('non-existent');
+
+      // Assert
+      expect(mockDocumentRepository.update).toHaveBeenCalledWith(
+        'non-existent',
+        {
+          deleted: true,
+          deletedAt: expect.any(Date),
+        },
       );
     });
   });
@@ -501,7 +514,14 @@ describe('DocumentsService', () => {
     it('should throw NotFoundException when transaction not found', async () => {
       // Arrange
       mockQueryBuilder.getOne.mockResolvedValueOnce(mockDocument);
-      mockTransactionClient.findOne.mockResolvedValueOnce(null);
+      // Mock a 404 error from the transaction client (wrapped by withMicroserviceErrorHandling)
+      const notFoundError: any = new Error('Transaction not found');
+      notFoundError.response = {
+        status: 404,
+        data: { message: 'Transaction not found' },
+      };
+      notFoundError.isAxiosError = true;
+      mockTransactionClient.findOne.mockRejectedValueOnce(notFoundError);
 
       // Act & Assert
       await expect(service.completeDocument(envelopeId)).rejects.toThrow(
@@ -532,13 +552,19 @@ describe('DocumentsService', () => {
       // Arrange
       mockQueryBuilder.getOne.mockResolvedValueOnce(mockDocument);
       mockTransactionClient.findOne.mockResolvedValueOnce(mockTransaction);
-      mockTransactionClient.update.mockRejectedValueOnce(
-        new Error('Update failed'),
-      );
+      // Mock an error from the transaction client
+      const updateError: any = new Error('Update failed');
+      updateError.response = {
+        status: 500,
+        data: { message: 'Update failed' },
+      };
+      updateError.isAxiosError = true;
+      mockTransactionClient.update.mockRejectedValueOnce(updateError);
 
       // Act & Assert
+      // The error message is now wrapped by withMicroserviceErrorHandling
       await expect(service.completeDocument(envelopeId)).rejects.toThrow(
-        'Failed to update brokerage transaction: Update failed',
+        'Failed to update brokerage transaction',
       );
     });
 

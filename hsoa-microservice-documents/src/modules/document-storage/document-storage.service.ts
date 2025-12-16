@@ -27,19 +27,22 @@ import {
   DocumentValidationError,
   DocumentNotFoundError,
 } from './errors/document-retrieval.errors';
+import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class DocumentStorageService {
   private readonly logger = new Logger(DocumentStorageService.name);
   private readonly apiClient: docusign.ApiClient;
   private readonly docusignConfig: DocuSignConfig;
+  private readonly storageRepo: BaseRepository<DocumentStorageEntity>;
 
   constructor(
     @InjectRepository(DocumentStorageEntity)
-    private documentStorageRepository: Repository<DocumentStorageEntity>,
+    documentStorageRepository: Repository<DocumentStorageEntity>,
     private readonly configService: ConfigService,
     private readonly storageProvider: StorageProvider,
   ) {
+    this.storageRepo = new BaseRepository(documentStorageRepository);
     // Initialize DocuSign API client
     this.docusignConfig = this.configService.getDocuSignConfig('documents');
     this.apiClient = new docusign.ApiClient();
@@ -52,28 +55,25 @@ export class DocumentStorageService {
   async create(
     request: CreateDocumentStorageRequest,
   ): Promise<CreateDocumentStorageResponse> {
-    const documentStorage = this.documentStorageRepository.create({
+    const documentStorage = this.storageRepo.create({
       ...request,
       createdBy: request.createdBy || 'system',
     });
 
-    const saved = await this.documentStorageRepository.save(documentStorage);
+    const saved = await this.storageRepo.save(documentStorage);
 
-    const response = new CreateDocumentStorageResponse();
-    response.id = saved.id;
-    return response;
+    return { id: saved.id };
   }
 
   async findAll(): Promise<GetDocumentStoragesResponse> {
-    const documentStorages = await this.documentStorageRepository.find();
-    const response = new GetDocumentStoragesResponse();
-    response.documentStorages =
-      convertDocumentStorageEntities(documentStorages);
-    return response;
+    const documentStorages = await this.storageRepo.find();
+    return {
+      documentStorages: convertDocumentStorageEntities(documentStorages),
+    };
   }
 
   async findOne(id: string): Promise<GetDocumentStorageResponse> {
-    const documentStorage = await this.documentStorageRepository.findOne({
+    const documentStorage = await this.storageRepo.findOne({
       where: { id },
     });
 
@@ -81,21 +81,16 @@ export class DocumentStorageService {
       throw new NotFoundException(`Document storage with ID ${id} not found`);
     }
 
-    const response = new GetDocumentStorageResponse();
-    response.documentStorage = convertDocumentStorageEntity(documentStorage);
-    return response;
+    return { documentStorage: convertDocumentStorageEntity(documentStorage) };
   }
 
   async remove(id: string): Promise<void> {
-    const documentStorage = await this.documentStorageRepository.findOne({
-      where: { id },
+    // Soft delete: set deleted=true and deletedAt timestamp
+    // update() will silently succeed if storage doesn't exist (affected: 0)
+    await this.storageRepo.update(id, {
+      deleted: true,
+      deletedAt: new Date(),
     });
-
-    if (!documentStorage) {
-      throw new NotFoundException(`Document storage with ID ${id} not found`);
-    }
-
-    await this.documentStorageRepository.remove(documentStorage);
   }
 
   async getDocument(
@@ -120,18 +115,12 @@ export class DocumentStorageService {
       );
       const contentType = 'application/pdf';
 
-      const response: DownloadDocusignDocumentResponse = {
+      return {
         content: documentBuffer,
         fileName,
         fileSize: documentBuffer.length,
         contentType,
       };
-
-      this.logger.log(
-        `Document download completed successfully - envelopeId: ${request.envelopeId}`,
-      );
-
-      return response;
     } catch (error) {
       this.handleDocumentRetrievalError(
         error,

@@ -17,6 +17,7 @@ describe('DocumentTemplatesService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    update: jest.Mock;
     create: jest.Mock;
   };
   let mockDocumentTypeRepository: {
@@ -39,6 +40,7 @@ describe('DocumentTemplatesService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      update: jest.fn(),
       create: jest.fn(),
     };
     mockDocumentTypeRepository = {
@@ -170,7 +172,7 @@ describe('DocumentTemplatesService', () => {
       expect(result.documentTemplate).toBeDefined();
       expect(result.documentTemplate.id).toBe('template-1');
       expect(mockRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'template-1' },
+        where: { id: 'template-1', deleted: false },
       });
     });
 
@@ -186,29 +188,32 @@ describe('DocumentTemplatesService', () => {
   });
 
   describe('remove', () => {
-    it('should delete a document template', async () => {
+    it('should soft delete a document template', async () => {
       // Arrange
-      mockRepository.findOne.mockResolvedValueOnce(mockDocumentTemplate);
-      mockRepository.remove.mockResolvedValueOnce({});
+      mockRepository.update.mockResolvedValueOnce({ affected: 1, raw: [] });
 
       // Act
       await service.remove('template-1');
 
       // Assert
-      expect(mockRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'template-1' },
+      expect(mockRepository.update).toHaveBeenCalledWith('template-1', {
+        deleted: true,
+        deletedAt: expect.any(Date) as Date,
       });
-      expect(mockRepository.remove).toHaveBeenCalledWith(mockDocumentTemplate);
     });
 
-    it('should throw NotFoundException when template to delete does not exist', async () => {
+    it('should silently succeed when template to soft delete does not exist', async () => {
       // Arrange
-      mockRepository.findOne.mockResolvedValueOnce(null);
+      mockRepository.update.mockResolvedValueOnce({ affected: 0, raw: [] });
 
-      // Act & Assert
-      await expect(service.remove('non-existent')).rejects.toThrow(
-        NotFoundException,
-      );
+      // Act
+      await service.remove('non-existent');
+
+      // Assert
+      expect(mockRepository.update).toHaveBeenCalledWith('non-existent', {
+        deleted: true,
+        deletedAt: expect.any(Date) as Date,
+      });
     });
   });
 });

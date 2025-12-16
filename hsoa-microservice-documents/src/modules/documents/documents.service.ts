@@ -1,7 +1,10 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { getErrorMessage } from '@hsoa/hsoa-library-commons';
+import {
+  getErrorMessage,
+  withMicroserviceErrorHandling,
+} from '@hsoa/hsoa-library-commons';
 import {
   CreateDocumentRequest,
   CreateDocumentResponse,
@@ -31,21 +34,25 @@ import { DocumentStorageService } from '../document-storage/document-storage.ser
 import { DocumentStorageEntity } from '../document-storage/entities/document-storage.entity';
 import { DocumentTypesService } from '../document-types/document-types.service';
 import { DocumentTemplatesService } from '../document-templates/document-templates.service';
+import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class DocumentsService {
   private readonly logger = new Logger(DocumentsService.name);
+  private readonly documentsRepo: BaseRepository<DocumentEntity>;
 
   constructor(
     @InjectRepository(DocumentEntity)
-    private documentRepository: Repository<DocumentEntity>,
+    documentRepository: Repository<DocumentEntity>,
     private readonly documentTypeService: DocumentTypesService,
     private readonly documentTemplateService: DocumentTemplatesService,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly esignDocumentsService: EsignDocumentsService,
     private readonly documentStorageService: DocumentStorageService,
     private readonly dataSource: DataSource,
-  ) {}
+  ) {
+    this.documentsRepo = new BaseRepository(documentRepository);
+  }
 
   async create(
     request: CreateDocumentRequest,
@@ -70,7 +77,7 @@ export class DocumentsService {
       );
     }
 
-    const document = this.documentRepository.create({
+    const document = this.documentsRepo.create({
       ...request,
       documentType: documentType.documentType,
       documentTemplate: documentTemplate.documentTemplate,
@@ -83,7 +90,7 @@ export class DocumentsService {
       createdBy: request.createdBy || 'system',
     });
 
-    const saved = await this.documentRepository.save(document);
+    const saved = await this.documentsRepo.save(document);
 
     if (
       saved?.documentTemplate.templateProviderCode === ProviderCode.DOCUSIGN
@@ -106,14 +113,14 @@ export class DocumentsService {
   }
 
   async findAll(): Promise<GetDocumentsResponse> {
-    const documents = await this.documentRepository.find();
+    const documents = await this.documentsRepo.find();
     return {
       documents: convertDocumentEntities(documents),
     };
   }
 
   async findOne(id: string): Promise<GetDocumentResponse> {
-    const document = await this.documentRepository.findOne({
+    const document = await this.documentsRepo.findOne({
       where: { id },
     });
 
@@ -125,7 +132,7 @@ export class DocumentsService {
   }
 
   async update(id: string, request: UpdateDocumentRequest): Promise<void> {
-    const document = await this.documentRepository.findOne({
+    const document = await this.documentsRepo.findOne({
       where: { id },
     });
 
@@ -139,7 +146,7 @@ export class DocumentsService {
       ? parseDocData(docDataJson)
       : undefined;
 
-    await this.documentRepository.save({
+    await this.documentsRepo.save({
       ...document,
       ...restOfRequest,
       ...(parsedDocDataJson && { docDataJson: parsedDocDataJson }),
@@ -147,22 +154,20 @@ export class DocumentsService {
   }
 
   async remove(id: string): Promise<void> {
-    const document = await this.documentRepository.findOne({
-      where: { id },
+    // Soft delete: set deleted=true and deletedAt timestamp
+    // update() will silently succeed if document doesn't exist (affected: 0)
+    await this.documentsRepo.update(id, {
+      deleted: true,
+      deletedAt: new Date(),
     });
-
-    if (!document) {
-      throw new NotFoundException(`Document with ID ${id} not found`);
-    }
-
-    await this.documentRepository.remove(document);
   }
 
   async completeDocument(envelopeId: string): Promise<void> {
     this.logger.log(`Starting document completion for envelope: ${envelopeId}`);
 
     // Step 1: Find the document that is NOT already complete
-    const document = await this.documentRepository
+    // Note: Using createQueryBuilder requires manual deleted filter
+    const document = await this.documentsRepo
       .createQueryBuilder('document')
       .where("document.doc_data_json->>'envelopeId' = :envelopeId", {
         envelopeId,
@@ -170,6 +175,7 @@ export class DocumentsService {
       .andWhere('document.status != :completeStatus', {
         completeStatus: DocumentStatus.COMPLETE,
       })
+      .andWhere('document.deleted = :deleted', { deleted: false })
       .getOne();
 
     if (!document) {
@@ -183,16 +189,10 @@ export class DocumentsService {
 
     // Step 2: Fetch brokerage transaction (external service call)
     const transaction: GetBrokerageTransactionResponse =
-      await this.transactionClient.findOne(document.businessTransactionId);
-
-    if (!transaction || !transaction.transaction) {
-      this.logger.error(
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(document.businessTransactionId),
         `Brokerage Transaction with ID ${document.businessTransactionId} not found`,
       );
-      throw new NotFoundException(
-        `Brokerage Transaction with ID ${document.businessTransactionId} not found`,
-      );
-    }
 
     // Step 3: Check if transaction is already closed
     if (transaction.transaction.status === TransactionStatus.CLOSED) {
@@ -205,9 +205,13 @@ export class DocumentsService {
     // Step 4: Update brokerage transaction status (external service - not transactional)
     // If this fails, the webhook will retry
     try {
-      await this.transactionClient.update(transaction.transaction.id, {
-        status: TransactionStatus.CLOSED,
-      });
+      await withMicroserviceErrorHandling<void>(
+        () =>
+          this.transactionClient.update(transaction.transaction.id, {
+            status: TransactionStatus.CLOSED,
+          }),
+        `Failed to update brokerage transaction ${transaction.transaction.id}`,
+      );
       this.logger.log('Updated Brokerage Transaction status to CLOSED');
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error);
@@ -236,9 +240,13 @@ export class DocumentsService {
       );
       // Critical failure - need to compensate by reverting brokerage status
       try {
-        await this.transactionClient.update(transaction.transaction.id, {
-          status: transaction.transaction.status, // Revert to original status
-        });
+        await withMicroserviceErrorHandling<void>(
+          () =>
+            this.transactionClient.update(transaction.transaction.id, {
+              status: transaction.transaction.status, // Revert to original status
+            }),
+          `Failed to revert brokerage transaction ${transaction.transaction.id}`,
+        );
         this.logger.log('Reverted brokerage transaction status');
       } catch (revertError: unknown) {
         const revertErrorMessage = getErrorMessage(revertError);

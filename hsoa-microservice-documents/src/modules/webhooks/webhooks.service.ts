@@ -160,14 +160,15 @@ export class WebhooksService {
     message: string,
     metadata: any,
   ): Promise<void> {
-    const auditLog = new AuditLogEntity();
-    auditLog.tableName = 'esign_documents';
-    auditLog.tablePrimaryId = documentId || 'UNKNOWN';
-    auditLog.action = event;
-    auditLog.changeSummary = `[${level}] ${message}`;
-    auditLog.oldDataJson = '';
-    auditLog.newDataJson = JSON.stringify(metadata);
-    auditLog.createdBy = 'SYSTEM';
+    const auditLog = this.auditLogRepository.create({
+      tableName: 'esign_documents',
+      tablePrimaryId: documentId || 'UNKNOWN',
+      action: event,
+      changeSummary: `[${level}] ${message}`,
+      oldDataJson: '',
+      newDataJson: JSON.stringify(metadata),
+      createdBy: 'SYSTEM',
+    });
 
     await this.auditLogRepository.save(auditLog);
   }
