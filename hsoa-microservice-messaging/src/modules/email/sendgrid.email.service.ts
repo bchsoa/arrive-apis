@@ -1,10 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
+import * as path from 'path';
+import * as fs from 'fs';
 import sgMail from '@sendgrid/mail';
 import { MailDataRequired } from '@sendgrid/mail';
-import { SendEmailRequest, SendEmailResponse } from '@hsoa/hsoa-api-messaging';
+import {
+  SendEmailRequest,
+  SendEmailResponse,
+  SendEmailTemplateRequest,
+} from '@hsoa/hsoa-api-messaging';
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
 import { SendGridAttachment } from '../../models/send-grid-attachment.model';
-import { randomUUID } from 'crypto';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 // file-type is ESM-only, use dynamic import
 async function getFileType(filePath: string) {
@@ -12,26 +18,18 @@ async function getFileType(filePath: string) {
   return fileTypeFromFile(filePath);
 }
 
-//https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send
-
-//TODO Handle unsubscribes (asm object)
-//TODO Separate function to send SendGrid template email
-
 @Injectable()
 export class SendgridEmailService {
+  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Real Estate Brokerage Services are offered through the network member franchisees of BHH Affiliates, LLC. Most franchisees are independently owned and operated. Berkshire Hathaway HomeServices and the Berkshire Hathaway HomeServices symbol are registered service marks of Columbia Insurance Company, a Berkshire Hathaway affiliate. Information not verified or guaranteed. If your property is currently listed with a Broker, this is not intended as a solicitation. Equal Housing Opportunity.`;
+  constructor(private readonly configService: ConfigService) {}
+
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    response.id = randomUUID();
-    const apiKey: string | undefined = process.env.SENDGRID_API_KEY;
-    if (!apiKey) {
-      throw new Error('SENDGRID_API_KEY is not defined in the configuration');
-    }
-    sgMail.setApiKey(apiKey);
+    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    sgMail.setApiKey(sendGridConfig.apiKey);
     const attachments: SendGridAttachment[] = [];
 
     if (payload.attachmentPaths) {
-      const path = require('path');
-      const fs = require('fs');
       const attachPathsArray: string[] = payload.attachmentPaths.split(';');
       for (const fullAttachmentPath of attachPathsArray) {
         if (await checkFileExistence(fullAttachmentPath)) {
@@ -48,8 +46,6 @@ export class SendgridEmailService {
       }
     }
 
-    const from: string =
-      process.env.SENDGRID_SENDER_EMAIL ?? 'jschearer@bhhsne.com';
     const toArray: string[] = payload.to.split(';');
     const ccArray: string[] = (payload.cc ?? '').split(';');
     const bccArray: string[] = (payload.bcc ?? '').split(';');
@@ -68,7 +64,7 @@ export class SendgridEmailService {
           },
         },
       ],
-      from: from,
+      from: sendGridConfig.senderEmail,
       replyTo: payload.replyTo,
       subject: payload.subject,
       text: payload.text,
@@ -90,8 +86,8 @@ export class SendgridEmailService {
       mailSettings: {
         footer: {
           enable: true,
-          text: `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Real Estate Brokerage Services are offered through the network member franchisees of BHH Affiliates, LLC. Most franchisees are independently owned and operated. Berkshire Hathaway HomeServices and the Berkshire Hathaway HomeServices symbol are registered service marks of Columbia Insurance Company, a Berkshire Hathaway affiliate. Information not verified or guaranteed. If your property is currently listed with a Broker, this is not intended as a solicitation. Equal Housing Opportunity.`,
-          html: `<p>Copyright &copy; ${new Date().getFullYear()} BHH Affiliates, LLC. Real Estate Brokerage Services are offered through the network member franchisees of BHH Affiliates, LLC. Most franchisees are independently owned and operated. Berkshire Hathaway HomeServices and the Berkshire Hathaway HomeServices symbol are registered service marks of Columbia Insurance Company, a Berkshire Hathaway affiliate. Information not verified or guaranteed. If your property is currently listed with a Broker, this is not intended as a solicitation. Equal Housing Opportunity.</p>`,
+          text: this.footerDisclosure,
+          html: `<p>${this.footerDisclosure}</p>`,
         },
       },
     };
@@ -105,7 +101,81 @@ export class SendgridEmailService {
       response.status = error.status;
       response.message = error.message;
       response.errorCode = error.errorCode;
-      throw error;
+    }
+    return response;
+  }
+
+  async sendTemplatedEmail(
+    payload: SendEmailTemplateRequest,
+  ): Promise<SendEmailResponse> {
+    const response = new SendEmailResponse();
+    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    sgMail.setApiKey(sendGridConfig.apiKey);
+    let sendGridTemplateId: string;
+    let sendGridCategories: string[] = [];
+
+    switch (payload.template) {
+      case 'BUYER_ARRIVE_APP_LINK':
+        sendGridTemplateId =
+          this.configService.getSendGridConfig('arrive').baaEmailTemplateId;
+        sendGridCategories = ['Buyer', 'ArriveAppLink'];
+        break;
+      default:
+        throw new BadRequestException(
+          `Unsupported message type: ${payload.template}`,
+        );
+    }
+
+    const msg: MailDataRequired = {
+      personalizations: [
+        {
+          to: [
+            {
+              email: payload.recipient.emailAddress,
+              name:
+                payload.recipient.firstName + ' ' + payload.recipient.lastName,
+            },
+          ],
+          customArgs: {
+            party_id: payload.recipient.partyId ?? '',
+          },
+        },
+      ],
+      from: sendGridConfig.senderEmail,
+      templateId: sendGridTemplateId,
+      dynamicTemplateData: {
+        recipient_first_name: payload.recipient.firstName ?? '',
+        recipient_last_name: payload.recipient.lastName ?? '',
+        agent_first_name: payload.sender?.firstName ?? '',
+        agent_last_name: payload.sender?.lastName ?? '',
+        footer_disclosure: this.footerDisclosure,
+        arrive_url: payload.data?.['url'] ?? '',
+      },
+      replyTo: sendGridConfig.senderEmail,
+      categories: sendGridCategories,
+      trackingSettings: {
+        clickTracking: {
+          enable: true,
+          enableText: false,
+        },
+        openTracking: {
+          enable: true,
+        },
+        subscriptionTracking: {
+          enable: false,
+        },
+      },
+    };
+
+    try {
+      await sgMail.send(msg).then(() => {
+        response.status = 200;
+      });
+    } catch (error) {
+      console.error(error.response?.body || error.message);
+      response.status = error.status;
+      response.message = error.message;
+      response.errorCode = error.errorCode;
     }
     return response;
   }

@@ -94,6 +94,7 @@
         "<node_internals>/**"
       ]
     },
+    // Debug hsoa-microservice-documents on port 9234
     {
       "name": "Debug: Microservice Messaging",
       "type": "node",
@@ -106,6 +107,8 @@
       "cwd": "${workspaceFolder}/hsoa-microservice-messaging",
       "console": "integratedTerminal",
       "restart": true,
+      "protocol": "inspector",
+      "port": 9234,
       "skipFiles": [
         "<node_internals>/**"
       ]

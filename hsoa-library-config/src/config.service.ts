@@ -214,8 +214,7 @@ export class ConfigService {
       // required
       apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
       senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
-      // optional
-      emailTemplateId: process.env.SENDGRID_EMAIL_TEMPLATE_ID,
+      baaEmailTemplateId: EnvLoader.getString('SENDGRID_BAA_EMAIL_TEMPLATE_ID'),
     };
 
     return ConfigValidator.validateOrExit(

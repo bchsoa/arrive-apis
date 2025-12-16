@@ -1,13 +1,16 @@
+import { InternalServerErrorException } from '@nestjs/common';
 import { TwilioSmsService } from './twilio.sms.service';
 
 export class SmsFactory {
-  getMessageService(): TwilioSmsService | null | undefined {
+  getMessageService(): TwilioSmsService {
     const smsProvider: string | undefined = process.env.SMS_PROVIDER;
     switch (smsProvider?.toLocaleLowerCase()) {
       case 'twilio':
         return new TwilioSmsService();
       default:
-        return null;
+        throw new InternalServerErrorException(
+          `Unsupported SMS provider: "${smsProvider}"`,
+        );
     }
   }
 }
