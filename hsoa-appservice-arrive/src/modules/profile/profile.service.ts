@@ -1,6 +1,6 @@
 import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
 import { UserClient } from '@hsoa/hsoa-api-auth';
-import { AgentClient } from '@hsoa/hsoa-api-brokerage';
+import { AgentClient, CreateAgentRequest } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
@@ -81,7 +81,7 @@ export class ProfileService {
         request.licenseState ||
         request.commissionPercentage
       ) {
-        const agentRequest: any = {
+        const agentRequest: CreateAgentRequest = {
           userId: request.userId,
         };
         

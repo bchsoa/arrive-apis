@@ -1,9 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class BLDXXXAddAffiliateAddendums1765392087013
+export class BLD239AddAffiliateAddendums1765392087013
   implements MigrationInterface
 {
-  name = 'BLDXXXAddAffiliateAddendums1765392087013';
+  name = 'BLD239AddAffiliateAddendums1765392087013';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

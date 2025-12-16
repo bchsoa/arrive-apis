@@ -1126,12 +1126,11 @@ export class AgreementService {
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
     );
 
-    const response = new SubmitMortgageQuestionnaireResponse();
-    response.message = 'Mortgage questionnaire submitted successfully';
-    response.transactionId = transactionId;
-    response.isTransactionComplete = isTransactionComplete;
-    response.isPhmReferralEligible = isPhmReferralEligible;
-
-    return response;
+    return {
+      message: 'Mortgage questionnaire submitted successfully',
+      transactionId,
+      isTransactionComplete,
+      isPhmReferralEligible,
+    }
   }
 }
