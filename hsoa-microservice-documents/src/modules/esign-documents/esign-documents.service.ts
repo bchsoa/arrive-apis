@@ -13,19 +13,33 @@ import {
   convertEsignDocumentEntity,
   convertEsignDocumentEntities,
 } from './converters/esign-document.converter';
+import { DocumentEntity } from '../documents/entities/document.entity';
 
 @Injectable()
 export class EsignDocumentsService {
   constructor(
     @InjectRepository(EsignDocumentEntity)
     private esignDocumentRepository: Repository<EsignDocumentEntity>,
+    @InjectRepository(DocumentEntity)
+    private documentRepository: Repository<DocumentEntity>,
   ) {}
 
   async create(
     request: CreateEsignDocumentRequest,
   ): Promise<CreateEsignDocumentResponse> {
+    const document = await this.documentRepository.findOne({
+      where: { id: request.documentId },
+    });
+
+    if (!document) {
+      throw new NotFoundException(
+        `Document with ID ${request.documentId} not found`,
+      );
+    }
+
     const esignDocument = this.esignDocumentRepository.create({
       ...request,
+      document: document,
       createdBy: request.createdBy || 'system',
     });
 

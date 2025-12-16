@@ -44,28 +44,50 @@ export class S3StorageProvider extends StorageProvider {
     super();
     this.config = config;
 
-    // Validate configuration
-    if (!config.accessKeyId || !config.secretAccessKey) {
-      throw new ConfigurationError(
-        'AWS credentials (accessKeyId and secretAccessKey) are required',
-      );
-    }
-
     if (!config.defaultBucket) {
       throw new ConfigurationError('Default S3 bucket is required');
     }
 
     // Initialize S3 client with configuration
-    this.s3Client = new S3Client({
+    // Note: Credentials are optional - if not provided, AWS SDK will use:
+    // - IAM role (when deployed to EC2/ECS/Lambda)
+    // - Environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+    // - AWS profile from ~/.aws/credentials
+    interface ClientConfig {
+      region: string;
+      endpoint?: string;
+      forcePathStyle?: boolean;
+      credentials?: {
+        accessKeyId: string;
+        secretAccessKey: string;
+        sessionToken?: string;
+      };
+    }
+
+    const clientConfig: ClientConfig = {
       region: config.region,
-      credentials: {
-        accessKeyId: config.accessKeyId,
-        secretAccessKey: config.secretAccessKey,
-      },
       // Support for LocalStack/MinIO
       ...(config.endpoint && { endpoint: config.endpoint }),
       ...(config.forcePathStyle && { forcePathStyle: config.forcePathStyle }),
-    });
+    };
+
+    // Only include explicit credentials if provided
+    // This allows IAM roles to work in cloud deployments
+    if (config.accessKeyId && config.secretAccessKey) {
+      clientConfig.credentials = {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+        ...(config.sessionToken && { sessionToken: config.sessionToken }),
+      };
+      this.logger.log('Using explicit AWS credentials from config');
+    } else {
+      this.logger.log(
+        'Using AWS default credential provider chain (IAM role or environment)',
+      );
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+    this.s3Client = new S3Client(clientConfig as any);
 
     this.logger.log(
       `S3StorageProvider initialized for region: ${config.region}, bucket: ${config.defaultBucket}`,

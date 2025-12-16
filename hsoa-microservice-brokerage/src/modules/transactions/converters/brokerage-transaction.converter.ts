@@ -23,7 +23,7 @@ export function convertBrokerageTransactionEntity(
     closedReason: rest.closedReason ?? null,
     financingType: rest.financingType ?? null,
     transactionType: rest.transactionType ?? null,
-    status: rest.status ?? null,
+    status: rest.status!,
     isUnderContract: rest.isUnderContract ?? false,
     isActive: rest.isActive ?? true,
     envelopeId: rest.envelopeId ?? null,

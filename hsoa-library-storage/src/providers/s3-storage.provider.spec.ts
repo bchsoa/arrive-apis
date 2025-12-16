@@ -87,18 +87,15 @@ describe('S3StorageProvider', () => {
       });
     });
 
-    it('should throw ConfigurationError when credentials are missing', () => {
-      const invalidConfig = {
+    it('should initialize successfully when credentials are missing (IAM role support)', () => {
+      const configWithoutCredentials = {
         ...mockConfig,
-        accessKeyId: '',
+        accessKeyId: undefined,
+        secretAccessKey: undefined,
       };
 
-      expect(() => new S3StorageProvider(invalidConfig)).toThrow(
-        ConfigurationError,
-      );
-      expect(() => new S3StorageProvider(invalidConfig)).toThrow(
-        'AWS credentials (accessKeyId and secretAccessKey) are required',
-      );
+      const provider = new S3StorageProvider(configWithoutCredentials);
+      expect(provider).toBeDefined();
     });
 
     it('should throw ConfigurationError when bucket is missing', () => {

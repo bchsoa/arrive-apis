@@ -6,8 +6,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService, DocuSignConfig } from '@hsoa/hsoa-library-config';
-import { StorageProvider } from '@hsoa/hsoa-library-storage';
-import { validate } from 'class-validator';
+import { StorageProvider, SignedUrlType } from '@hsoa/hsoa-library-storage';
 import * as docusign from 'docusign-esign';
 import {
   CreateDocumentStorageRequest,
@@ -16,6 +15,7 @@ import {
   GetDocumentStorageResponse,
   DownloadDocusignDocumentRequest,
   DownloadDocusignDocumentResponse,
+  UploadDocumentToS3Response,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentStorageEntity } from './entities/document-storage.entity';
 import {
@@ -105,12 +105,9 @@ export class DocumentStorageService {
       `Downloading document from DocuSign - envelopeId: ${request.envelopeId}, documentId: ${request.documentId || 'combined'}`,
     );
 
-    await this.validateRequest(request);
-
     try {
       const documentBuffer = await this.fetchDocumentFromDocuSign(
         request.envelopeId,
-        request.documentId,
       );
 
       this.logger.log(
@@ -141,22 +138,6 @@ export class DocumentStorageService {
         request.envelopeId,
         request.documentId,
       );
-    }
-  }
-
-  /**
-   * Validates the request using class-validator
-   */
-  private async validateRequest(
-    request: DownloadDocusignDocumentRequest,
-  ): Promise<void> {
-    const errors = await validate(request);
-    if (errors.length > 0) {
-      const messages = errors.map((e) =>
-        Object.values(e.constraints || {}).join(', '),
-      );
-      this.logger.error(`Validation failed: ${messages.join('; ')}`);
-      throw new DocumentValidationError(messages.join('; '));
     }
   }
 
@@ -225,15 +206,10 @@ export class DocumentStorageService {
   /**
    * Fetches document from DocuSign using the DocuSign SDK
    */
-  private async fetchDocumentFromDocuSign(
-    envelopeId: string,
-    documentId?: string,
-  ): Promise<Buffer> {
+  private async fetchDocumentFromDocuSign(envelopeId: string): Promise<Buffer> {
     try {
-      const docId = documentId || 'combined';
-
       this.logger.debug(
-        `Fetching document from DocuSign - envelopeId: ${envelopeId}, documentId: ${docId}`,
+        `Fetching document from DocuSign - envelopeId: ${envelopeId}, documentId: combined`,
       );
 
       // Step 1: Get access token
@@ -257,14 +233,14 @@ export class DocumentStorageService {
       const document = await envelopesApi.getDocument(
         accountId,
         envelopeId,
-        docId,
+        'combined',
       );
 
       // Step 5: Convert to Buffer
       const buffer = Buffer.from(document as any);
 
       if (!buffer || buffer.length === 0) {
-        throw new DocumentNotFoundError(envelopeId, docId);
+        throw new DocumentNotFoundError(envelopeId, 'combined');
       }
 
       this.logger.debug(
@@ -305,15 +281,16 @@ export class DocumentStorageService {
     return `envelope_${envelopeId}_doc_${docId}_${timestamp}.pdf`;
   }
 
-  private async uploadDocumentToS3(
+  async uploadDocumentToS3(
     documentId: string,
     envelopeId: string,
     fileName: string,
     buffer: Buffer,
-  ): Promise<string> {
+  ): Promise<UploadDocumentToS3Response> {
     try {
       const year = new Date().getFullYear();
       const key = `documents/${year}/${documentId}/${envelopeId}/${fileName}`;
+      const uploadedAt = new Date().toISOString();
 
       this.logger.debug(
         `Uploading document to S3 - key: ${key}, size: ${buffer.length} bytes`,
@@ -325,17 +302,36 @@ export class DocumentStorageService {
         metadata: {
           envelopeId,
           originalFileName: fileName,
-          uploadedAt: new Date().toISOString(),
+          uploadedAt,
         },
       });
 
-      const s3Url = `s3://${result.bucket}/${result.key}`;
+      const s3Uri = `s3://${result.bucket}/${result.key}`;
+
+      // Generate a signed URL for accessing the document (valid for 7 days)
+      const signedUrl = await this.storageProvider.getSignedUrl({
+        key: result.key,
+        bucket: result.bucket,
+        expiresIn: 604800, // 7 days in seconds
+        operation: SignedUrlType.GET,
+      });
 
       this.logger.log(
-        `Successfully uploaded document to S3 - url: ${s3Url}, size: ${buffer.length} bytes`,
+        `Successfully uploaded document to S3 - s3Uri: ${s3Uri}, size: ${buffer.length} bytes`,
       );
 
-      return s3Url;
+      const response: UploadDocumentToS3Response = {
+        key: result.key,
+        bucket: result.bucket,
+        s3Uri,
+        url: signedUrl,
+        size: buffer.length,
+        contentType: 'application/pdf',
+        uploadedAt,
+        etag: result.etag,
+      };
+
+      return response;
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);

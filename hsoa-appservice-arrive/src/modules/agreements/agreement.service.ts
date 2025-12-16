@@ -55,11 +55,10 @@ import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelo
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import {
   BusinessType,
+  CreateDocumentResponse,
   DocumentClient,
-  DocumentSignerClient,
   DocumentTemplateClient,
   DocumentTypeClient,
-  EsignDocumentClient,
 } from '@hsoa/hsoa-api-documents';
 
 @Injectable()
@@ -78,8 +77,6 @@ export class AgreementService {
     private readonly documentClient: DocumentClient,
     private readonly documentTypeClient: DocumentTypeClient,
     private readonly documentTemplateClient: DocumentTemplateClient,
-    private readonly esignDocumentClient: EsignDocumentClient,
-    private readonly DocumentSignerClient: DocumentSignerClient,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
@@ -273,11 +270,17 @@ export class AgreementService {
 
       this.logger.log(`[CreateAgreement] Envelope created: ${envelopeId}`);
 
-      // Store envelope ID on transaction
-      await this.transactionClient.update(transactionId, { envelopeId });
-      this.logger.log(`[CreateAgreement] Stored envelope ID on transaction`);
+      this.logger.log(`Updating Transaction with Envelop ID ${envelopeId}`);
+      await withMicroserviceErrorHandling<void>(
+        () =>
+          this.transactionClient.update(transactionId, {
+            envelopeId: envelopeId,
+          }),
+        `Unable to update transaction with transactionId ${transactionId}`,
+      );
 
       // Fetch document metadata from the envelope
+      // TODO remove this??
       this.logger.log(`[CreateAgreement] Fetching document metadata...`);
       documents = await this.docusignService.listDocuments(envelopeId);
 
@@ -899,20 +902,24 @@ export class AgreementService {
         origin,
       });
 
-    await this.documentClient.create({
-      documentName: documentType.documentType.documentTypeName,
-      documentTypeId: documentType.documentType.id,
-      documentTemplateId: documentTemplate.documentTemplate.id,
-      businessType: BusinessType.BROKERAGE,
-      businessTransactionId: transactionId,
-      status: 'CREATED',
-      docDataJson: JSON.stringify({
-        envelopeId,
-        agreementId,
-      }),
-      hidden: false,
-      createdBy: user.id,
-    });
+    await withMicroserviceErrorHandling<CreateDocumentResponse>(
+      () =>
+        this.documentClient.create({
+          documentName: documentType.documentType.documentTypeName,
+          documentTypeId: documentType.documentType.id,
+          documentTemplateId: documentTemplate.documentTemplate.id,
+          businessType: BusinessType.BROKERAGE,
+          businessTransactionId: transactionId,
+          status: 'CREATED',
+          docDataJson: JSON.stringify({
+            envelopeId,
+            agreementId,
+          }),
+          hidden: false,
+          createdBy: user.id,
+        }),
+      `Error creating Document for transaction ID ${transactionId}`,
+    );
 
     return {
       signingUrl: signingSession.signingUrl,

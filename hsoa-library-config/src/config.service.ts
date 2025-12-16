@@ -178,6 +178,7 @@ export class ConfigService {
 
     if (provider === StorageProvider.S3) {
       const endpoint = process.env.AWS_S3_ENDPOINT;
+      const sessionToken = process.env.AWS_SESSION_TOKEN;
 
       const rawConfig = {
         provider: StorageProvider.S3,
@@ -194,6 +195,7 @@ export class ConfigService {
           3600,
         ),
         ...(endpoint && { endpoint }),
+        ...(sessionToken && { sessionToken }),
       };
 
       return ConfigValidator.validateOrExit(

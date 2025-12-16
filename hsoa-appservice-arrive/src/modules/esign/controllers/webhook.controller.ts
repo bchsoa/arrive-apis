@@ -8,12 +8,14 @@ import {
   Controller,
   HttpCode,
   HttpStatus,
+  HttpException,
   Logger,
   Post,
   Headers,
   Req,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { AxiosError } from 'axios';
 import { WebhookValidatorService } from '../services/webhook-validator.service';
 import {
   WebhookClient,
@@ -55,7 +57,19 @@ export class WebhookController {
     const rawBody = req.rawBody?.toString('utf8') || '';
     this.webhookvalidator.validateSignature(rawBody, signature);
 
-    await this.webhookClient.processDocusignWebhook(payload);
+    try {
+      await this.webhookClient.processDocusignWebhook(payload);
+    } catch (error) {
+      // If the microservice returns an HTTP error, re-throw it with the same status code
+      if (error instanceof AxiosError && error.response) {
+        const status = error.response.status;
+        const message = error.response.data?.message || error.message;
+        this.logger.error(`Microservice returned ${status}: ${message}`);
+        throw new HttpException(message, status);
+      }
+      // Re-throw any other errors
+      throw error;
+    }
 
     return {
       status: 'accepted',

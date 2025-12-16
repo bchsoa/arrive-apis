@@ -1,0 +1,17 @@
+{
+  "buyer": {
+    "firstName": "Gregg",
+    "lastName": "Bolinger",
+    "email": "gregg+buyer@greggbolinger.com",
+    "addressOne": "111 1st st",
+    "city": "Wichita",
+    "state": "Kansas",
+    "postalCode": "672505",
+    "phone": "+13165555555",
+    "coBuyers": []
+  },
+  "startDate": "2025-01-01",
+  "endDate": "2025-02-01",
+  "state": "Kansas",
+  "commission": "20"
+}
