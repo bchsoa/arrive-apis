@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsObject } from 'class-validator';
+import { IsObject } from 'class-validator';
 
 export class UpdateBrokerageTransactionAddendumRequest {
   @ApiProperty({
