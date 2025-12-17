@@ -1,0 +1,7 @@
+{
+  "returnUrl": "arrive://agreements/complete",
+  "email": "gregg+arrive@greggbolinger.com",
+  "firstName": "Gregg",
+  "lastName": "Bolinger",
+  "documentTypeCode": "BUYER_AGENCY_AGREEMENT"
+}

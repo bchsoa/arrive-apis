@@ -378,26 +378,31 @@ describe('ConfigService', () => {
     beforeEach(() => {
       process.env.SENDGRID_API_KEY = 'test-api-key';
       process.env.SENDGRID_SENDER_EMAIL = 'sender@example.com';
+      process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID =
+        'd-2e1f4226368846ff81494877730479ae';
     });
 
-    it('should return validated SendGrid configuration without template ID', () => {
+    it('should return validated SendGrid configuration', () => {
       const service = new ConfigService();
       const sendgridConfig = service.getSendGridConfig('messaging');
 
       expect(sendgridConfig.apiKey).toBe('test-api-key');
       expect(sendgridConfig.senderEmail).toBe('sender@example.com');
-      expect(sendgridConfig.emailTemplateId).toBeUndefined();
+      expect(sendgridConfig.baaEmailTemplateId).toBe(
+        'd-2e1f4226368846ff81494877730479ae',
+      );
     });
 
-    it('should return SendGrid configuration with template ID when provided', () => {
-      process.env.SENDGRID_EMAIL_TEMPLATE_ID = 'd-1234567890abcdef';
+    it('should return SendGrid configuration with custom template ID', () => {
+      process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID =
+        'd-1234567890abcdef1234567890abcd';
 
       const service = new ConfigService();
       const sendgridConfig = service.getSendGridConfig('messaging');
 
-      expect(sendgridConfig.apiKey).toBe('test-api-key');
-      expect(sendgridConfig.senderEmail).toBe('sender@example.com');
-      expect(sendgridConfig.emailTemplateId).toBe('d-1234567890abcdef');
+      expect(sendgridConfig.baaEmailTemplateId).toBe(
+        'd-1234567890abcdef1234567890abcd',
+      );
     });
 
     it('should throw error when API key is missing', () => {
@@ -418,8 +423,37 @@ describe('ConfigService', () => {
       );
     });
 
+    it('should throw error when BAA email template ID is missing', () => {
+      delete process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_BAA_EMAIL_TEMPLATE_ID is required',
+      );
+    });
+
     it('should exit process for invalid email format', () => {
       process.env.SENDGRID_SENDER_EMAIL = 'not-an-email';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleError.mockRestore();
+    });
+
+    it('should exit process for invalid template ID format', () => {
+      process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID = 'invalid-template-id';
       const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
         throw new Error('process.exit called');
       });

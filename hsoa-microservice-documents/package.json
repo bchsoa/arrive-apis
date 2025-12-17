@@ -10,7 +10,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:debug": "nest start --debug 9233 --watch",
+    "start:debug": "nest start --debug 9234 --watch",
     "start:prod": "node dist/main",
     "typeorm": "ts-node --project tsconfig.typeorm.json -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
     "migration:run": "npm run typeorm -- migration:run -d ./src/db/data-source.ts",
@@ -27,6 +27,7 @@
   "dependencies": {
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@hsoa/hsoa-api-documents": "workspace:*",
+    "@hsoa/hsoa-api-brokerage": "workspace:*",
     "@hsoa/hsoa-library-config": "workspace:*",
     "@hsoa/hsoa-library-storage": "workspace:*",
     "@nestjs/axios": "catalog:api",

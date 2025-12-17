@@ -41,7 +41,7 @@ export class BrokerageTransaction {
   propertyType!: PropertyType;
   sourceSystem!: SourceSystem;
   transactionType!: TransactionType | null;
-  status!: TransactionStatus | null;
+  status: TransactionStatus;
   isActive!: boolean;
 
   envelopeId?: string | null;

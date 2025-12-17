@@ -234,6 +234,7 @@ jobs:
           TAG: ${{ needs.setenv.outputs.tag }}
           API_HOSTNAME: ${{ needs.setenv.outputs.api_hostname }}
           AUTH_HOSTNAME: ${{ needs.setenv.outputs.auth_hostname }}
+          ECR_REGISTRY: ${{ needs.setenv.outputs.ecr_registry }}
         run: |
           cd deploy/charts
           
@@ -278,9 +279,13 @@ jobs:
             --timeout 300s
           
           echo "Deploying microservice-documents (with External Secrets for DocuSign/S3)..."
+          # NOTE: Database credentials come from ConfigMap (ephemeral postgres), NOT External Secrets
+          # We explicitly set externalSecrets.secrets to ONLY include DocuSign/S3 credentials
+          # by setting database secrets to null to override chart defaults
           helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set image.repository=$ECR_REGISTRY/microservice-document \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
@@ -293,6 +298,11 @@ jobs:
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
             --set externalSecrets.enabled=true \
+            --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
+            --set-string externalSecrets.secrets.DATABASE_NAME.key="" \
+            --set-string externalSecrets.secrets.DATABASE_USER.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
             --set externalSecrets.secrets.AWS_S3_BUCKET.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.AWS_S3_BUCKET.property="AWS_S3_BUCKET" \
             --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.key="arrive/sandbox/docusign" \

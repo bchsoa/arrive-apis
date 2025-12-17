@@ -12,39 +12,42 @@ import {
   convertDocumentSignerEntity,
   convertDocumentSignerEntities,
 } from './converters/document-signer.converter';
+import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class DocumentSignersService {
+  private readonly signersRepo: BaseRepository<DocumentSignerEntity>;
+
   constructor(
     @InjectRepository(DocumentSignerEntity)
-    private documentSignerRepository: Repository<DocumentSignerEntity>,
-  ) {}
+    documentSignerRepository: Repository<DocumentSignerEntity>,
+  ) {
+    this.signersRepo = new BaseRepository(documentSignerRepository);
+  }
 
   async create(
     request: CreateDocumentSignerRequest,
   ): Promise<CreateDocumentSignerResponse> {
-    const documentSigner = this.documentSignerRepository.create({
+    const documentSigner = this.signersRepo.create({
       ...request,
       isSigned: false,
       createdBy: request.createdBy || 'system',
     });
 
-    const saved = await this.documentSignerRepository.save(documentSigner);
+    const saved = await this.signersRepo.save(documentSigner);
 
-    const response = new CreateDocumentSignerResponse();
-    response.id = saved.id;
-    return response;
+    return { id: saved.id };
   }
 
   async findAll(): Promise<GetDocumentSignersResponse> {
-    const documentSigners = await this.documentSignerRepository.find();
-    const response = new GetDocumentSignersResponse();
-    response.documentSigners = convertDocumentSignerEntities(documentSigners);
-    return response;
+    const documentSigners = await this.signersRepo.find();
+    return {
+      documentSigners: convertDocumentSignerEntities(documentSigners),
+    };
   }
 
   async findOne(id: string): Promise<GetDocumentSignerResponse> {
-    const documentSigner = await this.documentSignerRepository.findOne({
+    const documentSigner = await this.signersRepo.findOne({
       where: { id },
     });
 
@@ -52,20 +55,15 @@ export class DocumentSignersService {
       throw new NotFoundException(`Document signer with ID ${id} not found`);
     }
 
-    const response = new GetDocumentSignerResponse();
-    response.documentSigner = convertDocumentSignerEntity(documentSigner);
-    return response;
+    return { documentSigner: convertDocumentSignerEntity(documentSigner) };
   }
 
   async remove(id: string): Promise<void> {
-    const documentSigner = await this.documentSignerRepository.findOne({
-      where: { id },
+    // Soft delete: set deleted=true and deletedAt timestamp
+    // update() will silently succeed if signer doesn't exist (affected: 0)
+    await this.signersRepo.update(id, {
+      deleted: true,
+      deletedAt: new Date(),
     });
-
-    if (!documentSigner) {
-      throw new NotFoundException(`Document signer with ID ${id} not found`);
-    }
-
-    await this.documentSignerRepository.remove(documentSigner);
   }
 }

@@ -25,6 +25,7 @@ export { SignerRole } from './api/document-signers/signer-role.enum';
 export { DocumentTypeCode } from './api/document-templates/document-type-code.enum';
 export { FileType } from './api/document-storage/file-type.enum';
 export { StorageProvider } from './api/document-storage/storage-provider.enum';
+export { DocumentStatus } from './api/documents/document-status.enum';
 
 // ============================================================================
 // Operations (Abstract Classes)
@@ -97,6 +98,7 @@ export { GetDocumentSignersResponse } from './api/document-signers/output/get.do
 export { CreateDocumentStorageResponse } from './api/document-storage/output/create.document-storage.response';
 export { GetDocumentStorageResponse } from './api/document-storage/output/get.document-storage.response';
 export { GetDocumentStoragesResponse } from './api/document-storage/output/get.document-storages.response';
+export { UploadDocumentToS3Response } from './api/document-storage/output/upload.document-to-s3.response';
 
 // ============================================================================
 // Response DTOs - Document Templates

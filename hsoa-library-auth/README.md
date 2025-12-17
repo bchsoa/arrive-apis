@@ -152,10 +152,12 @@ export class AgreementController {
 
 The `AuthContextService` provides the following methods:
 
-- **`getUser(): User | undefined`** - Returns the full authenticated user object
-- **`getUserId(): string | undefined`** - Returns the user's Cognito `sub` (subject identifier)
+- **`getUser(): User | undefined`** - Returns the full authenticated user object (includes `user.id` = database UUID)
+- **`getSub(): string | undefined`** - Returns the user's Cognito `sub` (subject identifier from JWT)
 - **`getEmail(): string | undefined`** - Returns the user's email address
 - **`getRoles(): string[]`** - Returns the user's Cognito groups/roles (empty array if none)
+
+**Important**: Use `getUser().id` for database lookups (e.g., Agent.userId), and `getSub()` for Cognito-specific operations.
 
 ### Example: Complete Setup
 

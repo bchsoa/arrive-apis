@@ -13,38 +13,55 @@ import {
   convertEsignDocumentEntity,
   convertEsignDocumentEntities,
 } from './converters/esign-document.converter';
+import { DocumentEntity } from '../documents/entities/document.entity';
+import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class EsignDocumentsService {
+  private readonly esignRepo: BaseRepository<EsignDocumentEntity>;
+  private readonly documentsRepo: BaseRepository<DocumentEntity>;
+
   constructor(
     @InjectRepository(EsignDocumentEntity)
-    private esignDocumentRepository: Repository<EsignDocumentEntity>,
-  ) {}
+    esignDocumentRepository: Repository<EsignDocumentEntity>,
+    @InjectRepository(DocumentEntity)
+    documentRepository: Repository<DocumentEntity>,
+  ) {
+    this.esignRepo = new BaseRepository(esignDocumentRepository);
+    this.documentsRepo = new BaseRepository(documentRepository);
+  }
 
   async create(
     request: CreateEsignDocumentRequest,
   ): Promise<CreateEsignDocumentResponse> {
-    const esignDocument = this.esignDocumentRepository.create({
+    const document = await this.documentsRepo.findOne({
+      where: { id: request.documentId },
+    });
+
+    if (!document) {
+      throw new NotFoundException(
+        `Document with ID ${request.documentId} not found`,
+      );
+    }
+
+    const esignDocument = this.esignRepo.create({
       ...request,
+      document: document,
       createdBy: request.createdBy || 'system',
     });
 
-    const saved = await this.esignDocumentRepository.save(esignDocument);
+    const saved = await this.esignRepo.save(esignDocument);
 
-    const response = new CreateEsignDocumentResponse();
-    response.id = saved.id;
-    return response;
+    return { id: saved.id };
   }
 
   async findAll(): Promise<GetEsignDocumentsResponse> {
-    const esignDocuments = await this.esignDocumentRepository.find();
-    const response = new GetEsignDocumentsResponse();
-    response.esignDocuments = convertEsignDocumentEntities(esignDocuments);
-    return response;
+    const esignDocuments = await this.esignRepo.find();
+    return { esignDocuments: convertEsignDocumentEntities(esignDocuments) };
   }
 
   async findOne(id: string): Promise<GetEsignDocumentResponse> {
-    const esignDocument = await this.esignDocumentRepository.findOne({
+    const esignDocument = await this.esignRepo.findOne({
       where: { id },
     });
 
@@ -52,13 +69,11 @@ export class EsignDocumentsService {
       throw new NotFoundException(`ESign document with ID ${id} not found`);
     }
 
-    const response = new GetEsignDocumentResponse();
-    response.esignDocument = convertEsignDocumentEntity(esignDocument);
-    return response;
+    return { esignDocument: convertEsignDocumentEntity(esignDocument) };
   }
 
   async update(id: string, request: UpdateEsignDocumentRequest): Promise<void> {
-    const esignDocument = await this.esignDocumentRepository.findOne({
+    const esignDocument = await this.esignRepo.findOne({
       where: { id },
     });
 
@@ -68,20 +83,15 @@ export class EsignDocumentsService {
 
     Object.assign(esignDocument, { ...request });
 
-    await this.esignDocumentRepository.save(esignDocument);
+    await this.esignRepo.save(esignDocument);
   }
 
   async remove(id: string): Promise<void> {
-    const esignDocument = await this.esignDocumentRepository.findOne({
-      where: { id },
+    // Soft delete: set deleted=true and deletedAt timestamp
+    // update() will silently succeed if esign document doesn't exist (affected: 0)
+    await this.esignRepo.update(id, {
+      deleted: true,
+      deletedAt: new Date(),
     });
-
-    if (!esignDocument) {
-      throw new NotFoundException(`ESign document with ID ${id} not found`);
-    }
-
-    esignDocument.deleted = true;
-    esignDocument.deletedAt = new Date();
-    await this.esignDocumentRepository.save(esignDocument);
   }
 }

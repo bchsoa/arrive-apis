@@ -1,0 +1,34 @@
+{
+  "event": "envelope-sent",
+  "apiVersion": "v2.1",
+  "uri": "/restapi/v2.1/accounts/12345678/envelopes/9f941734-ecc8-875d-8039-57f97fc20bb2",
+  "retryCount": 0,
+  "generatedDateTime": "2025-12-11T15:30:00.000Z",
+  "data": {
+    "accountId": "af3b3f68-e82c-4390-a1dc-f236ad6d30a7",
+    "userId": "12dd62d3-d6c2-48a9-b9a4-f97b973c77b2",
+    "envelopeSummary": {
+      "envelopeId": "9f941734-ecc8-875d-8039-57f97fc20bb2",
+      "status": "sent",
+      "createdDateTime": "2025-12-11T14:00:00.000Z",
+      "sentDateTime": "2025-12-11T14:01:00.000Z",
+      "deliveredDateTime": "2025-12-11T14:02:00.000Z",
+      "emailSubject": "Please sign this document",
+      "sender": {
+        "email": "gregg+arrive@greggbolinger.com",
+        "userName": "Gregg Bolinger"
+      },
+      "recipients": {
+        "signers": [
+          {
+            "recipientId": "1",
+            "email": "gregg+buyer@greggbolinger.com",
+            "name": "Gregg Buyer",
+            "status": "???",
+            "deliveredDateTime": "2025-12-11T14:02:00.000Z"
+          }
+        ]
+      }
+    }
+  }
+}

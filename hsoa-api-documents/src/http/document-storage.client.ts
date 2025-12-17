@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { DocumentStorageOperations } from '../api/document-storage/document-storage.operations';
@@ -70,7 +70,10 @@ export class DocumentStorageClient extends DocumentStorageOperations {
     const parts = location.split('/');
     const id = parts[parts.length - 1];
     if (!id) {
-      throw new Error('Could not parse ID from Location header');
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Could not parse ID from Location header',
+      });
     }
     return id;
   }

@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseInterceptors,
 } from '@nestjs/common';
 import {
@@ -36,8 +37,10 @@ export class TransactionsController implements BrokerageTransactionOperations {
   }
 
   @Get()
-  async findAll(): Promise<GetBrokerageTransactionsResponse> {
-    return await this.transactionsService.findAll();
+  async findAll(
+    @Query('agentUserId') agentUserId?: string,
+  ): Promise<GetBrokerageTransactionsResponse> {
+    return await this.transactionsService.findAll(agentUserId);
   }
 
   @Get(':id')

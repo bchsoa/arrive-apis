@@ -42,5 +42,7 @@ WORKDIR /app/hsoa-appservice-arrive
 
 EXPOSE 3000
 
+ENV LOG_LEVEL=debug
+
 CMD ["node", "dist/main.js"]
 

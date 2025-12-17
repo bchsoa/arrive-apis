@@ -1,0 +1,17 @@
+{
+  "template": "BUYER_ARRIVE_APP_LINK",
+  "recipient": {
+    "emailAddress": "johnschearer@homeservices.com",
+    "firstName": "John",
+    "lastName": "Schearer",
+    "partyId": "party-123"
+  },
+  "sender": {
+    "emailAddress": "jschearer@bhhsne.com",
+    "firstName": "Buyer",
+    "lastName": "Agent"
+  },
+  "data": {
+    "url": "https://app.arrive.local/auth/login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+  }
+}

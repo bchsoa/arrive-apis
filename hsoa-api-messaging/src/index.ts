@@ -19,4 +19,5 @@ export * from './api/sms/input/send.sms-template.request';
 export * from './api/sms/output/send.sms.response';
 export * from './api/sms/input/send.sms-template.request';
 export * from './api/sms/sms-recipient-model';
+export * from './api/sms/twilio-status.enums';
 export * from './http/sms.client';
