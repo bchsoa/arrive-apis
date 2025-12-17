@@ -18,8 +18,8 @@ export class AuthContextService {
     return AuthContextService.getContext()?.user;
   }
 
-  getUserId(): string | undefined {
-    return AuthContextService.getContext()?.userId;
+  getSub(): string | undefined {
+    return AuthContextService.getContext()?.sub;
   }
 
   getEmail(): string | undefined {

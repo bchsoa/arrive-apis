@@ -163,16 +163,28 @@ export class TransactionsService {
     return response;
   }
 
-  async findAll(): Promise<GetBrokerageTransactionsResponse> {
-    const transactions: BrokerageTransactionEntity[] =
-      await this.brokerageTransactionRepository.find({
-        relations: [
-          'buyerAgent',
-          'sellerAgent',
-          'transactionAgreements',
-          'transactionDocuments',
-        ],
-      });
+  async findAll(
+    agentUserId?: string,
+  ): Promise<GetBrokerageTransactionsResponse> {
+    const queryBuilder = this.brokerageTransactionRepository
+      .createQueryBuilder('transaction')
+      .leftJoinAndSelect('transaction.buyerAgent', 'buyerAgent')
+      .leftJoinAndSelect('transaction.sellerAgent', 'sellerAgent')
+      .leftJoinAndSelect(
+        'transaction.transactionAgreements',
+        'transactionAgreements',
+      )
+      .leftJoinAndSelect(
+        'transaction.transactionDocuments',
+        'transactionDocuments',
+      );
+
+    // Filter by agent's userId if provided
+    if (agentUserId) {
+      queryBuilder.where('buyerAgent.userId = :agentUserId', { agentUserId });
+    }
+
+    const transactions = await queryBuilder.getMany();
     const response = new GetBrokerageTransactionsResponse();
     response.transactions = convertBrokerageTransactionEntities(transactions);
     return response;

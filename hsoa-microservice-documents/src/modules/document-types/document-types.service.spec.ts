@@ -16,6 +16,7 @@ describe('DocumentTypesService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
+    update: jest.Mock;
     create: jest.Mock;
   };
 
@@ -34,6 +35,7 @@ describe('DocumentTypesService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
       remove: jest.fn(),
+      update: jest.fn(),
       create: jest.fn(),
     };
 
@@ -149,7 +151,7 @@ describe('DocumentTypesService', () => {
       expect(result.documentType).toBeDefined();
       expect(result.documentType.id).toBe('type-1');
       expect(mockRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'type-1' },
+        where: { id: 'type-1', deleted: false },
       });
     });
 
@@ -184,7 +186,7 @@ describe('DocumentTypesService', () => {
 
       // Assert
       expect(mockRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'type-1' },
+        where: { id: 'type-1', deleted: false },
       });
       expect(mockRepository.save).toHaveBeenCalled();
     });
@@ -207,29 +209,32 @@ describe('DocumentTypesService', () => {
   });
 
   describe('remove', () => {
-    it('should delete a document type', async () => {
+    it('should soft delete a document type', async () => {
       // Arrange
-      mockRepository.findOne.mockResolvedValueOnce(mockDocumentType);
-      mockRepository.remove.mockResolvedValueOnce({});
+      mockRepository.update.mockResolvedValueOnce({ affected: 1, raw: [] });
 
       // Act
       await service.remove('type-1');
 
       // Assert
-      expect(mockRepository.findOne).toHaveBeenCalledWith({
-        where: { id: 'type-1' },
+      expect(mockRepository.update).toHaveBeenCalledWith('type-1', {
+        deleted: true,
+        deletedAt: expect.any(Date) as Date,
       });
-      expect(mockRepository.remove).toHaveBeenCalledWith(mockDocumentType);
     });
 
-    it('should throw NotFoundException when type to delete does not exist', async () => {
+    it('should silently succeed when type to soft delete does not exist', async () => {
       // Arrange
-      mockRepository.findOne.mockResolvedValueOnce(null);
+      mockRepository.update.mockResolvedValueOnce({ affected: 0, raw: [] });
 
-      // Act & Assert
-      await expect(service.remove('non-existent')).rejects.toThrow(
-        NotFoundException,
-      );
+      // Act
+      await service.remove('non-existent');
+
+      // Assert
+      expect(mockRepository.update).toHaveBeenCalledWith('non-existent', {
+        deleted: true,
+        deletedAt: expect.any(Date) as Date,
+      });
     });
   });
 });

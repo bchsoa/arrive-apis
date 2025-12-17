@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { SendSmsRequest, SendSmsResponse } from '@hsoa/hsoa-api-messaging';
+import {
+  SendSmsRequest,
+  SendSmsResponse,
+  TwilioStatus,
+} from '@hsoa/hsoa-api-messaging';
+import * as twilio from 'twilio';
 
 @Injectable()
 export class TwilioSmsService {
@@ -7,7 +12,7 @@ export class TwilioSmsService {
     const accountSid: string | undefined = process.env.TWILIO_ACCOUNT_SID;
     const authToken: string | undefined = process.env.TWILIO_AUTH_TOKEN;
     const smsFrom: string | undefined = process.env.TWILIO_SMS_FROM;
-    const smsClient = require('twilio')(accountSid, authToken);
+    const smsClient = twilio.default(accountSid, authToken);
     const response = new SendSmsResponse();
 
     await smsClient.messages
@@ -18,8 +23,9 @@ export class TwilioSmsService {
       })
       .then((message) => {
         response.status = 200;
-        response.smsStatus = message.status;
-        response.message = message.message;
+        response.smsStatus =
+          TwilioStatus[message.status as keyof typeof TwilioStatus];
+        response.message = message.body;
       })
       .catch((error) => {
         response.status = error.status;

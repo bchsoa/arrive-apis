@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { SmsOperations } from '../api/sms/sms.operations';
@@ -25,7 +25,9 @@ export class SmsClient extends SmsOperations {
 
     const location = response.headers['location'] as string | undefined;
     if (!location) {
-      throw new Error('Missing Location header in response');
+      throw new InternalServerErrorException(
+        'Missing Location header in response',
+      );
     }
 
     const result = new SendSmsResponse();
@@ -45,7 +47,9 @@ export class SmsClient extends SmsOperations {
 
     const location = response.headers['location'] as string | undefined;
     if (!location) {
-      throw new Error('Missing Location header in response');
+      throw new InternalServerErrorException(
+        'Missing Location header in response',
+      );
     }
 
     const result = new SendSmsResponse();

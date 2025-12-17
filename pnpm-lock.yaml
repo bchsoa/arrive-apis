@@ -1652,6 +1652,9 @@ importers:
 
   hsoa-microservice-documents:
     dependencies:
+      '@hsoa/hsoa-api-brokerage':
+        specifier: workspace:*
+        version: link:../hsoa-api-brokerage
       '@hsoa/hsoa-api-documents':
         specifier: workspace:*
         version: link:../hsoa-api-documents

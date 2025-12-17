@@ -1,4 +1,9 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -53,11 +58,10 @@ import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelo
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import {
   BusinessType,
+  CreateDocumentResponse,
   DocumentClient,
-  DocumentSignerClient,
   DocumentTemplateClient,
   DocumentTypeClient,
-  EsignDocumentClient,
 } from '@hsoa/hsoa-api-documents';
 
 @Injectable()
@@ -76,8 +80,6 @@ export class AgreementService {
     private readonly documentClient: DocumentClient,
     private readonly documentTypeClient: DocumentTypeClient,
     private readonly documentTemplateClient: DocumentTemplateClient,
-    private readonly esignDocumentClient: EsignDocumentClient,
-    private readonly DocumentSignerClient: DocumentSignerClient,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
@@ -91,6 +93,12 @@ export class AgreementService {
     if (!user) {
       throw new BadRequestException(
         'Current user not found in authentication context',
+      );
+    }
+
+    if (!user.firstName || !user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
       );
     }
 
@@ -265,11 +273,17 @@ export class AgreementService {
 
       this.logger.log(`[CreateAgreement] Envelope created: ${envelopeId}`);
 
-      // Store envelope ID on transaction
-      await this.transactionClient.update(transactionId, { envelopeId });
-      this.logger.log(`[CreateAgreement] Stored envelope ID on transaction`);
+      this.logger.log(`Updating Transaction with Envelop ID ${envelopeId}`);
+      await withMicroserviceErrorHandling<void>(
+        () =>
+          this.transactionClient.update(transactionId, {
+            envelopeId: envelopeId,
+          }),
+        `Unable to update transaction with transactionId ${transactionId}`,
+      );
 
       // Fetch document metadata from the envelope
+      // TODO remove this??
       this.logger.log(`[CreateAgreement] Fetching document metadata...`);
       documents = await this.docusignService.listDocuments(envelopeId);
 
@@ -302,10 +316,22 @@ export class AgreementService {
   }
 
   async findAll(): Promise<GetAgreementsResponse> {
-    // Get all transactions
+    // Get the authenticated user's database ID (not Cognito sub) to filter transactions
+    // Agent.userId stores user.id (database UUID), not the Cognito sub
+    const user = this.authContextService.getUser();
+
+    if (!user) {
+      throw new ConflictException(
+        'Current user not found in authentication context',
+      );
+    }
+
+    const agentUserId = user.id;
+
+    // Get transactions for the authenticated agent only
     const transactionsResponse =
       await withMicroserviceErrorHandling<GetBrokerageTransactionsResponse>(
-        () => this.transactionClient.findAll(),
+        () => this.transactionClient.findAll(agentUserId),
         'Failed to retrieve transactions',
       );
 
@@ -567,8 +593,14 @@ export class AgreementService {
     );
 
     const sender = new EmailRecipientModel();
-    sender.firstName = agentUser.user.firstName || '';
-    sender.lastName = agentUser.user.lastName || '';
+    if (!agentUser.user.firstName || !agentUser.user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
+      );
+    }
+
+    sender.firstName = agentUser.user.firstName;
+    sender.lastName = agentUser.user.lastName;
     sender.emailAddress = agentUser.user.email || '';
 
     // Track delivery results
@@ -817,6 +849,12 @@ export class AgreementService {
       );
     }
 
+    if (!user.firstName || !user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
+      );
+    }
+
     // agreementId is the transactionId (UUID) as returned by findAll()
     const transactionId = agreementId;
 
@@ -867,20 +905,24 @@ export class AgreementService {
         origin,
       });
 
-    await this.documentClient.create({
-      documentName: documentType.documentType.documentTypeName,
-      documentTypeId: documentType.documentType.id,
-      documentTemplateId: documentTemplate.documentTemplate.id,
-      businessType: BusinessType.BROKERAGE,
-      businessTransactionId: transactionId,
-      status: 'CREATED',
-      docDataJson: JSON.stringify({
-        envelopeId,
-        agreementId,
-      }),
-      hidden: false,
-      createdBy: user.id,
-    });
+    await withMicroserviceErrorHandling<CreateDocumentResponse>(
+      () =>
+        this.documentClient.create({
+          documentName: documentType.documentType.documentTypeName,
+          documentTypeId: documentType.documentType.id,
+          documentTemplateId: documentTemplate.documentTemplate.id,
+          businessType: BusinessType.BROKERAGE,
+          businessTransactionId: transactionId,
+          status: 'CREATED',
+          docDataJson: JSON.stringify({
+            envelopeId,
+            agreementId,
+          }),
+          hidden: false,
+          createdBy: user.id,
+        }),
+      `Error creating Document for transaction ID ${transactionId}`,
+    );
 
     return {
       signingUrl: signingSession.signingUrl,

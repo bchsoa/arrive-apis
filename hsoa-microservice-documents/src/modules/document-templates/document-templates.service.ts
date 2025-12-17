@@ -14,42 +14,46 @@ import {
   convertDocumentTemplateEntity,
   convertDocumentTemplateEntities,
 } from './converters/document-template.converter';
+import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class DocumentTemplatesService {
+  private readonly templatesRepo: BaseRepository<DocumentTemplateEntity>;
+  private readonly typesRepo: BaseRepository<DocumentTypeEntity>;
+
   constructor(
     @InjectRepository(DocumentTemplateEntity)
-    private documentTemplateRepository: Repository<DocumentTemplateEntity>,
+    documentTemplateRepository: Repository<DocumentTemplateEntity>,
     @InjectRepository(DocumentTypeEntity)
-    private documentTypeRepository: Repository<DocumentTypeEntity>,
-  ) {}
+    documentTypeRepository: Repository<DocumentTypeEntity>,
+  ) {
+    this.templatesRepo = new BaseRepository(documentTemplateRepository);
+    this.typesRepo = new BaseRepository(documentTypeRepository);
+  }
 
   async create(
     request: CreateDocumentTemplateRequest,
   ): Promise<CreateDocumentTemplateResponse> {
-    const documentTemplate = this.documentTemplateRepository.create({
+    const documentTemplate = this.templatesRepo.create({
       ...request,
       documentTypeCode: DocumentTypeCode[request.documentTypeCode],
       createdBy: request.createdBy || 'system',
     });
 
-    const saved = await this.documentTemplateRepository.save(documentTemplate);
+    const saved = await this.templatesRepo.save(documentTemplate);
 
-    const response = new CreateDocumentTemplateResponse();
-    response.id = saved.id;
-    return response;
+    return { id: saved.id };
   }
 
   async findAll(): Promise<GetDocumentTemplatesResponse> {
-    const documentTemplates = await this.documentTemplateRepository.find();
-    const response = new GetDocumentTemplatesResponse();
-    response.documentTemplates =
-      convertDocumentTemplateEntities(documentTemplates);
-    return response;
+    const documentTemplates = await this.templatesRepo.find();
+    return {
+      documentTemplates: convertDocumentTemplateEntities(documentTemplates),
+    };
   }
 
   async findOne(id: string): Promise<GetDocumentTemplateResponse> {
-    const documentTemplate = await this.documentTemplateRepository.findOne({
+    const documentTemplate = await this.templatesRepo.findOne({
       where: { id },
     });
 
@@ -57,16 +61,16 @@ export class DocumentTemplatesService {
       throw new NotFoundException(`Document template with ID ${id} not found`);
     }
 
-    const response = new GetDocumentTemplateResponse();
-    response.documentTemplate = convertDocumentTemplateEntity(documentTemplate);
-    return response;
+    return {
+      documentTemplate: convertDocumentTemplateEntity(documentTemplate),
+    };
   }
 
   async findByDocumentTypeCode(
     documentTypeCode: string,
   ): Promise<GetDocumentTemplateResponse> {
     // First check if document type exists and is esign enabled
-    const documentType = await this.documentTypeRepository.findOne({
+    const documentType = await this.typesRepo.findOne({
       where: {
         documentTypeCode,
         eSignEnabled: true,
@@ -81,7 +85,7 @@ export class DocumentTemplatesService {
     }
 
     // Then find the template for this document type
-    const documentTemplate = await this.documentTemplateRepository.findOne({
+    const documentTemplate = await this.templatesRepo.findOne({
       where: {
         documentTypeCode: documentTypeCode as DocumentTypeCode,
         enabled: true,
@@ -94,20 +98,17 @@ export class DocumentTemplatesService {
       );
     }
 
-    const response = new GetDocumentTemplateResponse();
-    response.documentTemplate = convertDocumentTemplateEntity(documentTemplate);
-    return response;
+    return {
+      documentTemplate: convertDocumentTemplateEntity(documentTemplate),
+    };
   }
 
   async remove(id: string): Promise<void> {
-    const documentTemplate = await this.documentTemplateRepository.findOne({
-      where: { id },
+    // Soft delete: set deleted=true and deletedAt timestamp
+    // update() will silently succeed if template doesn't exist (affected: 0)
+    await this.templatesRepo.update(id, {
+      deleted: true,
+      deletedAt: new Date(),
     });
-
-    if (!documentTemplate) {
-      throw new NotFoundException(`Document template with ID ${id} not found`);
-    }
-
-    await this.documentTemplateRepository.remove(documentTemplate);
   }
 }

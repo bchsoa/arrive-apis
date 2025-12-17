@@ -178,6 +178,7 @@ export class ConfigService {
 
     if (provider === StorageProvider.S3) {
       const endpoint = process.env.AWS_S3_ENDPOINT;
+      const sessionToken = process.env.AWS_SESSION_TOKEN;
 
       const rawConfig = {
         provider: StorageProvider.S3,
@@ -194,6 +195,7 @@ export class ConfigService {
           3600,
         ),
         ...(endpoint && { endpoint }),
+        ...(sessionToken && { sessionToken }),
       };
 
       return ConfigValidator.validateOrExit(
@@ -214,8 +216,7 @@ export class ConfigService {
       // required
       apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
       senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
-      // optional
-      emailTemplateId: process.env.SENDGRID_EMAIL_TEMPLATE_ID,
+      baaEmailTemplateId: EnvLoader.getString('SENDGRID_BAA_EMAIL_TEMPLATE_ID'),
     };
 
     return ConfigValidator.validateOrExit(

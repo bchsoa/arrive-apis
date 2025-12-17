@@ -42,10 +42,13 @@ export class BrokerageTransactionClient extends BrokerageTransactionOperations {
     return result;
   }
 
-  async findAll(): Promise<GetBrokerageTransactionsResponse> {
-    return this.getData<GetBrokerageTransactionsResponse>(
-      `${this.serviceUrl}/api/v1/brokerages/transactions`,
-    );
+  async findAll(
+    agentUserId?: string,
+  ): Promise<GetBrokerageTransactionsResponse> {
+    const url = agentUserId
+      ? `${this.serviceUrl}/api/v1/brokerages/transactions?agentUserId=${encodeURIComponent(agentUserId)}`
+      : `${this.serviceUrl}/api/v1/brokerages/transactions`;
+    return this.getData<GetBrokerageTransactionsResponse>(url);
   }
 
   async findOne(id: string): Promise<GetBrokerageTransactionResponse> {

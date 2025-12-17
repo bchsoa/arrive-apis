@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { EmailOperations } from '../api/email/email.operations';
@@ -48,7 +48,9 @@ export class EmailClient extends EmailOperations {
 
     const location = response.headers['location'] as string | undefined;
     if (!location) {
-      throw new Error('Missing Location header in response');
+      throw new InternalServerErrorException(
+        'Missing Location header in response',
+      );
     }
 
     const result = new SendEmailResponse();

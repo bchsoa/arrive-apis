@@ -8,7 +8,9 @@ export abstract class BrokerageTransactionOperations {
   abstract create(
     request: CreateBrokerageTransactionRequest,
   ): Promise<CreateBrokerageTransactionResponse>;
-  abstract findAll(): Promise<GetBrokerageTransactionsResponse>;
+  abstract findAll(
+    agentUserId?: string,
+  ): Promise<GetBrokerageTransactionsResponse>;
   abstract findOne(id: string): Promise<GetBrokerageTransactionResponse>;
   abstract update(
     id: string,

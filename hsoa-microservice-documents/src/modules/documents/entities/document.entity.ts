@@ -14,6 +14,44 @@ import { DocumentTemplateEntity } from '../../document-templates/entities/docume
 import { EsignDocumentEntity } from '../../esign-documents/entities/esign-document.entity';
 import { BusinessType } from '@hsoa/hsoa-api-documents';
 
+/**
+ * Type definition for the docDataJson field
+ */
+export interface DocData {
+  envelopeId: string;
+  agreementId: string;
+}
+
+/**
+ * Type guard to validate DocData structure
+ */
+export function isDocData(obj: unknown): obj is DocData {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    'envelopeId' in obj &&
+    'agreementId' in obj &&
+    typeof (obj as DocData).envelopeId === 'string' &&
+    typeof (obj as DocData).agreementId === 'string'
+  );
+}
+
+/**
+ * Safely parse a JSON string into DocData
+ * @throws Error if the JSON is invalid or doesn't match DocData structure
+ */
+export function parseDocData(jsonString: string): DocData {
+  const parsed: unknown = JSON.parse(jsonString);
+
+  if (!isDocData(parsed)) {
+    throw new Error(
+      'Invalid DocData structure: must contain envelopeId and agreementId strings',
+    );
+  }
+
+  return parsed;
+}
+
 @Entity('documents')
 export class DocumentEntity extends BaseEntity {
   @Column({ name: 'document_name' })
@@ -52,8 +90,8 @@ export class DocumentEntity extends BaseEntity {
   @Column({ name: 'document_pages', nullable: true })
   documentPages?: number;
 
-  @Column({ name: 'doc_data_json', nullable: true })
-  docDataJson?: string;
+  @Column({ type: 'json', name: 'doc_data_json', nullable: true })
+  docDataJson?: DocData;
 
   @Column({ name: 'version_number' })
   versionNumber: number;

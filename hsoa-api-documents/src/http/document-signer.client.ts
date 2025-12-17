@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { DocumentSignerOperations } from '../api/document-signers/document-signer.operations';
@@ -70,7 +70,10 @@ export class DocumentSignerClient extends DocumentSignerOperations {
     const parts = location.split('/');
     const id = parts[parts.length - 1];
     if (!id) {
-      throw new Error('Could not parse ID from Location header');
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'Could not parse ID from Location header',
+      });
     }
     return id;
   }

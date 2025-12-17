@@ -4,9 +4,13 @@ import { AuditLogEntity } from '../audit-logs/entities/audit-log.entity';
 import { Module } from '@nestjs/common';
 import { WebhooksController } from './webhooks.controller';
 import { WebhooksService } from './webhooks.service';
+import { DocumentsModule } from '../documents/documents.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([EsignDocumentEntity, AuditLogEntity])],
+  imports: [
+    TypeOrmModule.forFeature([EsignDocumentEntity, AuditLogEntity]),
+    DocumentsModule,
+  ],
   controllers: [WebhooksController],
   providers: [WebhooksService],
   exports: [WebhooksService],

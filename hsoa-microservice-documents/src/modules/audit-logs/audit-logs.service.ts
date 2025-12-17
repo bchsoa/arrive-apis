@@ -12,38 +12,39 @@ import {
   convertAuditLogEntity,
   convertAuditLogEntities,
 } from './converters/audit-log.converter';
+import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class AuditLogsService {
+  private readonly logsRepo: BaseRepository<AuditLogEntity>;
+
   constructor(
     @InjectRepository(AuditLogEntity)
-    private auditLogRepository: Repository<AuditLogEntity>,
-  ) {}
+    auditLogRepository: Repository<AuditLogEntity>,
+  ) {
+    this.logsRepo = new BaseRepository(auditLogRepository);
+  }
 
   async create(
     request: CreateAuditLogRequest,
   ): Promise<CreateAuditLogResponse> {
-    const auditLog = this.auditLogRepository.create({
+    const auditLog = this.logsRepo.create({
       ...request,
       createdBy: request.createdBy || 'system',
     });
 
-    await this.auditLogRepository.save(auditLog);
+    await this.logsRepo.save(auditLog);
 
-    const response = new CreateAuditLogResponse();
-    response.id = auditLog.id;
-    return response;
+    return { id: auditLog.id };
   }
 
   async findAll(): Promise<GetAuditLogsResponse> {
-    const auditLogs: AuditLogEntity[] = await this.auditLogRepository.find();
-    const response = new GetAuditLogsResponse();
-    response.auditLogs = convertAuditLogEntities(auditLogs);
-    return response;
+    const auditLogs: AuditLogEntity[] = await this.logsRepo.find();
+    return { auditLogs: convertAuditLogEntities(auditLogs) };
   }
 
   async findOne(id: string): Promise<GetAuditLogResponse> {
-    const auditLog = await this.auditLogRepository.findOne({
+    const auditLog = await this.logsRepo.findOne({
       where: { id },
     });
 
@@ -51,22 +52,15 @@ export class AuditLogsService {
       throw new NotFoundException(`Audit log with ID ${id} not found`);
     }
 
-    const response = new GetAuditLogResponse();
-    response.auditLog = convertAuditLogEntity(auditLog);
-    return response;
+    return { auditLog: convertAuditLogEntity(auditLog) };
   }
 
   async remove(id: string): Promise<void> {
-    const auditLog = await this.auditLogRepository.findOne({
-      where: { id },
+    // Soft delete: set deleted=true and deletedAt timestamp
+    // update() will silently succeed if audit log doesn't exist (affected: 0)
+    await this.logsRepo.update(id, {
+      deleted: true,
+      deletedAt: new Date(),
     });
-
-    if (!auditLog) {
-      throw new NotFoundException(`Audit log with ID ${id} not found`);
-    }
-
-    auditLog.deleted = true;
-    auditLog.deletedAt = new Date();
-    await this.auditLogRepository.save(auditLog);
   }
 }

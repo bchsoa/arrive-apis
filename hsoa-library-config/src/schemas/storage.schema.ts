@@ -23,8 +23,12 @@ export const StorageConfigSchema = z.object({
  */
 export const S3ConfigSchema = z.object({
   provider: z.literal(StorageProvider.S3),
-  accessKeyId: z.string().min(1, 'AWS Access Key ID is required'),
-  secretAccessKey: z.string().min(1, 'AWS Secret Access Key is required'),
+  accessKeyId: z.string().min(1, 'AWS Access Key ID is required').optional(), // Optional for IAM role usage
+  secretAccessKey: z
+    .string()
+    .min(1, 'AWS Secret Access Key is required')
+    .optional(), // Optional for IAM role usage
+  sessionToken: z.string().optional(), // For AWS SSO/temporary credentials
   region: z.string().min(1, 'AWS Region is required'),
   defaultBucket: z.string().min(1, 'Default S3 bucket is required'),
   endpoint: z.string().url().optional(), // For LocalStack/MinIO

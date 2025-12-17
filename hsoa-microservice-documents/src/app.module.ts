@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { StorageModule } from '@hsoa/hsoa-library-storage';
 import { WebhookModule } from './modules/webhooks/webhook.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { DocumentSignersModule } from './modules/document-signers/document-signers.module';
@@ -14,6 +15,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 @Module({
   imports: [
     ConfigModule,
+    StorageModule,
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

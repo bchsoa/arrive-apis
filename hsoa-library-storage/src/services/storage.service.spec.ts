@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { StorageService } from './storage.service';
 import {
   ConfigService,
