@@ -91,7 +91,7 @@ export class TransactionsService {
 
     // Step 3: Find the agent
     const agent: AgentEntity | null = await this.agentRepository.findOne({
-      where: { userId: request.agentId },
+      where: { id: request.agentId },
     });
 
     if (!agent) {
@@ -262,6 +262,12 @@ export class TransactionsService {
     if (request.isActive !== undefined) transaction.isActive = request.isActive;
     if (request.envelopeId !== undefined)
       transaction.envelopeId = request.envelopeId;
+    if (request.mortgageAddendum !== undefined)
+      transaction.mortgageAddendum = request.mortgageAddendum;
+    if (request.titleAddendum !== undefined)
+      transaction.titleAddendum = request.titleAddendum;
+    if (request.insuranceAddendum !== undefined)
+      transaction.insuranceAddendum = request.insuranceAddendum;
 
     await this.brokerageTransactionRepository.save(transaction);
   }

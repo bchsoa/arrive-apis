@@ -26,7 +26,7 @@ NC='\033[0m' # No Color
 
 # Step 1: Stop Docker containers
 echo -e "${YELLOW}[1/7] Stopping Docker containers...${NC}"
-docker-compose down
+docker compose down
 echo -e "${GREEN}✓ Docker containers stopped${NC}"
 echo ""
 
@@ -50,7 +50,7 @@ echo ""
 
 # Step 4: Start Docker containers
 echo -e "${YELLOW}[4/7] Starting Docker containers...${NC}"
-docker-compose up -d
+docker compose up -d
 echo -e "${GREEN}✓ Docker containers started${NC}"
 echo ""
 

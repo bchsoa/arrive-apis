@@ -25,7 +25,7 @@ export function convertUserProfileEntity(
     updatedAt: entity.updatedAt,
     deletedAt: entity.deletedAt,
     deleted: entity.deleted,
-    address: entity.address,
+    address: entity.address ?? undefined,
     preferredUsername: entity.preferredUsername,
     gender: entity.gender,
     birthday: entity.birthday,

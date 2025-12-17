@@ -1,6 +1,6 @@
 import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
 import { UserClient } from '@hsoa/hsoa-api-auth';
-import { AgentClient } from '@hsoa/hsoa-api-brokerage';
+import { AgentClient, CreateAgentRequest } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
@@ -81,13 +81,17 @@ export class ProfileService {
         request.licenseState ||
         request.commissionPercentage
       ) {
-        const agentResponse = await this.agentClient.createOrUpdate({
+        const agentRequest: CreateAgentRequest = {
           userId: request.userId,
-          companyId: request.companyId,
-          commissionPercentage: request.commissionPercentage,
-          licenseNumber: request.licenseNumber,
-          licenseState: request.licenseState,
-        });
+        };
+        
+        if (request.companyId) agentRequest.companyId = request.companyId;
+        if (request.commissionPercentage !== undefined) 
+          agentRequest.commissionPercentage = request.commissionPercentage;
+        if (request.licenseNumber) agentRequest.licenseNumber = request.licenseNumber;
+        if (request.licenseState) agentRequest.licenseState = request.licenseState;
+        
+        const agentResponse = await this.agentClient.createOrUpdate(agentRequest);
         agentId = agentResponse.id;
       }
 

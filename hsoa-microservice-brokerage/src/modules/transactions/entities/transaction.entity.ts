@@ -131,4 +131,13 @@ export class BrokerageTransactionEntity extends BaseEntity {
 
   @Column({ nullable: true })
   envelopeId?: string;
+
+  @Column({ type: 'jsonb', nullable: true })
+  mortgageAddendum?: Record<string, any>;
+
+  @Column({ type: 'jsonb', nullable: true })
+  titleAddendum?: Record<string, any>;
+
+  @Column({ type: 'jsonb', nullable: true })
+  insuranceAddendum?: Record<string, any>;
 }

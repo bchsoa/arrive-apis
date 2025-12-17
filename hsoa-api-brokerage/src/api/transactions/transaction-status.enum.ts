@@ -5,4 +5,5 @@ export enum TransactionStatus {
   CLOSED = 'CLOSED',
   CANCELLED = 'CANCELLED',
   EXPIRED = 'EXPIRED',
+  COMPLETE = 'COMPLETE',
 }
