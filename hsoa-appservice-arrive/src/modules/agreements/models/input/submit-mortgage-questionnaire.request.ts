@@ -3,7 +3,8 @@ import { IsBoolean, IsOptional } from 'class-validator';
 
 export class SubmitMortgageQuestionnaireRequest {
   @ApiProperty({
-    description: 'Will the buyer be financing this property? Defaults to true if not provided.',
+    description:
+      'Will the buyer be financing this property? Defaults to true if not provided.',
     example: true,
     required: false,
   })

@@ -91,7 +91,7 @@ export class TransactionsService {
 
     // Step 3: Find the agent
     const agent: AgentEntity | null = await this.agentRepository.findOne({
-      where: { id: request.agentId },
+      where: { userId: request.agentId },
     });
 
     if (!agent) {

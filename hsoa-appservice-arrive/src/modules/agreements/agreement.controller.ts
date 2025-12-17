@@ -324,11 +324,15 @@ export class AgreementController {
     description: 'Mortgage questionnaire submitted successfully',
     type: SubmitMortgageQuestionnaireResponse,
   })
-  @ApiResponse({ status: 400, description: 'Invalid hash or already submitted' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid hash or already submitted',
+  })
   @ApiResponse({ status: 404, description: 'Transaction not found' })
   @ApiResponse({
     status: 422,
-    description: 'Invalid questionnaire data (e.g., missing required willFinance)',
+    description:
+      'Invalid questionnaire data (e.g., missing required willFinance)',
   })
   async submitMortgageQuestionnaire(
     @Param('hash') hash: string,

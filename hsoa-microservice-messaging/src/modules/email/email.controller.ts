@@ -5,7 +5,6 @@ import {
   Body,
   HttpStatus,
   HttpException,
-  UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -15,7 +14,6 @@ import {
   EmailOperations,
 } from '@hsoa/hsoa-api-messaging';
 import { EmailService } from './email.service';
-import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 
 @ApiTags('Email')
 @Controller('/api/v1/messaging')
@@ -51,9 +49,6 @@ export class EmailController implements EmailOperations {
     type: SendEmailResponse,
   })
   @ApiResponse({ status: 500, description: 'Failed to send email' })
-  @UseInterceptors(
-    new LocationHeaderInterceptor('/api/v1/messaging/email-template'),
-  )
   async sendEmailTemplate(
     @Body() request: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {

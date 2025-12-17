@@ -84,14 +84,17 @@ export class ProfileService {
         const agentRequest: CreateAgentRequest = {
           userId: request.userId,
         };
-        
+
         if (request.companyId) agentRequest.companyId = request.companyId;
-        if (request.commissionPercentage !== undefined) 
+        if (request.commissionPercentage !== undefined)
           agentRequest.commissionPercentage = request.commissionPercentage;
-        if (request.licenseNumber) agentRequest.licenseNumber = request.licenseNumber;
-        if (request.licenseState) agentRequest.licenseState = request.licenseState;
-        
-        const agentResponse = await this.agentClient.createOrUpdate(agentRequest);
+        if (request.licenseNumber)
+          agentRequest.licenseNumber = request.licenseNumber;
+        if (request.licenseState)
+          agentRequest.licenseState = request.licenseState;
+
+        const agentResponse =
+          await this.agentClient.createOrUpdate(agentRequest);
         agentId = agentResponse.id;
       }
 

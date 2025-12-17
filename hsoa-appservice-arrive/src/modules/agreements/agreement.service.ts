@@ -1155,7 +1155,9 @@ export class AgreementService {
 
     await this.transactionClient.update(transactionId, {
       mortgageAddendum,
-      status: isTransactionComplete ? TransactionStatus.COMPLETE : (transaction.status || undefined),
+      status: isTransactionComplete
+        ? TransactionStatus.COMPLETE
+        : transaction.status || undefined,
     });
 
     if (isTransactionComplete) {
@@ -1173,6 +1175,6 @@ export class AgreementService {
       transactionId,
       isTransactionComplete,
       isPhmReferralEligible,
-    }
+    };
   }
 }
