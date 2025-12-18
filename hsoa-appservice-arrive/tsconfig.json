@@ -20,7 +20,7 @@
       "@hsoa/hsoa-api-brokerage": ["../hsoa-api-brokerage/dist"],
       "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"],
       "@hsoa/hsoa-api-messaging": ["../hsoa-api-messaging/dist"],
-      "@hsoa/hsoa-api-documents": ["../hsoa-api-documents/dist"],
+      "@hsoa/hsoa-api-documents": ["../hsoa-api-documents/dist"]
     },
     "incremental": true,
     "skipLibCheck": true,
