@@ -31,9 +31,26 @@ export class UsersService {
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
     const existingUser = await this.userRepository.findOne({
       where: { username: request.username },
+      relations: ['profile'],
     });
 
     if (existingUser) {
+      // Update existing user with new data
+      if (request.firstName) existingUser.firstName = request.firstName;
+      if (request.middleName) existingUser.middleName = request.middleName;
+      if (request.lastName) existingUser.lastName = request.lastName;
+      if (request.displayName) existingUser.displayName = request.displayName;
+      if (request.phone) existingUser.phone = request.phone;
+      if (request.email) existingUser.email = request.email;
+      
+      await this.userRepository.save(existingUser);
+      
+      // Update profile if it exists and address is provided
+      if (existingUser.profile && request.address) {
+        existingUser.profile.address = request.address;
+        await this.userProfileRepository.save(existingUser.profile);
+      }
+      
       const response = new CreateUserResponse();
       response.id = existingUser.id;
       return response;

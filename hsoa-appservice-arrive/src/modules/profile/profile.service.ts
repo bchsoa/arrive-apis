@@ -46,31 +46,25 @@ export class ProfileService {
     request: CompleteProfileRequest,
   ): Promise<CompleteProfileResponse> {
     try {
+      // Always create/update user data (create method now acts as upsert)
       try {
-        await this.userClient.findBySub(request.userId);
-        // User exists, continue
-      } catch {
-        try {
-          await this.userClient.create({
-            provider: 'cognito',
-            username: request.email,
-            password: 'temp',
-            firstName: request.firstName,
-            lastName: request.lastName,
-            email: request.email,
-            phone: request.phone,
-            address: request.address || '',
-            sourceSystem: 'ARRIVE',
-            sub: request.userId,
-            verified: false,
-            enabled: true,
-          });
-        } catch (createError) {
-          console.warn(
-            'User creation failed, possibly duplicate:',
-            createError.message,
-          );
-        }
+        await this.userClient.create({
+          provider: 'cognito',
+          username: request.email,
+          password: 'temp',
+          firstName: request.firstName,
+          lastName: request.lastName,
+          email: request.email,
+          phone: request.phone,
+          address: request.address || '',
+          sourceSystem: 'ARRIVE',
+          sub: request.userId,
+          verified: true,
+          enabled: true,
+        });
+      } catch (createError) {
+        console.error('User create/update failed:', createError.message);
+        throw createError;
       }
 
       // Only create/update agent record if agent-specific data is provided
