@@ -390,6 +390,7 @@ describe('AgreementService Integration Tests', () => {
       mockTransactionClient.findOne.mockResolvedValue({
         transaction: createdTransaction,
       });
+      mockTransactionClient.update.mockResolvedValue(undefined);
 
       // Mock party lookup - called multiple times (in create and sendLink)
       mockPartyClient.findByTransactionId.mockResolvedValue({
@@ -405,6 +406,39 @@ describe('AgreementService Integration Tests', () => {
         }
         return Promise.reject(new Error('User not found'));
       });
+
+      // Mock DocuSign envelope creation
+      mockDocusignService.createDraftEnvelope.mockResolvedValue('envelope-123');
+      mockDocusignService.listDocuments.mockResolvedValue([
+        {
+          documentId: '1',
+          name: 'Buyer Agency Agreement',
+          pageCount: 5,
+        },
+      ]);
+
+      // Mock document type and template lookup
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'doc-type-id',
+          documentTypeName: 'Buyer Agency Agreement',
+        },
+      } as any);
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'doc-template-id',
+        },
+      } as any);
+
+      // Mock document creation
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'created-document-id',
+      } as any);
+
+      // Mock document signer creation
+      mockDocumentSignerClient.create.mockResolvedValue({
+        id: 'signer-id',
+      } as any);
 
       const request = createTestAgreementRequest();
       const response = await agreementService.create(request);
@@ -428,6 +462,19 @@ describe('AgreementService Integration Tests', () => {
       expect(mockTransactionClient.create).toHaveBeenCalledWith(
         expect.objectContaining({
           agentId: authenticatedUser.id,
+        }),
+      );
+
+      // Verify document and document signer were created
+      expect(mockDocumentTypeClient.findByDocumentTypeCode).toHaveBeenCalled();
+      expect(
+        mockDocumentTemplateClient.findByDocumentTypeCode,
+      ).toHaveBeenCalled();
+      expect(mockDocumentClient.create).toHaveBeenCalled();
+      expect(mockDocumentSignerClient.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          documentId: 'created-document-id',
+          partyId: 'agent-party-123',
         }),
       );
 
@@ -514,6 +561,7 @@ describe('AgreementService Integration Tests', () => {
       mockTransactionClient.findOne.mockResolvedValue({
         transaction: createdTransaction,
       });
+      mockTransactionClient.update.mockResolvedValue(undefined);
       mockPartyClient.findByTransactionId.mockResolvedValue({
         parties: [buyerParty, coBuyerParty, agentParty],
       });
@@ -529,6 +577,39 @@ describe('AgreementService Integration Tests', () => {
       });
       mockEmailClient.sendEmailTemplate.mockResolvedValue({
         success: true,
+      } as any);
+
+      // Mock DocuSign envelope creation
+      mockDocusignService.createDraftEnvelope.mockResolvedValue('envelope-123');
+      mockDocusignService.listDocuments.mockResolvedValue([
+        {
+          documentId: '1',
+          name: 'Buyer Agency Agreement',
+          pageCount: 5,
+        },
+      ]);
+
+      // Mock document type and template lookup
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'doc-type-id',
+          documentTypeName: 'Buyer Agency Agreement',
+        },
+      } as any);
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'doc-template-id',
+        },
+      } as any);
+
+      // Mock document creation
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'created-document-id',
+      } as any);
+
+      // Mock document signer creation
+      mockDocumentSignerClient.create.mockResolvedValue({
+        id: 'signer-id',
       } as any);
 
       const request = createTestAgreementRequest({
@@ -1165,36 +1246,6 @@ describe('AgreementService Integration Tests', () => {
         expiresAt: new Date(),
       };
 
-      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
-        documentType: {
-          id: 'auto-generated-uuid',
-          documentTypeCode: 'BAA',
-          documentTypeName: 'Buyer Agency Agreement',
-          documentTypeDescription: 'Test description',
-          businessType: 'BROKERAGE',
-          multipleAllowed: false,
-          clientVisible: true,
-          eSignEnabled: true,
-          enabled: true,
-        },
-      } as any);
-
-      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
-        documentTemplate: {
-          id: 'auto-generated-uuid',
-          templateCode: 'test-template-id',
-          templateName: 'BAA Template',
-          documentTypeCode: 'BAA',
-          templateProviderCode: 'DOCUSIGN',
-          templateVersion: 1,
-          enabled: true,
-        },
-      } as any);
-
-      mockDocumentClient.create.mockResolvedValue({
-        id: 'auto-generated-uuid',
-      } as any);
-
       mockDocusignService.createSigningSessionForEnvelope.mockResolvedValue(
         sessionResponse as any,
       );
@@ -1211,19 +1262,17 @@ describe('AgreementService Integration Tests', () => {
         expiresAt: sessionResponse.expiresAt,
       });
       expect(mockTransactionClient.findOne).toHaveBeenCalledWith(transactionId);
+
+      // Document and document signer creation now happens in create(), not here
       expect(
         mockDocumentTypeClient.findByDocumentTypeCode,
-      ).toHaveBeenCalledWith('BAA');
+      ).not.toHaveBeenCalled();
       expect(
         mockDocumentTemplateClient.findByDocumentTypeCode,
-      ).toHaveBeenCalledWith('BAA');
-      expect(mockDocumentClient.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          documentName: 'Buyer Agency Agreement',
-          businessTransactionId: transactionId,
-          status: 'CREATED',
-        }),
-      );
+      ).not.toHaveBeenCalled();
+      expect(mockDocumentClient.create).not.toHaveBeenCalled();
+      expect(mockDocumentSignerClient.create).not.toHaveBeenCalled();
+
       // Should use existing envelope, not create new one
       expect(
         mockDocusignService.createSigningSessionForEnvelope,

@@ -44,6 +44,40 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-member-access': 'warn',
       '@typescript-eslint/no-unsafe-call': 'warn',
       '@typescript-eslint/no-unused-vars': 'error',
+      // Disabled for now - requires manual code reorganization
+      // '@typescript-eslint/member-ordering': [
+      //   'warn',
+      //   {
+      //     default: {
+      //       memberTypes: [
+      //         // Static fields
+      //         'public-static-field',
+      //         'protected-static-field',
+      //         'private-static-field',
+      //
+      //         // Instance fields
+      //         'public-instance-field',
+      //         'protected-instance-field',
+      //         'private-instance-field',
+      //
+      //         // Constructors
+      //         'constructor',
+      //
+      //         // Public methods
+      //         'public-static-method',
+      //         'public-instance-method',
+      //
+      //         // Protected methods
+      //         'protected-static-method',
+      //         'protected-instance-method',
+      //
+      //         // Private methods
+      //         'private-static-method',
+      //         'private-instance-method',
+      //       ],
+      //     },
+      //   },
+      // ],
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },

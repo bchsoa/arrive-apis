@@ -37,6 +37,6 @@ export class DocumentSignerEntity extends BaseEntity {
   @Column({ name: 'is_signed', default: false })
   isSigned: boolean;
 
-  @Column({ name: 'signed_at', type: 'timestamptz' })
+  @Column({ name: 'signed_at', type: 'timestamptz', nullable: true })
   signedAt: Date;
 }

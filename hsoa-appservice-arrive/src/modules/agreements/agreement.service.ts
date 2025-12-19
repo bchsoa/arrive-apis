@@ -1,74 +1,71 @@
+import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
 import {
-  Injectable,
-  Logger,
+  BrokerageTransaction,
+  BrokerageTransactionClient,
+  CreatePartyRequest,
+  GetBrokerageTransactionResponse,
+  GetBrokerageTransactionsResponse,
+  GetPartiesResponse,
+  Party,
+  PartyClient,
+  PartyType,
+  TransactionStatus,
+} from '@hsoa/hsoa-api-brokerage';
+import {
+  BusinessType,
+  CreateDocumentResponse,
+  CreateDocumentSignerResponse,
+  DocumentClient,
+  DocumentSignerClient,
+  DocumentTemplateClient,
+  DocumentTypeClient,
+  DocumentTypeCode,
+  SignerRole,
+} from '@hsoa/hsoa-api-documents';
+import {
+  EmailClient,
+  EmailRecipientModel,
+  EmailTemplate,
+  SendEmailResponse,
+} from '@hsoa/hsoa-api-messaging';
+import { AuthContextService } from '@hsoa/hsoa-library-auth';
+import {
+  extractBuyerAndTransaction,
+  hash,
+  unhash,
+  withMicroserviceErrorHandling,
+} from '@hsoa/hsoa-library-commons';
+import { ConfigService } from '@hsoa/hsoa-library-config';
+import {
   BadRequestException,
   ConflictException,
+  Injectable,
+  Logger,
 } from '@nestjs/common';
-import { ConfigService } from '@hsoa/hsoa-library-config';
-import { CreateAgreementRequest } from './models/input/create-agreement.request';
-import { CreateBuyerRequest } from './models/input/create-buyer.request';
-import { CreateCoBuyerRequest } from './models/input/create-cobuyer.request';
-import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
-import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
+import {
+  DocusignService,
+  SignerTabs,
+} from '../esign/services/docusign.service';
 import {
   AGENT_TAB_LABELS,
   BUYER_TAB_LABELS,
   COBUYER_TAB_LABELS,
 } from './constants/docusign-tab-labels';
-import {
-  CreateAgreementResponse,
-  BuyerSummary,
-} from './models/output/create.agreement.response';
-import { GetAgreementsResponse } from './models/output/get.agreements.response';
-import { GetAgreementResponse } from './models/output/get.agreement.response';
-import {
-  unhash,
-  extractBuyerAndTransaction,
-  withMicroserviceErrorHandling,
-  hash,
-} from '@hsoa/hsoa-library-commons';
-import {
-  BrokerageTransactionClient,
-  PartyClient,
-  GetBrokerageTransactionResponse,
-  GetBrokerageTransactionsResponse,
-  GetPartiesResponse,
-  PartyType,
-  Party as BrokerageParty,
-  BrokerageTransaction,
-  CreateBrokerageTransactionRequest,
-  CreatePartyRequest,
-  TransactionStatus,
-} from '@hsoa/hsoa-api-brokerage';
-import {
-  EmailClient,
-  SendEmailTemplateRequest,
-  EmailRecipientModel,
-  SendEmailResponse,
-  EmailTemplate,
-} from '@hsoa/hsoa-api-messaging';
-import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
-import {
-  DocusignService,
-  SignerTabs,
-} from '../esign/services/docusign.service';
-import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import { BuyerSummary } from './models/buyer-summary.model';
+import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { CreateBuyerRequest } from './models/input/create-buyer.request';
+import { CreateCoBuyerRequest } from './models/input/create-cobuyer.request';
+import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
+import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
-import { AuthContextService } from '@hsoa/hsoa-library-auth';
-import {
-  BusinessType,
-  CreateDocumentResponse,
-  DocumentClient,
-  DocumentTemplateClient,
-  DocumentTypeClient,
-} from '@hsoa/hsoa-api-documents';
+import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import { GetAgreementResponse } from './models/output/get.agreement.response';
+import { GetAgreementsResponse } from './models/output/get.agreements.response';
+import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
 
 @Injectable()
 export class AgreementService {
-  private readonly logger = new Logger(AgreementService.name);
-  private readonly baaTemplateId: string;
-
   constructor(
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
@@ -80,239 +77,64 @@ export class AgreementService {
     private readonly documentClient: DocumentClient,
     private readonly documentTypeClient: DocumentTypeClient,
     private readonly documentTemplateClient: DocumentTemplateClient,
+    private readonly documentSignerClient: DocumentSignerClient,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
   }
 
+  private readonly logger = new Logger(AgreementService.name);
+  private readonly baaTemplateId: string;
+
   async create(
     request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
-    const user: User | undefined = this.authContextService.getUser();
+    const user = this.validateAgentProfile(this.authContextService.getUser());
 
-    if (!user) {
-      throw new BadRequestException(
-        'Current user not found in authentication context',
-      );
-    }
+    const { buyerRequest, coBuyerRequests } = this.buildPartyRequests(request);
 
-    if (!user.firstName || !user.lastName) {
-      throw new ConflictException(
-        'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
-      );
-    }
-
-    // Create the primary buyer party request
-    const buyerRequest = new CreatePartyRequest();
-    buyerRequest.firstName = request.buyer.firstName;
-    buyerRequest.lastName = request.buyer.lastName;
-    buyerRequest.email = request.buyer.email;
-    buyerRequest.phone = request.buyer.phone;
-    buyerRequest.address = request.buyer.address;
-    buyerRequest.partyType = PartyType.BUYER;
-
-    // Create party requests for all co-buyers
-    const coBuyerRequests: CreatePartyRequest[] = (
-      request.buyer.coBuyers || []
-    ).map((coBuyer) => {
-      const coBuyerRequest = new CreatePartyRequest();
-      coBuyerRequest.firstName = coBuyer.firstName;
-      coBuyerRequest.lastName = coBuyer.lastName;
-      coBuyerRequest.email = coBuyer.email;
-      coBuyerRequest.phone = coBuyer.phone;
-      coBuyerRequest.address = coBuyer.address;
-      coBuyerRequest.partyType = PartyType.COBUYER;
-      return coBuyerRequest;
-    });
-
-    const createTransactionRequest: CreateBrokerageTransactionRequest =
-      new CreateBrokerageTransactionRequest();
-
-    // this is the user ID to fetch the agent in the transaction service
-    createTransactionRequest.agentId = user.id;
-
-    // Combine buyer and co-buyers into parties array
-    createTransactionRequest.parties = [buyerRequest, ...coBuyerRequests];
-
-    createTransactionRequest.commission = request.commission;
-    createTransactionRequest.startDate = request.startDate;
-    createTransactionRequest.endDate = request.endDate;
-    createTransactionRequest.state = request.state;
-
-    const response = await this.transactionClient.create(
-      createTransactionRequest,
+    const transactionId = await this.createBrokerageTransaction(
+      user,
+      buyerRequest,
+      coBuyerRequests,
+      request,
     );
 
-    if (!response || !response.id) {
-      throw new BadRequestException('Could not create Agreement');
-    }
+    const parties = await this.fetchTransactionParties(transactionId);
 
-    // Fetch the created transaction with all its relationships
-    const transactionResponse =
-      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
-        () => this.transactionClient.findOne(response.id),
-        `Transaction with ID ${response.id} not found`,
-      );
-
-    const transactionId = transactionResponse.transaction.id;
-
-    // Get all parties for this transaction to get their IDs
-    const partiesResponse =
-      await withMicroserviceErrorHandling<GetPartiesResponse>(
-        () => this.partyClient.findByTransactionId(transactionId),
-        `Parties for transaction ${transactionId} not found`,
-      );
-
-    // Find the primary buyer party
-    const primaryBuyerParty = partiesResponse.parties.find(
-      (p) => p.partyType === PartyType.BUYER,
+    const buyers = this.buildBuyerSummaries(
+      parties.primaryBuyerParty,
+      parties.coBuyerParties,
+      request,
+      transactionId,
     );
 
-    // Find all co-buyer parties
-    const coBuyerParties = partiesResponse.parties.filter(
-      (p) => p.partyType === PartyType.COBUYER,
+    const { envelopeId, documents } = await this.createEnvelopeForTransaction(
+      user,
+      request,
+      parties.primaryBuyerParty,
+      parties.coBuyerParties,
+      transactionId,
     );
 
-    // Build BuyerSummary for primary buyer
-    const buyers: BuyerSummary[] = [];
-
-    if (primaryBuyerParty) {
-      const primaryBuyer = new BuyerSummary();
-      primaryBuyer.partyId = primaryBuyerParty.id;
-      primaryBuyer.email = request.buyer.email;
-      primaryBuyer.phone = request.buyer.phone;
-      primaryBuyer.firstName = request.buyer.firstName;
-      primaryBuyer.lastName = request.buyer.lastName;
-      primaryBuyer.isPrimary = true;
-      primaryBuyer.hashedId = hash(
-        `buyerId:${primaryBuyerParty.userId}+transactionId:${transactionId}`,
-      );
-      buyers.push(primaryBuyer);
-    }
-
-    // Build BuyerSummary for each co-buyer
-    // We assume co-buyers are created in the same order as the request
-    const coBuyers = request.buyer.coBuyers || [];
-    for (let i = 0; i < coBuyers.length; i++) {
-      const coBuyerData = coBuyers[i];
-      const partyForCoBuyer = coBuyerParties[i];
-
-      if (partyForCoBuyer) {
-        const coBuyerSummary = new BuyerSummary();
-        coBuyerSummary.partyId = partyForCoBuyer.id;
-        coBuyerSummary.email = coBuyerData.email;
-        coBuyerSummary.phone = coBuyerData.phone;
-        coBuyerSummary.firstName = coBuyerData.firstName;
-        coBuyerSummary.lastName = coBuyerData.lastName;
-        coBuyerSummary.isPrimary = false;
-        coBuyerSummary.hashedId = hash(
-          `buyerId:${partyForCoBuyer.userId}+transactionId:${transactionId}`,
-        );
-        buyers.push(coBuyerSummary);
-      }
-    }
-
-    // Create DocuSign envelope for this transaction (1:1 relationship)
-    // The envelope is created in 'created' (draft) status, not sent
-    let envelopeId: string | undefined;
-    let documents: { documentId: string; name: string; pageCount: number }[] =
-      [];
-
-    try {
-      const primaryBuyerName =
-        `${request.buyer.firstName} ${request.buyer.lastName}`.trim();
-      const agentName = `${user.firstName} ${user.lastName}`.trim();
-      const agentEmail = user.email;
-
-      this.logger.log(
-        `[CreateAgreement] Creating DocuSign envelope with Agent: ${agentEmail}, Buyer: ${request.buyer.email}`,
-      );
-
-      // Build tabs for each role
-      const agentTabs = this.buildAgentTabs(user, request);
-      const buyerTabs = this.buildBuyerTabs(request.buyer);
-      const coBuyers = request.buyer.coBuyers || [];
-      const coBuyerTabs: SignerTabs =
-        coBuyers.length > 0 ? this.buildCoBuyerTabs(coBuyers[0]) : {};
-
-      // Build signers array - Agent and all buyers
-      const signers = [
-        {
-          email: agentEmail,
-          name: agentName,
-          roleName: 'Agent', // Must match template role name
-          clientUserId: `agent-${user.id}`,
-          tabs: agentTabs,
-        },
-        {
-          email: request.buyer.email,
-          name: primaryBuyerName,
-          roleName: 'Buyer 1', // Must match template role name
-          clientUserId: `buyer-${primaryBuyerParty?.userId || 'unknown'}`,
-          tabs: buyerTabs,
-        },
-      ];
-
-      // Add co-buyers if present (Buyer 2, Buyer 3, etc.)
-      coBuyers.forEach((coBuyer, index) => {
-        const coBuyerName = `${coBuyer.firstName} ${coBuyer.lastName}`.trim();
-        const coBuyerParty = coBuyerParties[index];
-        signers.push({
-          email: coBuyer.email,
-          name: coBuyerName,
-          roleName: `Buyer ${index + 2}`, // Buyer 2, Buyer 3, etc.
-          clientUserId: `buyer-${coBuyerParty?.userId || `cobuyer-${index}`}`,
-          tabs: index === 0 ? coBuyerTabs : {}, // Only first co-buyer has tabs
-        });
-      });
-
-      envelopeId = await this.docusignService.createDraftEnvelope({
-        templateId: this.baaTemplateId,
-        signers,
-      });
-
-      this.logger.log(`[CreateAgreement] Envelope created: ${envelopeId}`);
-
-      this.logger.log(`Updating Transaction with Envelop ID ${envelopeId}`);
-      await withMicroserviceErrorHandling<void>(
-        () =>
-          this.transactionClient.update(transactionId, {
-            envelopeId: envelopeId,
-          }),
-        `Unable to update transaction with transactionId ${transactionId}`,
-      );
-
-      // Fetch document metadata from the envelope
-      // TODO remove this??
-      this.logger.log(`[CreateAgreement] Fetching document metadata...`);
-      documents = await this.docusignService.listDocuments(envelopeId);
-
-      this.logger.log(
-        `[CreateAgreement] Created DocuSign envelope ${envelopeId} with ${documents.length} document(s) for transaction ${transactionId}`,
-      );
-    } catch (error) {
-      // Log but don't fail - envelope can be created later if needed
-      this.logger.error(
-        `[CreateAgreement] Failed to create DocuSign envelope for transaction ${transactionId}: ${error.message}`,
-      );
-      this.logger.error(`[CreateAgreement] Stack: ${error.stack}`);
-    }
-
-    // Convert to CreateAgreementResponse
-    const createAgreementResponse = new CreateAgreementResponse();
-    createAgreementResponse.transactionId = transactionId;
-    createAgreementResponse.buyers = buyers;
-    createAgreementResponse.envelopeId = envelopeId;
-    createAgreementResponse.documents = documents;
+    await this.createDocumentAndSigners(
+      envelopeId,
+      transactionId,
+      parties.allParties,
+      buyers,
+      user,
+    );
 
     this.logger.log(
       `[CreateAgreement] Created agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
     );
 
-    // Note: Email notification is now sent separately via POST /send-links
-    // when the user explicitly chooses to send the agreement
-
-    return createAgreementResponse;
+    return {
+      transactionId,
+      buyers,
+      envelopeId,
+      documents,
+    };
   }
 
   async findAll(): Promise<GetAgreementsResponse> {
@@ -350,10 +172,7 @@ export class AgreementService {
       }
     }
 
-    const response = new GetAgreementsResponse();
-    response.agreements = agreements;
-
-    return response;
+    return { agreements };
   }
 
   async findOne(id: string): Promise<GetAgreementResponse> {
@@ -393,11 +212,11 @@ export class AgreementService {
 
     // Find the party whose userId matches the buyerId from the hash
     // This works for both primary buyers (BUYER) and co-buyers (COBUYER)
-    const buyerParty: BrokerageParty | undefined = partiesResponse.parties.find(
+    const buyerParty: Party | undefined = partiesResponse.parties.find(
       (p) => p.userId === buyerId,
     );
 
-    const agentParty: BrokerageParty | undefined = partiesResponse.parties.find(
+    const agentParty: Party | undefined = partiesResponse.parties.find(
       (p) => p.partyType === PartyType.BUYER_AGENT,
     );
 
@@ -512,28 +331,21 @@ export class AgreementService {
       `[SendLink] Agent: ${agreement.agent.firstName} ${agreement.agent.lastName} (${agreement.agent.email})`,
     );
 
-    const recipient = new EmailRecipientModel();
-    recipient.firstName = agreement.buyer.firstName;
-    recipient.lastName = agreement.buyer.lastName;
-    recipient.emailAddress = agreement.buyer.email;
-    recipient.partyId = agreement.buyer.id;
+    const recipient: EmailRecipientModel = {
+      firstName: agreement.buyer.firstName,
+      lastName: agreement.buyer.lastName,
+      emailAddress: agreement.buyer.email,
+      partyId: agreement.buyer.id,
+    };
 
-    const sender = new EmailRecipientModel();
-    sender.firstName = agreement.agent.firstName;
-    sender.lastName = agreement.agent.lastName;
-    sender.emailAddress = agreement.agent.email;
+    const sender: EmailRecipientModel = {
+      firstName: agreement.agent.firstName,
+      lastName: agreement.agent.lastName,
+      emailAddress: agreement.agent.email,
+    };
 
     const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
     this.logger.log(`[SendLink] Buyer app URL: ${buyerAppUrl}`);
-
-    const sendEmailRequest = new SendEmailTemplateRequest();
-    sendEmailRequest.recipient = recipient;
-    sendEmailRequest.sender = sender;
-    sendEmailRequest.template = EmailTemplate.BUYER_ARRIVE_APP_LINK;
-    sendEmailRequest.data = {
-      url: buyerAppUrl,
-    };
-
     this.logger.log(`[SendLink] Sending email via SendGrid...`);
     this.logger.log(
       `[SendLink] Template: ${EmailTemplate.BUYER_ARRIVE_APP_LINK}`,
@@ -542,8 +354,14 @@ export class AgreementService {
     this.logger.log(`[SendLink] From: ${sender.emailAddress}`);
 
     try {
-      const res: SendEmailResponse =
-        await this.emailClient.sendEmailTemplate(sendEmailRequest);
+      const res: SendEmailResponse = await this.emailClient.sendEmailTemplate({
+        recipient,
+        sender,
+        template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
+        data: {
+          url: buyerAppUrl,
+        },
+      });
       this.logger.log(
         `[SendLink] Email sent successfully! Response: ${JSON.stringify(res)}`,
       );
@@ -592,16 +410,17 @@ export class AgreementService {
       `Agent user with ID ${agentParty.userId} not found`,
     );
 
-    const sender = new EmailRecipientModel();
     if (!agentUser.user.firstName || !agentUser.user.lastName) {
       throw new ConflictException(
         'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
       );
     }
 
-    sender.firstName = agentUser.user.firstName;
-    sender.lastName = agentUser.user.lastName;
-    sender.emailAddress = agentUser.user.email || '';
+    const sender: EmailRecipientModel = {
+      firstName: agentUser.user.firstName,
+      lastName: agentUser.user.lastName,
+      emailAddress: agentUser.user.email || '',
+    };
 
     // Track delivery results
     const failures: Array<{ partyId: string; email: string; error: string }> =
@@ -644,18 +463,11 @@ export class AgreementService {
 
       // Send email if requested
       if (delivery.sendEmail) {
-        const recipient = new EmailRecipientModel();
-        recipient.firstName = buyerUser.user.firstName || '';
-        recipient.lastName = buyerUser.user.lastName || '';
-        recipient.emailAddress = buyerUser.user.email || '';
-        recipient.partyId = buyerParty.id;
-
-        const sendEmailRequest = new SendEmailTemplateRequest();
-        sendEmailRequest.recipient = recipient;
-        sendEmailRequest.sender = sender;
-        sendEmailRequest.template = EmailTemplate.BUYER_ARRIVE_APP_LINK;
-        sendEmailRequest.data = {
-          url: buyerAppUrl,
+        const recipient: EmailRecipientModel = {
+          firstName: buyerUser.user.firstName || '',
+          lastName: buyerUser.user.lastName || '',
+          emailAddress: buyerUser.user.email || '',
+          partyId: buyerParty.id,
         };
 
         this.logger.log(
@@ -667,7 +479,14 @@ export class AgreementService {
             `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendEmailTemplate`,
           );
           const res: SendEmailResponse =
-            await this.emailClient.sendEmailTemplate(sendEmailRequest);
+            await this.emailClient.sendEmailTemplate({
+              recipient,
+              sender,
+              template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
+              data: {
+                url: buyerAppUrl,
+              },
+            });
           this.logger.log(
             `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - success. Response: ${JSON.stringify(res)}`,
           );
@@ -712,58 +531,6 @@ export class AgreementService {
 
     this.logger.log(
       `[SendLinks] Completed sendLinks successfully for transaction ${transactionId}`,
-    );
-  }
-
-  private async buildAgreementFromTransaction(
-    transaction: BrokerageTransaction,
-  ): Promise<GetAgreementResponse> {
-    // Get parties for this transaction
-    const partiesResponse =
-      await withMicroserviceErrorHandling<GetPartiesResponse>(
-        () => this.partyClient.findByTransactionId(transaction.id),
-        `Parties for transaction ${transaction.id} not found`,
-      );
-
-    // Find buyer and agent parties
-    const buyerParty: BrokerageParty | undefined = partiesResponse.parties.find(
-      (p) => p.partyType === PartyType.BUYER,
-    );
-
-    const agentParty: BrokerageParty | undefined = partiesResponse.parties.find(
-      (p) => p.partyType === PartyType.BUYER_AGENT,
-    );
-
-    if (!buyerParty) {
-      throw new BadRequestException(
-        `Buyer party not found for transaction ${transaction.id}`,
-      );
-    }
-
-    if (!agentParty) {
-      throw new BadRequestException(
-        `Buyer agent not found for transaction ${transaction.id}`,
-      );
-    }
-
-    // Get user details for buyer and agent
-    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(buyerParty.userId!),
-      `User with ID ${buyerParty.userId} not found`,
-    );
-
-    const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(agentParty.userId!),
-      `User with ID ${agentParty.userId} not found`,
-    );
-
-    // Convert to agreement response
-    return convertToAgreementResponse(
-      transaction,
-      buyerUser.user,
-      buyerParty.userId!,
-      agentUser.user,
-      agentParty.id,
     );
   }
 
@@ -839,7 +606,6 @@ export class AgreementService {
   async initiateAgentSigning(
     agreementId: string,
     returnUrl: string,
-    documentTypeCode: string,
     origin?: string,
   ): Promise<DocusignSessionResponse> {
     const user: User | undefined = this.authContextService.getUser();
@@ -884,16 +650,6 @@ export class AgreementService {
       `[InitiateAgentSigning] Using existing envelope ${envelopeId} for transaction ${transactionId}`,
     );
 
-    // Get the document type - will throw NotFoundException if not found or not esign enabled
-    const documentType =
-      await this.documentTypeClient.findByDocumentTypeCode(documentTypeCode);
-
-    // Get the template - will throw NotFoundException if not found
-    const documentTemplate =
-      await this.documentTemplateClient.findByDocumentTypeCode(
-        documentTypeCode,
-      );
-
     // Create signing session using EXISTING envelope (not a new one)
     const signingSession =
       await this.docusignService.createSigningSessionForEnvelope({
@@ -904,25 +660,6 @@ export class AgreementService {
         returnUrl,
         origin,
       });
-
-    await withMicroserviceErrorHandling<CreateDocumentResponse>(
-      () =>
-        this.documentClient.create({
-          documentName: documentType.documentType.documentTypeName,
-          documentTypeId: documentType.documentType.id,
-          documentTemplateId: documentTemplate.documentTemplate.id,
-          businessType: BusinessType.BROKERAGE,
-          businessTransactionId: transactionId,
-          status: 'CREATED',
-          docDataJson: JSON.stringify({
-            envelopeId,
-            agreementId,
-          }),
-          hidden: false,
-          createdBy: user.id,
-        }),
-      `Error creating Document for transaction ID ${transactionId}`,
-    );
 
     return {
       signingUrl: signingSession.signingUrl,
@@ -948,6 +685,545 @@ export class AgreementService {
   async getEnvelopeDocument(envelopeId: string): Promise<Buffer> {
     this.logger.log(`Getting PDF for envelope: ${envelopeId}`);
     return this.docusignService.getDocument(envelopeId);
+  }
+
+  async submitMortgageQuestionnaire(
+    hash: string,
+    request: SubmitMortgageQuestionnaireRequest,
+  ): Promise<SubmitMortgageQuestionnaireResponse> {
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Processing submission for hash: ${hash}`,
+    );
+
+    const decoded = unhash(hash);
+    const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
+    );
+
+    // Validate that the transaction exists
+    const transactionResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(transactionId),
+        `Transaction with ID ${transactionId} not found`,
+      );
+
+    const transaction = transactionResponse.transaction;
+
+    if (!transaction.envelopeId) {
+      throw new BadRequestException(
+        'Transaction has not been signed yet. Complete signing before submitting the mortgage questionnaire.',
+      );
+    }
+
+    if (transaction.mortgageAddendum) {
+      throw new BadRequestException(
+        'Mortgage questionnaire has already been submitted for this transaction.',
+      );
+    }
+
+    const willFinance = request.willFinance ?? true;
+
+    const isPhmReferralEligible: boolean =
+      willFinance &&
+      (!request.hasExistingMortgageCompany ||
+        !!request.interestedInLowerPayment);
+
+    const mortgageAddendum = {
+      willFinance,
+      hasExistingMortgageCompany: request.hasExistingMortgageCompany ?? null,
+      interestedInLowerPayment: request.interestedInLowerPayment ?? null,
+      isPhmReferralEligible,
+      submittedAt: new Date().toISOString(),
+    };
+
+    const isTransactionComplete = true;
+
+    await this.transactionClient.update(transactionId, {
+      mortgageAddendum,
+      status: isTransactionComplete
+        ? TransactionStatus.COMPLETE
+        : transaction.status || undefined,
+    });
+
+    if (isTransactionComplete) {
+      this.logger.log(
+        `[SubmitMortgageQuestionnaire] Transaction ${transactionId} marked as COMPLETE`,
+      );
+    }
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
+    );
+
+    return {
+      message: 'Mortgage questionnaire submitted successfully',
+      transactionId,
+      isTransactionComplete,
+      isPhmReferralEligible,
+    };
+  }
+
+  /**
+   * Validates that the agent profile is complete
+   * @throws BadRequestException if user not found
+   * @throws ConflictException if profile incomplete
+   */
+  private validateAgentProfile(user: User | undefined): User {
+    if (!user) {
+      throw new BadRequestException(
+        'Current user not found in authentication context',
+      );
+    }
+
+    if (!user.firstName || !user.lastName) {
+      throw new ConflictException(
+        'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
+      );
+    }
+
+    return user;
+  }
+
+  /**
+   * Builds party requests for buyer and co-buyers
+   */
+  private buildPartyRequests(request: CreateAgreementRequest): {
+    buyerRequest: CreatePartyRequest;
+    coBuyerRequests: CreatePartyRequest[];
+  } {
+    const buyerRequest: CreatePartyRequest = {
+      firstName: request.buyer.firstName,
+      lastName: request.buyer.lastName,
+      email: request.buyer.email,
+      phone: request.buyer.phone,
+      address: request.buyer.address,
+      partyType: PartyType.BUYER,
+    };
+
+    const coBuyerRequests: CreatePartyRequest[] = (
+      request.buyer.coBuyers || []
+    ).map((coBuyer) => ({
+      firstName: coBuyer.firstName,
+      lastName: coBuyer.lastName,
+      email: coBuyer.email,
+      phone: coBuyer.phone,
+      address: coBuyer.address,
+      partyType: PartyType.COBUYER,
+    }));
+
+    return { buyerRequest, coBuyerRequests };
+  }
+
+  /**
+   * Creates the brokerage transaction with all parties
+   * @returns transaction ID
+   */
+  private async createBrokerageTransaction(
+    user: User,
+    buyerRequest: CreatePartyRequest,
+    coBuyerRequests: CreatePartyRequest[],
+    request: CreateAgreementRequest,
+  ): Promise<string> {
+    const response = await this.transactionClient.create({
+      agentId: user.id,
+      parties: [buyerRequest, ...coBuyerRequests],
+      commission: request.commission,
+      startDate: request.startDate,
+      endDate: request.endDate,
+      state: request.state,
+      data: '',
+    });
+
+    if (!response || !response.id) {
+      throw new BadRequestException('Could not create Agreement');
+    }
+
+    const transactionResponse =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(response.id),
+        `Transaction with ID ${response.id} not found`,
+      );
+
+    return transactionResponse.transaction.id;
+  }
+
+  /**
+   * Fetches and organizes all parties for the transaction
+   */
+  private async fetchTransactionParties(transactionId: string): Promise<{
+    primaryBuyerParty: Party | undefined;
+    coBuyerParties: Party[];
+    allParties: Party[];
+  }> {
+    const partiesResponse =
+      await withMicroserviceErrorHandling<GetPartiesResponse>(
+        () => this.partyClient.findByTransactionId(transactionId),
+        `Parties for transaction ${transactionId} not found`,
+      );
+
+    const primaryBuyerParty = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+
+    const coBuyerParties = partiesResponse.parties.filter(
+      (p) => p.partyType === PartyType.COBUYER,
+    );
+
+    return {
+      primaryBuyerParty,
+      coBuyerParties,
+      allParties: partiesResponse.parties,
+    };
+  }
+
+  /**
+   * Builds buyer summaries with hashed IDs for all buyers
+   */
+  private buildBuyerSummaries(
+    primaryBuyerParty: Party | undefined,
+    coBuyerParties: Party[],
+    request: CreateAgreementRequest,
+    transactionId: string,
+  ): BuyerSummary[] {
+    const buyers: BuyerSummary[] = [];
+
+    if (primaryBuyerParty) {
+      buyers.push({
+        partyId: primaryBuyerParty.id,
+        email: request.buyer.email,
+        phone: request.buyer.phone,
+        firstName: request.buyer.firstName,
+        lastName: request.buyer.lastName,
+        isPrimary: true,
+        hashedId: hash(
+          `buyerId:${primaryBuyerParty.userId}+transactionId:${transactionId}`,
+        ),
+      });
+    }
+
+    const coBuyers = request.buyer.coBuyers || [];
+    for (let i = 0; i < coBuyers.length; i++) {
+      const coBuyerData = coBuyers[i];
+      const partyForCoBuyer = coBuyerParties[i];
+
+      if (partyForCoBuyer) {
+        buyers.push({
+          partyId: partyForCoBuyer.id,
+          email: coBuyerData.email,
+          phone: coBuyerData.phone,
+          firstName: coBuyerData.firstName,
+          lastName: coBuyerData.lastName,
+          isPrimary: false,
+          hashedId: hash(
+            `buyerId:${partyForCoBuyer.userId}+transactionId:${transactionId}`,
+          ),
+        });
+      }
+    }
+
+    return buyers;
+  }
+
+  /**
+   * Creates DocuSign envelope with all signers
+   * @returns envelope ID and document metadata
+   */
+  private async createEnvelopeForTransaction(
+    user: User,
+    request: CreateAgreementRequest,
+    primaryBuyerParty: Party | undefined,
+    coBuyerParties: Party[],
+    transactionId: string,
+  ): Promise<{
+    envelopeId: string | undefined;
+    documents: { documentId: string; name: string; pageCount: number }[];
+  }> {
+    let envelopeId: string | undefined;
+    let documents: { documentId: string; name: string; pageCount: number }[] =
+      [];
+
+    try {
+      const primaryBuyerName =
+        `${request.buyer.firstName} ${request.buyer.lastName}`.trim();
+      const agentName = `${user.firstName} ${user.lastName}`.trim();
+      const agentEmail = user.email;
+
+      this.logger.log(
+        `[CreateAgreement] Creating DocuSign envelope with Agent: ${agentEmail}, Buyer: ${request.buyer.email}`,
+      );
+
+      const agentTabs = this.buildAgentTabs(user, request);
+      const buyerTabs = this.buildBuyerTabs(request.buyer);
+      const coBuyers = request.buyer.coBuyers || [];
+      const coBuyerTabs: SignerTabs =
+        coBuyers.length > 0 ? this.buildCoBuyerTabs(coBuyers[0]) : {};
+
+      const signers = [
+        {
+          email: agentEmail,
+          name: agentName,
+          roleName: 'Agent',
+          clientUserId: `agent-${user.id}`,
+          tabs: agentTabs,
+        },
+        {
+          email: request.buyer.email,
+          name: primaryBuyerName,
+          roleName: 'Buyer 1',
+          clientUserId: `buyer-${primaryBuyerParty?.userId || 'unknown'}`,
+          tabs: buyerTabs,
+        },
+      ];
+
+      coBuyers.forEach((coBuyer, index) => {
+        const coBuyerName = `${coBuyer.firstName} ${coBuyer.lastName}`.trim();
+        const coBuyerParty = coBuyerParties[index];
+        signers.push({
+          email: coBuyer.email,
+          name: coBuyerName,
+          roleName: `Buyer ${index + 2}`,
+          clientUserId: `buyer-${coBuyerParty?.userId || `cobuyer-${index}`}`,
+          tabs: index === 0 ? coBuyerTabs : {},
+        });
+      });
+
+      envelopeId = await this.docusignService.createDraftEnvelope({
+        templateId: this.baaTemplateId,
+        signers,
+      });
+
+      this.logger.log(`[CreateAgreement] Envelope created: ${envelopeId}`);
+
+      this.logger.log(`Updating Transaction with Envelop ID ${envelopeId}`);
+      await withMicroserviceErrorHandling<void>(
+        () =>
+          this.transactionClient.update(transactionId, {
+            envelopeId: envelopeId,
+          }),
+        `Unable to update transaction with transactionId ${transactionId}`,
+      );
+
+      this.logger.log(`[CreateAgreement] Fetching document metadata...`);
+      documents = await this.docusignService.listDocuments(envelopeId);
+
+      this.logger.log(
+        `[CreateAgreement] Created DocuSign envelope ${envelopeId} with ${documents.length} document(s) for transaction ${transactionId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `[CreateAgreement] Failed to create DocuSign envelope for transaction ${transactionId}: ${error.message}`,
+      );
+      this.logger.error(`[CreateAgreement] Stack: ${error.stack}`);
+    }
+
+    return { envelopeId, documents };
+  }
+
+  /**
+   * Creates document record and document signers for all parties
+   */
+  private async createDocumentAndSigners(
+    envelopeId: string | undefined,
+    transactionId: string,
+    allParties: Party[],
+    buyers: BuyerSummary[],
+    user: User,
+  ): Promise<void> {
+    if (!envelopeId) {
+      this.logger.warn(
+        `[CreateAgreement] Skipping document creation - no envelope ID for transaction ${transactionId}`,
+      );
+      return;
+    }
+
+    try {
+      this.logger.log(
+        `[CreateDocumentAndSigners] Step 1: Fetching document type for transaction ${transactionId}`,
+      );
+      const documentType = await this.documentTypeClient.findByDocumentTypeCode(
+        DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
+      );
+      this.logger.log(
+        `[CreateDocumentAndSigners] Document type found: ${documentType.documentType.id}`,
+      );
+
+      this.logger.log(
+        `[CreateDocumentAndSigners] Step 2: Fetching document template`,
+      );
+      const documentTemplate =
+        await this.documentTemplateClient.findByDocumentTypeCode(
+          DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
+        );
+      this.logger.log(
+        `[CreateDocumentAndSigners] Document template found: ${documentTemplate.documentTemplate.id}`,
+      );
+
+      this.logger.log(
+        `[CreateDocumentAndSigners] Step 3: Creating document record`,
+      );
+      const createDocumentResponse: CreateDocumentResponse =
+        await withMicroserviceErrorHandling<CreateDocumentResponse>(
+          () =>
+            this.documentClient.create({
+              documentName: documentType.documentType.documentTypeName,
+              documentTypeId: documentType.documentType.id,
+              documentTemplateId: documentTemplate.documentTemplate.id,
+              businessType: BusinessType.BROKERAGE,
+              businessTransactionId: transactionId,
+              status: 'CREATED',
+              docDataJson: JSON.stringify({
+                envelopeId,
+                agreementId: transactionId,
+              }),
+              hidden: false,
+              createdBy: user.id,
+            }),
+          `Error creating Document for transaction ID ${transactionId}`,
+        );
+      this.logger.log(
+        `[CreateDocumentAndSigners] Document created: ${createDocumentResponse.id}`,
+      );
+
+      this.logger.log(
+        `[CreateDocumentAndSigners] Step 4: Finding buyer agent party`,
+      );
+      const buyerAgent = allParties.find(
+        (p) => p.partyType === PartyType.BUYER_AGENT,
+      );
+
+      if (!buyerAgent) {
+        throw new BadRequestException(
+          `Buyer agent not found for transaction ${transactionId}`,
+        );
+      }
+      this.logger.log(
+        `[CreateDocumentAndSigners] Buyer agent found: ${buyerAgent.id}`,
+      );
+
+      let signerOrder = 1;
+
+      this.logger.log(
+        `[CreateDocumentAndSigners] Step 5: Creating agent document signer`,
+      );
+      await withMicroserviceErrorHandling<CreateDocumentSignerResponse>(
+        () =>
+          this.documentSignerClient.create({
+            documentId: createDocumentResponse.id,
+            partyId: buyerAgent.id,
+            signerName: `${user.firstName} ${user.lastName}`,
+            signerEmail: user.email,
+            signerPhone: user.phone ?? '',
+            signerRole: SignerRole.BUYER_AGENT,
+            signerOrder: signerOrder++,
+            createdBy: user.id,
+          }),
+        `Error creating Document Signer for transaction ID ${transactionId}`,
+      );
+      this.logger.log(
+        `[CreateDocumentAndSigners] Agent document signer created successfully`,
+      );
+
+      this.logger.log(
+        `[CreateDocumentAndSigners] Step 6: Creating ${buyers.length} buyer document signer(s)`,
+      );
+      const results = await Promise.allSettled(
+        buyers.map((b: BuyerSummary) =>
+          withMicroserviceErrorHandling<CreateDocumentSignerResponse>(
+            () =>
+              this.documentSignerClient.create({
+                documentId: createDocumentResponse.id,
+                partyId: b.partyId,
+                signerOrder: signerOrder++,
+                signerName: `${b.firstName} ${b.lastName}`,
+                signerEmail: b.email,
+                signerPhone: b.phone ?? '',
+                signerRole: b.isPrimary ? SignerRole.BUYER : SignerRole.COBUYER,
+                createdBy: user.id,
+              }),
+            `Error creating Document Signer for transaction ID ${transactionId}`,
+          ),
+        ),
+      );
+      this.logger.log(
+        `[CreateDocumentAndSigners] Buyer document signers creation complete`,
+      );
+
+      const failures = results.filter((r) => r.status === 'rejected');
+      if (failures.length > 0) {
+        this.logger.warn(
+          `${failures.length} document signers failed to create`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `[CreateAgreement] Failed to create document and signers for transaction ${transactionId}`,
+      );
+      this.logger.error(`Error message: ${error.message}`);
+      this.logger.error(`Error stack: ${error.stack}`);
+      this.logger.error(`Full error object: ${JSON.stringify(error, null, 2)}`);
+
+      // Log response details if this is an HTTP error
+      if (error.response) {
+        this.logger.error(`Response status: ${error.response.status}`);
+        this.logger.error(
+          `Response data: ${JSON.stringify(error.response.data, null, 2)}`,
+        );
+      }
+    }
+  }
+
+  private async buildAgreementFromTransaction(
+    transaction: BrokerageTransaction,
+  ): Promise<GetAgreementResponse> {
+    // Get parties for this transaction
+    const partiesResponse =
+      await withMicroserviceErrorHandling<GetPartiesResponse>(
+        () => this.partyClient.findByTransactionId(transaction.id),
+        `Parties for transaction ${transaction.id} not found`,
+      );
+
+    // Find buyer and agent parties
+    const buyerParty: Party | undefined = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+
+    const agentParty: Party | undefined = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER_AGENT,
+    );
+
+    if (!buyerParty) {
+      throw new BadRequestException(
+        `Buyer party not found for transaction ${transaction.id}`,
+      );
+    }
+
+    if (!agentParty) {
+      throw new BadRequestException(
+        `Buyer agent not found for transaction ${transaction.id}`,
+      );
+    }
+
+    // Get user details for buyer and agent
+    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(buyerParty.userId!),
+      `User with ID ${buyerParty.userId} not found`,
+    );
+
+    const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(agentParty.userId!),
+      `User with ID ${agentParty.userId} not found`,
+    );
+
+    // Convert to agreement response
+    return convertToAgreementResponse(
+      transaction,
+      buyerUser.user,
+      buyerParty.userId!,
+      agentUser.user,
+      agentParty.id,
+    );
   }
 
   /**
@@ -1098,83 +1374,5 @@ export class AgreementService {
     this.logger.log(`[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`);
 
     return tabs;
-  }
-
-  async submitMortgageQuestionnaire(
-    hash: string,
-    request: SubmitMortgageQuestionnaireRequest,
-  ): Promise<SubmitMortgageQuestionnaireResponse> {
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Processing submission for hash: ${hash}`,
-    );
-
-    const decoded = unhash(hash);
-    const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
-
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
-    );
-
-    // Validate that the transaction exists
-    const transactionResponse =
-      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
-        () => this.transactionClient.findOne(transactionId),
-        `Transaction with ID ${transactionId} not found`,
-      );
-
-    const transaction = transactionResponse.transaction;
-
-    if (!transaction.envelopeId) {
-      throw new BadRequestException(
-        'Transaction has not been signed yet. Complete signing before submitting the mortgage questionnaire.',
-      );
-    }
-
-    if (transaction.mortgageAddendum) {
-      throw new BadRequestException(
-        'Mortgage questionnaire has already been submitted for this transaction.',
-      );
-    }
-
-    const willFinance = request.willFinance ?? true;
-
-    const isPhmReferralEligible: boolean =
-      willFinance &&
-      (!request.hasExistingMortgageCompany ||
-        !!request.interestedInLowerPayment);
-
-    const mortgageAddendum = {
-      willFinance,
-      hasExistingMortgageCompany: request.hasExistingMortgageCompany ?? null,
-      interestedInLowerPayment: request.interestedInLowerPayment ?? null,
-      isPhmReferralEligible,
-      submittedAt: new Date().toISOString(),
-    };
-
-    const isTransactionComplete = true;
-
-    await this.transactionClient.update(transactionId, {
-      mortgageAddendum,
-      status: isTransactionComplete
-        ? TransactionStatus.COMPLETE
-        : transaction.status || undefined,
-    });
-
-    if (isTransactionComplete) {
-      this.logger.log(
-        `[SubmitMortgageQuestionnaire] Transaction ${transactionId} marked as COMPLETE`,
-      );
-    }
-
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
-    );
-
-    return {
-      message: 'Mortgage questionnaire submitted successfully',
-      transactionId,
-      isTransactionComplete,
-      isPhmReferralEligible,
-    };
   }
 }

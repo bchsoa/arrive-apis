@@ -80,6 +80,13 @@ export class WebhookValidatorService {
    * @private
    */
   private computeSignature(payload: string): string {
+    this.logger.debug(`### Payload length: ${payload.length}`);
+    this.logger.debug(`### First 100: ${payload.substring(0, 100)}`);
+    this.logger.debug(
+      `### Last 100: ${payload.substring(payload.length - 100)}`,
+    );
+    this.logger.debug(`### Ends with newline: ${payload.endsWith('\n')}`);
+
     return crypto
       .createHmac('sha256', this.webhookSecret)
       .update(payload)

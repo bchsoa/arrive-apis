@@ -7,6 +7,7 @@ import {
   GetDocumentSignersResponse,
   GetDocumentSignerResponse,
 } from '@hsoa/hsoa-api-documents';
+import { DocumentEntity } from '../documents/entities/document.entity';
 import { DocumentSignerEntity } from './entities/document-signer.entity';
 import {
   convertDocumentSignerEntity,
@@ -17,19 +18,34 @@ import { BaseRepository } from '@hsoa/hsoa-library-commons';
 @Injectable()
 export class DocumentSignersService {
   private readonly signersRepo: BaseRepository<DocumentSignerEntity>;
+  private readonly documentsRepo: BaseRepository<DocumentEntity>;
 
   constructor(
     @InjectRepository(DocumentSignerEntity)
     documentSignerRepository: Repository<DocumentSignerEntity>,
+    @InjectRepository(DocumentEntity)
+    documentsRepository: Repository<DocumentEntity>,
   ) {
     this.signersRepo = new BaseRepository(documentSignerRepository);
+    this.documentsRepo = new BaseRepository(documentsRepository);
   }
 
   async create(
     request: CreateDocumentSignerRequest,
   ): Promise<CreateDocumentSignerResponse> {
+    const { documentId } = request;
+
+    const document = await this.documentsRepo.findOne({
+      where: { id: documentId },
+    });
+
+    if (!document) {
+      throw new NotFoundException(`Document with id ${documentId} not found`);
+    }
+
     const documentSigner = this.signersRepo.create({
       ...request,
+      document: document,
       isSigned: false,
       createdBy: request.createdBy || 'system',
     });
