@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AgreementService } from './agreement.service';
@@ -18,6 +19,7 @@ import {
 
 @Module({
   imports: [
+    HttpModule,
     ConfigModule,
     BrokerageApiModule,
     AuthApiModule,

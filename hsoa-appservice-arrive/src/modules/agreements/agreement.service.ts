@@ -4,6 +4,8 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -68,11 +70,13 @@ import {
 export class AgreementService {
   private readonly logger = new Logger(AgreementService.name);
   private readonly baaTemplateId: string;
+  private readonly phmLambdaUrl: string;
 
   constructor(
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly userClient: UserClient,
+    private readonly http: HttpService,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
@@ -83,6 +87,10 @@ export class AgreementService {
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
+    // update to read from env var once we have multiple environments configured
+    this.phmLambdaUrl =
+      process.env.PHM_LAMBDA_URL ||
+      'https://5kmzqz3qugv7uudn2setju6ft40fdhma.lambda-url.us-east-1.on.aws/';
   }
 
   async create(
@@ -1166,6 +1174,24 @@ export class AgreementService {
       );
     }
 
+    // Send referral to PHM Lambda if eligible
+    if (isPhmReferralEligible) {
+      this.logger.log(
+        `[SubmitMortgageQuestionnaire] Buyer is PHM-eligible, sending to Lambda...`,
+      );
+      this.sendToPhmLambda({
+        hasExistingMortgageCompany: request.hasExistingMortgageCompany,
+        interestedInLowerPayment: request.interestedInLowerPayment,
+        willFinance: request.willFinance,
+      }).catch((error) => {
+        // Fire-and-forget: log errors but don't fail the submission
+        this.logger.error(
+          `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${error.message}`,
+          error.stack,
+        );
+      });
+    }
+
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
     );
@@ -1176,5 +1202,45 @@ export class AgreementService {
       isTransactionComplete,
       isPhmReferralEligible,
     };
+  }
+
+  /**
+   * Send mortgage questionnaire data to PHM Lambda (fire-and-forget)
+   */
+  private async sendToPhmLambda(data: {
+    hasExistingMortgageCompany?: boolean | null;
+    interestedInLowerPayment?: boolean | null;
+    willFinance?: boolean | null;
+  }): Promise<void> {
+    try {
+      this.logger.log(
+        `[SendToPhmLambda] Calling PHM Lambda at ${this.phmLambdaUrl}`,
+      );
+      this.logger.log(
+        `[SendToPhmLambda] Payload: ${JSON.stringify(data)}`,
+      );
+
+      const response = await firstValueFrom(
+        this.http.post(this.phmLambdaUrl, data, {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          timeout: 10000, // 10 second timeout
+        }),
+      );
+
+      this.logger.log(
+        `[SendToPhmLambda] Lambda response status: ${response.status}`,
+      );
+      this.logger.log(
+        `[SendToPhmLambda] Lambda response body: ${JSON.stringify(response.data)}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `[SendToPhmLambda] Lambda call failed: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
   }
 }
