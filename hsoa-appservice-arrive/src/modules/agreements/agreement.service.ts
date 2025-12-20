@@ -1155,7 +1155,6 @@ export class AgreementService {
       willFinance,
       hasExistingMortgageCompany: request.hasExistingMortgageCompany ?? null,
       interestedInLowerPayment: request.interestedInLowerPayment ?? null,
-      isPhmReferralEligible,
       submittedAt: new Date().toISOString(),
     };
 
@@ -1174,23 +1173,21 @@ export class AgreementService {
       );
     }
 
-    // Send referral to PHM Lambda if eligible
-    if (isPhmReferralEligible) {
-      this.logger.log(
-        `[SubmitMortgageQuestionnaire] Buyer is PHM-eligible, sending to Lambda...`,
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] sending to Lambda...`,
+    );
+    this.sendToPhmLambda({
+      hasExistingMortgageCompany: request.hasExistingMortgageCompany,
+      interestedInLowerPayment: request.interestedInLowerPayment,
+      willFinance: request.willFinance,
+    }).catch((error) => {
+      this.logger.error(
+        `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${error.message}`,
+        error.stack,
       );
-      this.sendToPhmLambda({
-        hasExistingMortgageCompany: request.hasExistingMortgageCompany,
-        interestedInLowerPayment: request.interestedInLowerPayment,
-        willFinance: request.willFinance,
-      }).catch((error) => {
-        // Fire-and-forget: log errors but don't fail the submission
-        this.logger.error(
-          `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${error.message}`,
-          error.stack,
-        );
-      });
-    }
+    });
+    
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
@@ -1200,7 +1197,6 @@ export class AgreementService {
       message: 'Mortgage questionnaire submitted successfully',
       transactionId,
       isTransactionComplete,
-      isPhmReferralEligible,
     };
   }
 

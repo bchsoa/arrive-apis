@@ -18,11 +18,4 @@ export class SubmitMortgageQuestionnaireResponse {
     example: true,
   })
   isTransactionComplete: boolean;
-
-  @ApiProperty({
-    description:
-      'Whether the buyer is eligible for PHM (Preferred Home Mortgage) referral',
-    example: true,
-  })
-  isPhmReferralEligible: boolean;
 }
