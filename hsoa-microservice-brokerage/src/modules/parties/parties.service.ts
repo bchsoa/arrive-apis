@@ -27,7 +27,7 @@ export class PartiesService {
     }
 
     const party = new PartyEntity();
-    party.createdBy = 'system'; // TODO: Replace with actual user context
+    party.createdBy = 'system';
     party.userId = request.userId;
     party.partyType = request.partyType;
     party.verified = request.verified ?? true;

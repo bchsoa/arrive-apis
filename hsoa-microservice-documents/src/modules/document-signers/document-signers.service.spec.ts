@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { NotFoundException } from '@nestjs/common';
 import { DocumentSignersService } from './document-signers.service';
 import { DocumentSignerEntity } from './entities/document-signer.entity';
+import { DocumentEntity } from '../documents/entities/document.entity';
 import {
   CreateDocumentSignerRequest,
   SignerRole,
@@ -10,13 +11,16 @@ import {
 
 describe('DocumentSignersService', () => {
   let service: DocumentSignersService;
-  let mockRepository: {
+  let mockSignerRepository: {
     save: jest.Mock;
     find: jest.Mock;
     findOne: jest.Mock;
     remove: jest.Mock;
     update: jest.Mock;
     create: jest.Mock;
+  };
+  let mockDocumentRepository: {
+    findOne: jest.Mock;
   };
 
   const mockDocumentSigner = {
@@ -34,8 +38,13 @@ describe('DocumentSignersService', () => {
     updatedAt: new Date(),
   };
 
+  const mockDocument = {
+    id: 'doc-1',
+    documentName: 'Test Document',
+  };
+
   beforeEach(async () => {
-    mockRepository = {
+    mockSignerRepository = {
       save: jest.fn(),
       find: jest.fn(),
       findOne: jest.fn(),
@@ -44,12 +53,20 @@ describe('DocumentSignersService', () => {
       create: jest.fn(),
     };
 
+    mockDocumentRepository = {
+      findOne: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DocumentSignersService,
         {
           provide: getRepositoryToken(DocumentSignerEntity),
-          useValue: mockRepository,
+          useValue: mockSignerRepository,
+        },
+        {
+          provide: getRepositoryToken(DocumentEntity),
+          useValue: mockDocumentRepository,
         },
       ],
     }).compile();
@@ -70,6 +87,9 @@ describe('DocumentSignersService', () => {
         signerRole: SignerRole.BUYER,
         signerOrder: 1,
         createdBy: 'system',
+        signerName: 'John Doe',
+        signerEmail: 'john@example.com',
+        signerPhone: '555-1234',
       };
 
       const createdEntity = {
@@ -78,8 +98,9 @@ describe('DocumentSignersService', () => {
         createdBy: 'system',
       };
 
-      mockRepository.create.mockReturnValueOnce(createdEntity);
-      mockRepository.save.mockResolvedValueOnce(mockDocumentSigner);
+      mockDocumentRepository.findOne.mockResolvedValueOnce(mockDocument);
+      mockSignerRepository.create.mockReturnValueOnce(createdEntity);
+      mockSignerRepository.save.mockResolvedValueOnce(mockDocumentSigner);
 
       // Act
       const result = await service.create(request);
@@ -87,9 +108,12 @@ describe('DocumentSignersService', () => {
       // Assert
       expect(result).toBeDefined();
       expect(result.id).toBe('signer-1');
-      expect(mockRepository.save).toHaveBeenCalled();
+      expect(mockDocumentRepository.findOne).toHaveBeenCalledWith({
+        where: { id: 'doc-1', deleted: false },
+      });
+      expect(mockSignerRepository.save).toHaveBeenCalled();
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-      const savedEntity = mockRepository.save.mock.calls[0]?.[0];
+      const savedEntity = mockSignerRepository.save.mock.calls[0]?.[0];
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       expect(savedEntity?.isSigned).toBe(false);
     });
@@ -102,6 +126,9 @@ describe('DocumentSignersService', () => {
         signerRole: SignerRole.BUYER,
         signerOrder: 1,
         createdBy: '',
+        signerName: 'John Doe',
+        signerEmail: 'john@example.com',
+        signerPhone: '555-1234',
       };
 
       const createdEntity = {
@@ -110,8 +137,9 @@ describe('DocumentSignersService', () => {
         createdBy: 'system',
       };
 
-      mockRepository.create.mockReturnValueOnce(createdEntity);
-      mockRepository.save.mockResolvedValueOnce({
+      mockDocumentRepository.findOne.mockResolvedValueOnce(mockDocument);
+      mockSignerRepository.create.mockReturnValueOnce(createdEntity);
+      mockSignerRepository.save.mockResolvedValueOnce({
         ...mockDocumentSigner,
         createdBy: 'system',
       });
@@ -120,11 +148,33 @@ describe('DocumentSignersService', () => {
       await service.create(request);
 
       // Assert
-      expect(mockRepository.save).toHaveBeenCalled();
+      expect(mockSignerRepository.save).toHaveBeenCalled();
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-      const savedEntity = mockRepository.save.mock.calls[0]?.[0];
+      const savedEntity = mockSignerRepository.save.mock.calls[0]?.[0];
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       expect(savedEntity?.createdBy).toBe('system');
+    });
+
+    it('should throw NotFoundException when document does not exist', async () => {
+      // Arrange
+      const request: CreateDocumentSignerRequest = {
+        documentId: 'non-existent',
+        partyId: 'party-1',
+        signerRole: SignerRole.BUYER,
+        signerOrder: 1,
+        createdBy: 'system',
+        signerName: 'John Doe',
+        signerEmail: 'john@example.com',
+        signerPhone: '555-1234',
+      };
+
+      mockDocumentRepository.findOne.mockResolvedValueOnce(null);
+
+      // Act & Assert
+      await expect(service.create(request)).rejects.toThrow(NotFoundException);
+      await expect(service.create(request)).rejects.toThrow(
+        'Document with id non-existent not found',
+      );
     });
   });
 
@@ -135,7 +185,7 @@ describe('DocumentSignersService', () => {
         mockDocumentSigner,
         { ...mockDocumentSigner, id: 'signer-2' },
       ];
-      mockRepository.find.mockResolvedValueOnce(signers);
+      mockSignerRepository.find.mockResolvedValueOnce(signers);
 
       // Act
       const result = await service.findAll();
@@ -143,12 +193,12 @@ describe('DocumentSignersService', () => {
       // Assert
       expect(result).toBeDefined();
       expect(result.documentSigners).toHaveLength(2);
-      expect(mockRepository.find).toHaveBeenCalled();
+      expect(mockSignerRepository.find).toHaveBeenCalled();
     });
 
     it('should return empty array when no signers exist', async () => {
       // Arrange
-      mockRepository.find.mockResolvedValueOnce([]);
+      mockSignerRepository.find.mockResolvedValueOnce([]);
 
       // Act
       const result = await service.findAll();
@@ -161,7 +211,7 @@ describe('DocumentSignersService', () => {
   describe('findOne', () => {
     it('should return a document signer by ID', async () => {
       // Arrange
-      mockRepository.findOne.mockResolvedValueOnce(mockDocumentSigner);
+      mockSignerRepository.findOne.mockResolvedValueOnce(mockDocumentSigner);
 
       // Act
       const result = await service.findOne('signer-1');
@@ -170,14 +220,14 @@ describe('DocumentSignersService', () => {
       expect(result).toBeDefined();
       expect(result.documentSigner).toBeDefined();
       expect(result.documentSigner.id).toBe('signer-1');
-      expect(mockRepository.findOne).toHaveBeenCalledWith({
+      expect(mockSignerRepository.findOne).toHaveBeenCalledWith({
         where: { id: 'signer-1', deleted: false },
       });
     });
 
     it('should throw NotFoundException when signer does not exist', async () => {
       // Arrange
-      mockRepository.findOne.mockResolvedValueOnce(null);
+      mockSignerRepository.findOne.mockResolvedValueOnce(null);
 
       // Act & Assert
       await expect(service.findOne('non-existent')).rejects.toThrow(
@@ -189,13 +239,16 @@ describe('DocumentSignersService', () => {
   describe('remove', () => {
     it('should soft delete a document signer', async () => {
       // Arrange
-      mockRepository.update.mockResolvedValueOnce({ affected: 1, raw: [] });
+      mockSignerRepository.update.mockResolvedValueOnce({
+        affected: 1,
+        raw: [],
+      });
 
       // Act
       await service.remove('signer-1');
 
       // Assert
-      expect(mockRepository.update).toHaveBeenCalledWith('signer-1', {
+      expect(mockSignerRepository.update).toHaveBeenCalledWith('signer-1', {
         deleted: true,
         deletedAt: expect.any(Date) as Date,
       });
@@ -203,13 +256,16 @@ describe('DocumentSignersService', () => {
 
     it('should silently succeed when signer to soft delete does not exist', async () => {
       // Arrange
-      mockRepository.update.mockResolvedValueOnce({ affected: 0, raw: [] });
+      mockSignerRepository.update.mockResolvedValueOnce({
+        affected: 0,
+        raw: [],
+      });
 
       // Act
       await service.remove('non-existent');
 
       // Assert
-      expect(mockRepository.update).toHaveBeenCalledWith('non-existent', {
+      expect(mockSignerRepository.update).toHaveBeenCalledWith('non-existent', {
         deleted: true,
         deletedAt: expect.any(Date) as Date,
       });

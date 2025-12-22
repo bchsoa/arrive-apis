@@ -15,7 +15,22 @@ services:
       - ./postgres-data:/var/lib/postgresql
       - ./docker/init-schemas.sql:/docker-entrypoint-initdb.d/init-schemas.sql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U admin -d hsoa_db']
+      test: [ 'CMD-SHELL', 'pg_isready -U admin -d hsoa_db' ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  loki:
+    image: 'grafana/loki:latest'
+    container_name: hsoa-loki
+    ports:
+      - '9000:3100'
+    environment:
+      - 'LOKI_RETENTION_DELETES_ENABLED=true'
+      - 'LOKI_RETENTION_PERIOD=24h'
+    volumes:
+      - ./loki-data:/loki
+    healthcheck:
+      test: [ 'CMD', 'wget', '--spider', '-q', 'http://localhost:3100/ready' ]
       interval: 10s
       timeout: 5s
       retries: 5

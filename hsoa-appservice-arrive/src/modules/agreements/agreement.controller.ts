@@ -232,7 +232,6 @@ export class AgreementController {
     return this.agreementsService.initiateAgentSigning(
       agreementId,
       request.returnUrl,
-      request.documentTypeCode,
       origin,
     );
   }

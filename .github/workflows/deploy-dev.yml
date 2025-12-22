@@ -281,6 +281,7 @@ jobs:
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
             --set ingress.enabled=true \
             --set ingress.hostname="api.dev.arrivehome.net" \
+            --set ingress.additionalHostnames[0]="api-new.dev.arrivehome.net" \
             --set ingress.certificateArn="arn:aws:acm:us-east-1:861990677492:certificate/410769db-e043-46a1-b633-08ca7e4d481c" \
             --set ingress.groupName="arrive-dev" \
             --set ingress.scheme="internal" \

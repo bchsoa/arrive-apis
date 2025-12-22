@@ -13,6 +13,7 @@ import {
   DocuSignConfig,
   DocuSignConfigSchema,
 } from './schemas/docusign.schema';
+import { LokiConfig, LokiConfigSchema } from './schemas/loki.schema';
 import {
   ProviderConfig,
   S3ConfigSchema,
@@ -162,6 +163,33 @@ export class ConfigService {
 
     return ConfigValidator.validateOrExit(
       DocuSignConfigSchema,
+      rawConfig as unknown,
+      serviceName,
+    );
+  }
+
+  /**
+   * Load and validate Loki configuration
+   */
+  getLokiConfig(serviceName: string): LokiConfig | null {
+    const isConfigured = EnvLoader.parseBoolean('LOKI_IS_CONFIGURED', false);
+    if (!isConfigured) {
+      return null;
+    }
+
+    const rawConfig = {
+      // required
+      host: EnvLoader.getString('LOKI_HOST'),
+      userName: EnvLoader.getString('LOKI_USERNAME'),
+      password: EnvLoader.getString('LOKI_PASSWORD'),
+      appName: EnvLoader.getString('LOKI_APP_NAME'),
+      logLevel: EnvLoader.getString('LOKI_LOG_LEVEL', 'info'),
+      // optional
+      isConfigured: true,
+    };
+
+    return ConfigValidator.validateOrExit(
+      LokiConfigSchema,
       rawConfig as unknown,
       serviceName,
     );

@@ -761,7 +761,6 @@ describe('AgreementController', () => {
           lastName: 'Agent',
           email: 'agent@example.com',
           returnUrl: 'https://example.com/return',
-          documentTypeCode: 'BAA',
         };
 
         const expectedResponse = {
@@ -782,7 +781,6 @@ describe('AgreementController', () => {
         expect(mockAgreementService.initiateAgentSigning).toHaveBeenCalledWith(
           agreementId,
           request.returnUrl,
-          request.documentTypeCode,
           undefined, // origin header
         );
       });
