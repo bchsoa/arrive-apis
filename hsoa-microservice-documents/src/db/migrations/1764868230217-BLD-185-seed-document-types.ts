@@ -1,5 +1,14 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
+/**
+ * BLD-185: Seed Document Types
+ * 
+ * Note: The down migration was corrected on 12/18/2025 to use 'BUYER_AGENCY_AGREEMENT'
+ * instead of 'BAA'. This fix does not require a new migration since:
+ * - The up migration is correct and has already run in production
+ * - The down migration has never been run in production
+ * - The data in the database is correct
+ */
 export class BLD185SeedDocumentTypes1764868230217
   implements MigrationInterface
 {
@@ -42,7 +51,7 @@ export class BLD185SeedDocumentTypes1764868230217
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
       DELETE FROM documents.document_types
-      WHERE document_type_code = 'BAA';
+      WHERE document_type_code = 'BUYER_AGENCY_AGREEMENT';
     `);
   }
 }

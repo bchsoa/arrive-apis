@@ -34,7 +34,8 @@ jobs:
         id: setenv
         run: |
           # Sanitize branch name (lowercase, replace non-alphanumeric with hyphens, max 40 chars)
-          BRANCH_SLUG=$(echo "${{ github.head_ref }}" | sed 's/[^a-zA-Z0-9]/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//' | head -c 40)
+          # Remove trailing hyphens AFTER truncation to ensure valid K8s name
+          BRANCH_SLUG=$(echo "${{ github.head_ref }}" | sed 's/[^a-zA-Z0-9]/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/--*/-/g' | sed 's/^-//' | head -c 40 | sed 's/-$//')
          
           # Use branch slug as namespace directly
           NAMESPACE="${BRANCH_SLUG}"
@@ -257,7 +258,9 @@ jobs:
             --set configMapValues.DATABASE_SSL="false" \
             --timeout 300s
           
-          echo "Deploying microservice-consumer..."
+          echo "Deploying microservice-consumer (with External Secrets for Cognito)..."
+          # NOTE: Database credentials come from ConfigMap (ephemeral postgres), NOT External Secrets
+          # Cognito credentials are fetched from AWS Secrets Manager (required by hsoa-library-auth)
           helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
@@ -268,6 +271,12 @@ jobs:
             --set configMapValues.DATABASE_USER="admin" \
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
+            --set externalSecrets.enabled=true \
+            --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
+            --set-string externalSecrets.secrets.DATABASE_NAME.key="" \
+            --set-string externalSecrets.secrets.DATABASE_USER.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
             --timeout 300s
           
           echo "Deploying microservice-messaging (with External Secrets for SendGrid/Twilio)..."
@@ -374,7 +383,20 @@ jobs:
           
           if [ $FAILED -eq 1 ]; then
             echo "❌ One or more deployments failed!"
-            echo "Check pod logs with: kubectl logs -n $NAMESPACE <pod-name>"
+            echo ""
+            echo "=== Pod Logs for Failed Deployments ==="
+            for pod in $(kubectl get pods -n $NAMESPACE --no-headers | grep -v "Running\|Completed" | awk '{print $1}'); do
+              echo ""
+              echo "--- Logs for $pod ---"
+              kubectl logs -n $NAMESPACE $pod --tail=100 || kubectl logs -n $NAMESPACE $pod --previous --tail=100 || echo "Could not get logs for $pod"
+            done
+            echo ""
+            echo "=== Describe Failing Pods ==="
+            for pod in $(kubectl get pods -n $NAMESPACE --no-headers | grep -v "Running\|Completed" | awk '{print $1}'); do
+              echo ""
+              echo "--- Describe $pod ---"
+              kubectl describe pod -n $NAMESPACE $pod | tail -30
+            done
             exit 1
           fi
           

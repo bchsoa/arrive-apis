@@ -7,10 +7,12 @@ import { ClientTransactionsModule } from './modules/client-transactions/client-t
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { ClientEntity } from './modules/clients/entities/client.entity';
 import { ClientTransactionEntity } from './modules/client-transactions/entities/client-transaction.entity';
+import { AuthModule } from '@hsoa/hsoa-library-auth';
 
 @Module({
   imports: [
     ConfigModule,
+    AuthModule,
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

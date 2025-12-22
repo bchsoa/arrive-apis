@@ -1253,7 +1253,7 @@ describe('AgreementService Integration Tests', () => {
       const result = await agreementService.initiateAgentSigning(
         transactionId,
         'https://example.com/return',
-        'BAA',
+        'BUYER_AGENCY_AGREEMENT',
       );
 
       expect(result).toEqual({
@@ -1311,7 +1311,7 @@ describe('AgreementService Integration Tests', () => {
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow('has no envelope');
     });
@@ -1331,14 +1331,14 @@ describe('AgreementService Integration Tests', () => {
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(ConflictException);
       await expect(
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(
         'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
@@ -1360,14 +1360,14 @@ describe('AgreementService Integration Tests', () => {
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(ConflictException);
       await expect(
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(
         'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',

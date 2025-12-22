@@ -1646,6 +1646,9 @@ importers:
       '@hsoa/hsoa-api-consumer':
         specifier: workspace:*
         version: link:../hsoa-api-consumer
+      '@hsoa/hsoa-library-auth':
+        specifier: workspace:*
+        version: link:../hsoa-library-auth
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons

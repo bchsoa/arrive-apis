@@ -7,13 +7,15 @@ import {
 } from '@hsoa/hsoa-api-consumer';
 import { ClientEntity } from './entities/client.entity';
 import { convertClientEntities } from './converter/clients.converter';
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { AuthContextService } from '@hsoa/hsoa-library-auth';
 
 @Injectable()
 export class ClientsService {
   constructor(
     @InjectRepository(ClientEntity)
     private clientRepository: Repository<ClientEntity>,
+    private readonly authContextService: AuthContextService,
   ) {}
 
   async findAll(): Promise<GetClientsResponse> {
@@ -24,9 +26,17 @@ export class ClientsService {
   }
 
   async save(request: CreateClientRequest): Promise<CreateClientResponse> {
+    const user = this.authContextService.getUser();
+
+    if (!user || !user.sub) {
+      throw new BadRequestException(
+        'Current user not found in authentication context',
+      );
+    }
+
     const client = new ClientEntity();
     client.userId = request.userId;
-    client.createdBy = 'localtesting'; //TODO: Replace with real user ID from auth
+    client.createdBy = user.id;
     await this.clientRepository.save(client);
     const response = new CreateClientResponse();
     response.id = client.id;

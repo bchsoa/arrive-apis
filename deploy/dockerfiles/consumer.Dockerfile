@@ -12,6 +12,8 @@ RUN pnpm install --no-frozen-lockfile
 # Build in correct dependency order (config before commons!)
 RUN pnpm --filter hsoa-library-config build && \
     pnpm --filter hsoa-library-commons build && \
+    pnpm --filter hsoa-api-auth build && \
+    pnpm --filter hsoa-library-auth build && \
     pnpm --filter hsoa-api-consumer build
 
 RUN pnpm --filter hsoa-microservice-consumer build
@@ -27,6 +29,8 @@ COPY --from=builder /app/node_modules ./node_modules
 
 COPY --from=builder /app/hsoa-library-config ./hsoa-library-config
 COPY --from=builder /app/hsoa-library-commons ./hsoa-library-commons
+COPY --from=builder /app/hsoa-api-auth ./hsoa-api-auth
+COPY --from=builder /app/hsoa-library-auth ./hsoa-library-auth
 COPY --from=builder /app/hsoa-api-consumer ./hsoa-api-consumer
 COPY --from=builder /app/hsoa-microservice-consumer ./hsoa-microservice-consumer
 
