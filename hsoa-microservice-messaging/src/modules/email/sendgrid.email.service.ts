@@ -148,6 +148,8 @@ export class SendgridEmailService {
         recipient_last_name: payload.recipient.lastName ?? '',
         agent_first_name: payload.sender?.firstName ?? '',
         agent_last_name: payload.sender?.lastName ?? '',
+        agent_email: payload.data?.['agentEmail'] ?? '',
+        agent_phone: payload.data?.['agentPhoneNumber'] ?? '',
         footer_disclosure: this.footerDisclosure,
         arrive_url: payload.data?.['url'] ?? '',
       },

@@ -485,6 +485,8 @@ export class AgreementService {
               template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
               data: {
                 url: buyerAppUrl,
+                agentPhoneNumber: agentUser.user.phone || '',
+                agentEmail: agentUser.user.email || '',
               },
             });
           this.logger.log(
