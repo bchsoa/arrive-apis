@@ -18,22 +18,26 @@ export function convertUserEntity(entity: AuthUserEntity): User {
 export function convertUserProfileEntity(
   entity: UserProfileEntity,
 ): UserProfile {
-  return {
-    id: entity.id,
-    createdBy: entity.createdBy,
-    createdAt: entity.createdAt,
-    updatedAt: entity.updatedAt,
-    deletedAt: entity.deletedAt,
-    deleted: entity.deleted,
-    address: entity.address ?? undefined,
-    preferredUsername: entity.preferredUsername,
-    gender: entity.gender,
-    birthday: entity.birthday,
-    website: entity.website,
-    locale: entity.locale,
-    profile: entity.profile,
-    picture: entity.picture,
-  };
+  return new UserProfile(
+    entity.id,
+    entity.createdBy,
+    entity.createdAt,
+    entity.updatedAt,
+    entity.deleted,
+    entity.deletedAt,
+    entity.address1,
+    entity.address2,
+    entity.city,
+    entity.state,
+    entity.postalCode,
+    entity.preferredUsername,
+    entity.gender,
+    entity.birthday,
+    entity.website,
+    entity.locale,
+    entity.profile,
+    entity.picture,
+  );
 }
 
 export function convertUserEntities(entities: AuthUserEntity[]): User[] {

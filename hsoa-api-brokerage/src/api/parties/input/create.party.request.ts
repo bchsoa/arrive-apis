@@ -8,7 +8,11 @@ export class CreatePartyRequest {
   lastName?: string;
   email?: string;
   phone?: string;
-  address?: string;
+  address1?: string;
+  address2?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
   partyType!: PartyType;
   verified?: boolean;
   enabled?: boolean;

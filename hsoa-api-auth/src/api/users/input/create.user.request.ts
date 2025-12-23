@@ -39,9 +39,25 @@ export class CreateUserRequest {
   @IsOptional()
   phone?: string;
 
-  @ApiProperty({ description: 'Address', required: false })
+  @ApiProperty({ description: 'Address line 1', required: false })
   @IsOptional()
-  address?: string;
+  address1?: string;
+
+  @ApiProperty({ description: 'Address line 2', required: false })
+  @IsOptional()
+  address2?: string;
+
+  @ApiProperty({ description: 'City', required: false })
+  @IsOptional()
+  city?: string;
+
+  @ApiProperty({ description: 'State', required: false })
+  @IsOptional()
+  state?: string;
+
+  @ApiProperty({ description: 'Postal code', required: false })
+  @IsOptional()
+  postalCode?: string;
 
   @ApiProperty({ description: 'Source system' })
   @IsNotEmpty()

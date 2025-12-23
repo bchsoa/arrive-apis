@@ -89,14 +89,32 @@ export class CreateBuyerRequest {
   coBuyers?: CreateCoBuyerRequest[];
 
   get address(): string {
-    const parts = [this.addressOne];
+    const parts: string[] = [];
 
-    if (this.addressTwo) {
-      parts.push(this.addressTwo);
+    if (this.streetAddress) {
+      parts.push(this.streetAddress);
     }
 
-    parts.push(`${this.city}, ${this.state} ${this.postalCode}`);
+    if (this.cityStateZip) {
+      parts.push(this.cityStateZip);
+    }
 
     return parts.join(', ');
+  }
+
+  get streetAddress(): string | null {
+    if (!this.addressOne) {
+      return null;
+    }
+    return this.addressTwo
+      ? `${this.addressOne}, ${this.addressTwo}`
+      : this.addressOne;
+  }
+
+  get cityStateZip(): string | null {
+    if (!this.city || !this.state || !this.postalCode) {
+      return null;
+    }
+    return `${this.city}, ${this.state} ${this.postalCode}`;
   }
 }

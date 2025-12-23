@@ -800,7 +800,11 @@ export class AgreementService {
       lastName: request.buyer.lastName,
       email: request.buyer.email,
       phone: request.buyer.phone,
-      address: request.buyer.address,
+      address1: request.buyer.addressOne,
+      address2: request.buyer.addressTwo,
+      city: request.buyer.city,
+      state: request.buyer.state,
+      postalCode: request.buyer.postalCode,
       partyType: PartyType.BUYER,
     };
 
@@ -811,7 +815,11 @@ export class AgreementService {
       lastName: coBuyer.lastName,
       email: coBuyer.email,
       phone: coBuyer.phone,
-      address: coBuyer.address,
+      address1: coBuyer.addressOne,
+      address2: coBuyer.addressTwo,
+      city: coBuyer.city,
+      state: coBuyer.state,
+      postalCode: coBuyer.postalCode,
       partyType: PartyType.COBUYER,
     }));
 
@@ -1293,10 +1301,18 @@ export class AgreementService {
     addTextTab(AGENT_TAB_LABELS.BROKER_LICENSE, null); // brokerageLicense
 
     // === Agent Info ===
-    // TODO: Get agent license and address from user profile
+    // TODO: Get agent license from user profile
     addTextTab(AGENT_TAB_LABELS.AGENT_LICENSE, null); // user.agentLicense
-    addTextTab(AGENT_TAB_LABELS.AGENT_STREET_ADDRESS_LINE, null); // user.streetAddress
-    addTextTab(AGENT_TAB_LABELS.AGENT_CITY_STATE_ZIP_LINE, null); // `${user.city}, ${user.state} ${user.postalCode}`
+
+    // Agent address
+    addTextTab(
+      AGENT_TAB_LABELS.AGENT_STREET_ADDRESS_LINE,
+      user.profile?.streetAddress,
+    );
+    addTextTab(
+      AGENT_TAB_LABELS.AGENT_CITY_STATE_ZIP_LINE,
+      user.profile?.cityStateZip,
+    );
     addTextTab(AGENT_TAB_LABELS.AGENT_EMAIL, user.email);
     addTextTab(AGENT_TAB_LABELS.AGENT_PHONE, user.phone);
 
@@ -1329,11 +1345,8 @@ export class AgreementService {
     addTextTab(BUYER_TAB_LABELS.BUYER_PHONE, buyer.phone);
 
     // Buyer address
-    const cityStateZip =
-      buyer.city && buyer.state && buyer.postalCode
-        ? `${buyer.city}, ${buyer.state} ${buyer.postalCode}`
-        : null;
-    addTextTab(BUYER_TAB_LABELS.BUYER_CITY_STATE_ZIP_LINE, cityStateZip);
+    addTextTab(BUYER_TAB_LABELS.BUYER_STREET_ADDRESS_LINE, buyer.streetAddress);
+    addTextTab(BUYER_TAB_LABELS.BUYER_CITY_STATE_ZIP_LINE, buyer.cityStateZip);
 
     const tabs: SignerTabs = {};
     if (textTabs.length > 0) tabs.textTabs = textTabs;
@@ -1364,10 +1377,16 @@ export class AgreementService {
     addTextTab(COBUYER_TAB_LABELS.COBUYER_PHONE, coBuyer.phone);
 
     // Co-Buyer address
+    const streetAddress = coBuyer.addressOne
+      ? coBuyer.addressTwo
+        ? `${coBuyer.addressOne}, ${coBuyer.addressTwo}`
+        : coBuyer.addressOne
+      : null;
     const cityStateZip =
       coBuyer.city && coBuyer.state && coBuyer.postalCode
         ? `${coBuyer.city}, ${coBuyer.state} ${coBuyer.postalCode}`
         : null;
+    addTextTab(COBUYER_TAB_LABELS.COBUYER_STREET_ADDRESS_LINE, streetAddress);
     addTextTab(COBUYER_TAB_LABELS.COBUYER_CITY_STATE_ZIP_LINE, cityStateZip);
 
     const tabs: SignerTabs = {};

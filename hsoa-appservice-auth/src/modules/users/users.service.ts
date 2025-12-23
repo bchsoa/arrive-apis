@@ -60,7 +60,11 @@ export class UsersService {
     const userProfile = new UserProfileEntity();
     userProfile.createdBy = 'system';
     userProfile.user = user;
-    userProfile.address = request.address;
+    userProfile.address1 = request.address1;
+    userProfile.address2 = request.address2;
+    userProfile.city = request.city;
+    userProfile.state = request.state;
+    userProfile.postalCode = request.postalCode;
 
     await this.userProfileRepository.save(userProfile);
 

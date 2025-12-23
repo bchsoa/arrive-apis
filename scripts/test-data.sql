@@ -259,7 +259,11 @@ INSERT INTO auth.auth_users (
 INSERT INTO auth.user_profiles (
   id,
   user_id,
-  address,
+  address1,
+  address2,
+  city,
+  state,
+  postal_code,
   preferred_username,
   gender,
   birthday,
@@ -273,7 +277,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f1',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f1',  -- John Smith
-  '456 Riverside Drive, Portland, OR 97205',
+  '456 Riverside Drive',
+  null,
+  'Portland',
+  'OR',
+  '97205',
   'jsmith',
   'male',
   '1985-03-15',
@@ -287,7 +295,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f2',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f2',  -- Sarah Johnson
-  '789 Sunset Boulevard, Seattle, WA 98105',
+  '789 Sunset Boulevard',
+  null,
+  'Seattle',
+  'WA',
+  '98105',
   'sjohnson',
   'female',
   '1990-07-22',
@@ -301,7 +313,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f3',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f3',  -- Michael Williams
-  '123 University Street, Eugene, OR 97403',
+  '123 University Street',
+  null,
+  'Eugene',
+  'OR',
+  '97403',
   'mwilliams',
   'male',
   '1988-11-08',
@@ -315,7 +331,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f4',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f4',  -- Emily Brown
-  '321 Capitol Way, Salem, OR 97302',
+  '321 Capitol Way',
+  null,
+  'Salem',
+  'OR',
+  '97302',
   'ebrown',
   'female',
   '1992-05-30',
@@ -329,7 +349,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f5',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f5',  -- David Jones
-  '654 Mountain View Road, Bend, OR 97702',
+  '654 Mountain View Road',
+  null,
+  'Bend',
+  'OR',
+  '97702',
   'djones',
   'male',
   '1980-09-12',
@@ -343,7 +367,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f6',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f6',  -- Gregg Bolinger
-  '100 Pearl District Ave, Portland, OR 97209',
+  '100 Pearl District Ave',
+  null,
+  'Portland',
+  'OR',
+  '97209',
   'greggbolinger',
   'male',
   '1980-01-15',
@@ -357,7 +385,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f7',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f7',  -- Benjamin Greijn-Lautier
-  '200 Downtown Plaza, Portland, OR 97201',
+  '200 Downtown Plaza',
+  null,
+  'Portland',
+  'OR',
+  '97201',
   'bcgreijnautier',
   'male',
   '1985-03-20',
@@ -371,7 +403,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f8',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f8',  -- Raudel Valdes Arias
-  '350 Waterfront Park Way, Seattle, WA 98101',
+  '350 Waterfront Park Way',
+  null,
+  'Seattle',
+  'WA',
+  '98101',
   'raudelvaldes',
   'male',
   '1988-07-12',
@@ -385,7 +421,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f9',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f9',  -- John Schearer
-  '425 Lake Oswego Drive, Lake Oswego, OR 97034',
+  '425 Lake Oswego Drive',
+  null,
+  'Lake Oswego',
+  'OR',
+  '97034',
   'johnschearer',
   'male',
   '1982-11-08',
@@ -399,7 +439,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5f0',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5f0',  -- Brennan Christien
-  '550 West Hills Boulevard, Portland, OR 97221',
+  '550 West Hills Boulevard',
+  null,
+  'Portland',
+  'OR',
+  '97221',
   'brennanchristen',
   'male',
   '1990-04-25',
@@ -413,7 +457,11 @@ INSERT INTO auth.user_profiles (
 (
   '01936d1a-8c4b-7b40-8f2e-a1b2c3d4e5fb',
   '01936d1a-7c3a-7b40-8f2e-a1b2c3d4e5fa',  -- Drew Dennis
-  '600 Eastside Plaza, Portland, OR 97214',
+  '600 Eastside Plaza',
+  null,
+  'Portland',
+  'OR',
+  '97214',
   'drewdennis',
   'male',
   '1987-09-18',
