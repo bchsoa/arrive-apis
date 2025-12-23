@@ -278,7 +278,9 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
-            --set ingress.enabled=false \
+            --set ingress.enabled=true \
+            --set ingress.hostname="api.test.arrivehome.net" \
+            --set ingress.certificateArn="arn:aws:acm:us-east-1:690550551754:certificate/95b65bfa-ae89-4ba0-b47a-547678f6f65d" \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/test/cognito" \
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/test/cognito" \
