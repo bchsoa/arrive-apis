@@ -666,6 +666,8 @@ jobs:
             --set externalSecrets.secrets.DATABASE_NAME.key="arrive/dev/rds" \
             --set externalSecrets.secrets.DATABASE_USER.key="arrive/dev/rds" \
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/dev/rds" \
+            --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/dev/cognito" \
+            --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/dev/cognito" \
             --set configMapValues.ENV="dev" \
             --timeout 600s
 
