@@ -21,7 +21,7 @@ on:
 
 env:
   AWS_REGION: us-east-1
-  EKS_CLUSTER_NAME: sscawtse1TAE-eks-1
+  EKS_CLUSTER_NAME: sscawse1tae-eks-1
   ECR_REGISTRY: 690550551754.dkr.ecr.us-east-1.amazonaws.com
   TEST_EXECUTION_ROLE: arn:aws:iam::690550551754:role/TerraformExecutionRole-test
 
