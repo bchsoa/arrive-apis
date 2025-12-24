@@ -27,6 +27,10 @@ import {
   EmailRecipientModel,
   EmailTemplate,
   SendEmailResponse,
+  SmsClient,
+  SmsRecipientModel,
+  SmsTemplate,
+  SendSmsResponse,
 } from '@hsoa/hsoa-api-messaging';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import {
@@ -73,6 +77,7 @@ export class AgreementService {
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
+    private readonly smsClient: SmsClient,
     private readonly authContextService: AuthContextService,
     private readonly documentClient: DocumentClient,
     private readonly documentTypeClient: DocumentTypeClient,
@@ -508,14 +513,59 @@ export class AgreementService {
 
       // Send SMS if requested
       if (delivery.sendSms) {
-        this.logger.log(
-          `[SendLinks] SMS sending not yet implemented for ${buyerUser.user.phone}`,
-        );
-        // TODO: Implement SMS sending via Twilio
-        // - Inject TwilioClient or similar SMS service
-        // - Build SMS message with buyerAppUrl
-        // - Send to buyerUser.user.phone
-        // - Handle errors gracefully (continue with other deliveries)
+        const buyerPhone = buyerUser.user.phone;
+
+        if (!buyerPhone) {
+          this.logger.warn(
+            `[SendLinks] [${i + 1}/${deliveries.length}] Cannot send SMS - no phone number for ${buyerUser.user.email}`,
+          );
+        } else {
+          const smsRecipient: SmsRecipientModel = {
+            firstName: buyerUser.user.firstName || '',
+            lastName: buyerUser.user.lastName || '',
+            phone: buyerPhone,
+            partyId: buyerParty.id,
+          };
+
+          const smsSender: SmsRecipientModel = {
+            firstName: agentUser.user.firstName,
+            lastName: agentUser.user.lastName,
+            phone: agentUser.user.phone || '',
+          };
+
+          this.logger.log(
+            `[SendLinks] [${i + 1}/${deliveries.length}] Sending SMS to ${smsRecipient.phone}...`,
+          );
+
+          try {
+            this.logger.log(
+              `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendSmsTemplate`,
+            );
+            const smsRes: SendSmsResponse =
+              await this.smsClient.sendSmsTemplate({
+                recipient: smsRecipient,
+                sender: smsSender,
+                template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
+                data: {
+                  url: buyerAppUrl,
+                },
+              });
+            this.logger.log(
+              `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - SMS success. Response status: ${smsRes.status}`,
+            );
+          } catch (error) {
+            this.logger.error(
+              `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send SMS to ${smsRecipient.phone}: ${error.message}`,
+              error.stack,
+            );
+            failures.push({
+              partyId: delivery.partyId,
+              email: smsRecipient.phone, // Reusing email field for phone in error tracking
+              error: `SMS failed: ${error.message}`,
+            });
+            // Continue with other deliveries even if one fails
+          }
+        }
       }
     }
 
