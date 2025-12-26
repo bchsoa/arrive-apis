@@ -9,7 +9,7 @@ on:
 
 env:
   AWS_REGION: us-east-1
-  EKS_CLUSTER_NAME: sscawse1BAE-eks-1
+  EKS_CLUSTER_NAME: sscawse1bae-eks-1
 
 # Prevent concurrent deploys for same PR
 concurrency:
@@ -27,7 +27,6 @@ jobs:
       namespace: ${{ steps.setenv.outputs.namespace }}
       tag: ${{ steps.setenv.outputs.tag }}
       api_hostname: ${{ steps.setenv.outputs.api_hostname }}
-      auth_hostname: ${{ steps.setenv.outputs.auth_hostname }}
       ecr_registry: ${{ steps.setenv.outputs.ecr_registry }}
     steps:
       - name: Set environment variables
@@ -49,7 +48,6 @@ jobs:
           echo "namespace=${NAMESPACE}" >> $GITHUB_OUTPUT
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "api_hostname=api-${NAMESPACE}.sandbox.arrivehome.net" >> $GITHUB_OUTPUT
-          echo "auth_hostname=auth-${NAMESPACE}.sandbox.arrivehome.net" >> $GITHUB_OUTPUT
           echo "ecr_registry=${ECR_REGISTRY}" >> $GITHUB_OUTPUT
         
           echo "### Ephemeral Environment" >> $GITHUB_STEP_SUMMARY
@@ -58,7 +56,7 @@ jobs:
           echo "- **Tag:** \`${TAG}\`" >> $GITHUB_STEP_SUMMARY
 
   # ============================================================================
-  # QUALITY GATES
+  # QUALITY GATES (parallel)
   # ============================================================================
   lint:
     name: Lint
@@ -95,15 +93,17 @@ jobs:
         run: pnpm audit --audit-level=high || echo "Audit completed with warnings"
 
   # ============================================================================
-  # BUILD ALL SERVICES
+  # BUILD: appservice-arrive (parallel)
   # ============================================================================
-  build:
-    name: Build & Push Docker Images
+  build-appservice-arrive:
+    name: Build appservice-arrive
     runs-on: arrive-apps-linux-large
     needs: [setenv, lint, test, security]
     permissions:
       id-token: write
       contents: read
+    outputs:
+      image_tag: ${{ needs.setenv.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -116,71 +116,212 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and Push All Images
+      - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
-          ECR_REGISTRY: ${{ needs.setenv.outputs.ecr_registry }}
+          ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/appservice-arrive
         run: |
-          echo "Building all images with tag: $TAG"
-
-          # Build and push appservice-arrive
+          echo "Building Docker image: $ECR_REPO:$TAG"
           DOCKER_BUILDKIT=1 docker build \
             -f deploy/dockerfiles/arrive.Dockerfile \
-            -t $ECR_REGISTRY/appservice-arrive:$TAG \
+            -t $ECR_REPO:$TAG \
             .
-          docker push $ECR_REGISTRY/appservice-arrive:$TAG
-
-          # Build and push appservice-auth
-          DOCKER_BUILDKIT=1 docker build \
-            -f deploy/dockerfiles/auth.Dockerfile \
-            -t $ECR_REGISTRY/appservice-auth:$TAG \
-            .
-          docker push $ECR_REGISTRY/appservice-auth:$TAG
-
-          # Build and push microservice-brokerage
-          DOCKER_BUILDKIT=1 docker build \
-            -f deploy/dockerfiles/brokerage.Dockerfile \
-            -t $ECR_REGISTRY/microservice-brokerage:$TAG \
-            .
-          docker push $ECR_REGISTRY/microservice-brokerage:$TAG
-
-          # Build and push microservice-consumer
-          DOCKER_BUILDKIT=1 docker build \
-            -f deploy/dockerfiles/consumer.Dockerfile \
-            -t $ECR_REGISTRY/microservice-consumer:$TAG \
-            .
-          docker push $ECR_REGISTRY/microservice-consumer:$TAG
-
-          # Build and push microservice-messaging
-          DOCKER_BUILDKIT=1 docker build \
-            -f deploy/dockerfiles/messaging.Dockerfile \
-            -t $ECR_REGISTRY/microservice-messaging:$TAG \
-            .
-          docker push $ECR_REGISTRY/microservice-messaging:$TAG
-
-          # Build and push microservice-documents
-          DOCKER_BUILDKIT=1 docker build \
-            -f deploy/dockerfiles/documents.Dockerfile \
-            -t $ECR_REGISTRY/microservice-document:$TAG \
-            .
-          docker push $ECR_REGISTRY/microservice-document:$TAG
-
-          echo "All images built and pushed with tag: $TAG"
+          docker push $ECR_REPO:$TAG
+          echo "Image pushed: $ECR_REPO:$TAG"
 
   # ============================================================================
-  # DEPLOY EPHEMERAL ENVIRONMENT
+  # BUILD: appservice-auth (parallel)
   # ============================================================================
-  deploy:
-    name: Deploy Ephemeral Environment
+  build-appservice-auth:
+    name: Build appservice-auth
     runs-on: arrive-apps-linux-large
-    needs: [setenv, build]
+    needs: [setenv, lint, test, security]
     permissions:
       id-token: write
       contents: read
-      pull-requests: write
-    environment:
-      name: PR Builds (ephemeral)
-      url: https://${{ needs.setenv.outputs.api_hostname }}
+    outputs:
+      image_tag: ${{ needs.setenv.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/appservice-auth
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/auth.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  # ============================================================================
+  # BUILD: microservice-brokerage (parallel)
+  # ============================================================================
+  build-microservice-brokerage:
+    name: Build microservice-brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, lint, test, security]
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ needs.setenv.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-brokerage
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/brokerage.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  # ============================================================================
+  # BUILD: microservice-consumer (parallel)
+  # ============================================================================
+  build-microservice-consumer:
+    name: Build microservice-consumer
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, lint, test, security]
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ needs.setenv.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-consumer
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/consumer.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  # ============================================================================
+  # BUILD: microservice-messaging (parallel)
+  # ============================================================================
+  build-microservice-messaging:
+    name: Build microservice-messaging
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, lint, test, security]
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ needs.setenv.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-messaging
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/messaging.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  # ============================================================================
+  # BUILD: microservice-documents (parallel)
+  # ============================================================================
+  build-microservice-documents:
+    name: Build microservice-documents
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, lint, test, security]
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ needs.setenv.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-document
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            -f deploy/dockerfiles/documents.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  # ============================================================================
+  # SETUP NAMESPACE & POSTGRES
+  # Must complete before parallel deploys can start
+  # ============================================================================
+  setup-namespace:
+    name: Setup Namespace & PostgreSQL
+    runs-on: arrive-apps-linux-large
+    needs:
+      - setenv
+      - build-appservice-arrive
+      - build-appservice-auth
+      - build-microservice-brokerage
+      - build-microservice-consumer
+      - build-microservice-messaging
+      - build-microservice-documents
+    permissions:
+      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -229,21 +370,133 @@ jobs:
           kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=postgres \
             -n $NAMESPACE --timeout=300s
 
-      - name: Deploy Services
+  # ============================================================================
+  # DEPLOY: appservice-arrive (parallel after setup-namespace)
+  # ============================================================================
+  deploy-appservice-arrive:
+    name: Deploy appservice-arrive
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build-appservice-arrive, setup-namespace]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
         env:
-          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
           TAG: ${{ needs.setenv.outputs.tag }}
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
           API_HOSTNAME: ${{ needs.setenv.outputs.api_hostname }}
-          AUTH_HOSTNAME: ${{ needs.setenv.outputs.auth_hostname }}
-          ECR_REGISTRY: ${{ needs.setenv.outputs.ecr_registry }}
         run: |
           cd deploy/charts
           
-          # ============================================================================
-          # MICROSERVICES (internal only, no ingress)
-          # - brokerage, consumer: Use ephemeral postgres (hardcoded creds)
-          # - messaging: Use External Secrets for SendGrid/Twilio from AWS Secrets Manager
-          # ============================================================================
+          echo "Deploying appservice-arrive..."
+          helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set ingress.enabled=true \
+            --set ingress.hostname=$API_HOSTNAME \
+            --set ingress.groupName="arrive-sandbox" \
+            --set configMapValues.EPHEMERAL="true" \
+            --set externalSecrets.enabled=true \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
+            --timeout 300s
+
+          kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s
+
+  # ============================================================================
+  # DEPLOY: appservice-auth (parallel after setup-namespace)
+  # NOTE: No public ingress - internal service only
+  # ============================================================================
+  deploy-appservice-auth:
+    name: Deploy appservice-auth
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build-appservice-auth, setup-namespace]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          cd deploy/charts
+          
+          # Auth is internal-only - no public ingress needed
+          # arrive-api calls auth via cluster service: http://auth.${NAMESPACE}.svc.cluster.local:3001
+          echo "Deploying appservice-auth (internal only, no ingress)..."
+          helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
+            --namespace $NAMESPACE \
+            --set image.tag=$TAG \
+            --set ingress.enabled=false \
+            --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
+            --set configMapValues.DATABASE_PORT="5432" \
+            --set configMapValues.DATABASE_NAME="hsoa_db" \
+            --set configMapValues.DATABASE_USER="admin" \
+            --set configMapValues.DATABASE_PASSWORD="admin" \
+            --set configMapValues.DATABASE_SSL="false" \
+            --timeout 300s
+
+          kubectl rollout status deployment/auth -n $NAMESPACE --timeout=300s
+
+  # ============================================================================
+  # DEPLOY: microservice-brokerage (parallel after setup-namespace)
+  # ============================================================================
+  deploy-microservice-brokerage:
+    name: Deploy microservice-brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build-microservice-brokerage, setup-namespace]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          cd deploy/charts
           
           echo "Deploying microservice-brokerage..."
           helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
@@ -257,10 +510,40 @@ jobs:
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
             --timeout 300s
+
+          kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s
+
+  # ============================================================================
+  # DEPLOY: microservice-consumer (parallel after setup-namespace)
+  # ============================================================================
+  deploy-microservice-consumer:
+    name: Deploy microservice-consumer
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build-microservice-consumer, setup-namespace]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          cd deploy/charts
           
-          echo "Deploying microservice-consumer (with External Secrets for Cognito)..."
-          # NOTE: Database credentials come from ConfigMap (ephemeral postgres), NOT External Secrets
-          # Cognito credentials are fetched from AWS Secrets Manager (required by hsoa-library-auth)
+          echo "Deploying microservice-consumer..."
           helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
@@ -278,19 +561,81 @@ jobs:
             --set-string externalSecrets.secrets.DATABASE_USER.key="" \
             --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
             --timeout 300s
+
+          kubectl rollout status deployment/consumer -n $NAMESPACE --timeout=300s
+
+  # ============================================================================
+  # DEPLOY: microservice-messaging (parallel after setup-namespace)
+  # ============================================================================
+  deploy-microservice-messaging:
+    name: Deploy microservice-messaging
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build-microservice-messaging, setup-namespace]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          cd deploy/charts
           
-          echo "Deploying microservice-messaging (with External Secrets for SendGrid/Twilio)..."
+          echo "Deploying microservice-messaging..."
           helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
             --set configMapValues.EPHEMERAL="true" \
             --set externalSecrets.enabled=true \
             --timeout 300s
+
+          kubectl rollout status deployment/messaging -n $NAMESPACE --timeout=300s
+
+  # ============================================================================
+  # DEPLOY: microservice-documents (parallel after setup-namespace)
+  # ============================================================================
+  deploy-microservice-documents:
+    name: Deploy microservice-documents
+    runs-on: arrive-apps-linux-large
+    needs: [setenv, build-microservice-documents, setup-namespace]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.setenv.outputs.tag }}
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+          ECR_REGISTRY: ${{ needs.setenv.outputs.ecr_registry }}
+        run: |
+          cd deploy/charts
           
-          echo "Deploying microservice-documents (with External Secrets for DocuSign/S3)..."
-          # NOTE: Database credentials come from ConfigMap (ephemeral postgres), NOT External Secrets
-          # We explicitly set externalSecrets.secrets to ONLY include DocuSign/S3 credentials
-          # by setting database secrets to null to override chart defaults
+          echo "Deploying microservice-documents..."
           helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
@@ -327,93 +672,77 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --timeout 300s
+
+          kubectl rollout status deployment/documents -n $NAMESPACE --timeout=300s
+
+  # ============================================================================
+  # POST DEPLOYMENT SUMMARY
+  # ============================================================================
+  post-deployment:
+    name: Post Deployment Summary
+    runs-on: arrive-apps-linux-large
+    needs:
+      - setenv
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+    if: always()
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+    environment:
+      name: PR Builds (ephemeral)
+      url: https://${{ needs.setenv.outputs.api_hostname }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SANDBOX_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Get Deployment Status
+        id: status
+        env:
+          NAMESPACE: ${{ needs.setenv.outputs.namespace }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
           
-          # ============================================================================
-          # APP SERVICES (with ingress)
-          # - auth: Use ephemeral postgres (hardcoded creds)
-          # - arrive: Use External Secrets for Cognito/DocuSign from AWS Secrets Manager
-          # ============================================================================
-          
-          echo "Deploying appservice-auth..."
-          helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
-            --namespace $NAMESPACE \
-            --set image.tag=$TAG \
-            --set ingress.enabled=true \
-            --set ingress.hostname=$AUTH_HOSTNAME \
-            --set ingress.groupName="arrive-sandbox" \
-            --set configMapValues.EPHEMERAL="true" \
-            --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
-            --set configMapValues.DATABASE_PORT="5432" \
-            --set configMapValues.DATABASE_NAME="hsoa_db" \
-            --set configMapValues.DATABASE_USER="admin" \
-            --set configMapValues.DATABASE_PASSWORD="admin" \
-            --set configMapValues.DATABASE_SSL="false" \
-            --timeout 300s
-          
-          echo "Deploying appservice-arrive (with External Secrets for Cognito/DocuSign)..."
-          helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
-            --namespace $NAMESPACE \
-            --set image.tag=$TAG \
-            --set ingress.enabled=true \
-            --set ingress.hostname=$API_HOSTNAME \
-            --set ingress.groupName="arrive-sandbox" \
-            --set configMapValues.EPHEMERAL="true" \
-            --set externalSecrets.enabled=true \
-            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
-            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
-            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
-            --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
-            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
-            --timeout 300s
-          
-          # Wait for all deployments to be ready (fail if any deployment fails)
-          echo "Waiting for all deployments to be ready..."
-          
-          FAILED=0
-          kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s || FAILED=1
-          kubectl rollout status deployment/consumer -n $NAMESPACE --timeout=300s || FAILED=1
-          kubectl rollout status deployment/messaging -n $NAMESPACE --timeout=300s || FAILED=1
-          kubectl rollout status deployment/auth -n $NAMESPACE --timeout=300s || FAILED=1
-          kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s || FAILED=1
-          kubectl rollout status deployment/documents -n $NAMESPACE --timeout=300s || FAILED=1
-          
-          echo "Deployment status:"
-          kubectl get pods -n $NAMESPACE
-          kubectl get ingress -n $NAMESPACE
-          
-          if [ $FAILED -eq 1 ]; then
-            echo "❌ One or more deployments failed!"
-            echo ""
-            echo "=== Pod Logs for Failed Deployments ==="
-            for pod in $(kubectl get pods -n $NAMESPACE --no-headers | grep -v "Running\|Completed" | awk '{print $1}'); do
-              echo ""
-              echo "--- Logs for $pod ---"
-              kubectl logs -n $NAMESPACE $pod --tail=100 || kubectl logs -n $NAMESPACE $pod --previous --tail=100 || echo "Could not get logs for $pod"
-            done
-            echo ""
-            echo "=== Describe Failing Pods ==="
-            for pod in $(kubectl get pods -n $NAMESPACE --no-headers | grep -v "Running\|Completed" | awk '{print $1}'); do
-              echo ""
-              echo "--- Describe $pod ---"
-              kubectl describe pod -n $NAMESPACE $pod | tail -30
-            done
-            exit 1
-          fi
-          
-          echo "✅ All deployments ready!"
+          echo "### Deployment Status" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          kubectl get pods -n $NAMESPACE -o wide >> $GITHUB_STEP_SUMMARY || echo "Could not get pods"
+          echo "" >> $GITHUB_STEP_SUMMARY
+          kubectl get ingress -n $NAMESPACE >> $GITHUB_STEP_SUMMARY || echo "Could not get ingress"
 
       - name: Post Deployment URL to PR
+        if: success()
         uses: mshick/add-pr-comment@v2
         with:
           message: |
-            ## PR Branch Deployed:
+            ## PR Branch Deployed
             
             | Service | URL |
             |---------|-----|
             | **API** | https://${{ needs.setenv.outputs.api_hostname }} |
-            | **Auth** | https://${{ needs.setenv.outputs.auth_hostname }} |
             
             **Namespace:** `${{ needs.setenv.outputs.namespace }}`  
             **Image Tag:** `${{ needs.setenv.outputs.tag }}`
             
             > This environment will be automatically cleaned up when the PR is closed or merged.
+
+      - name: Post Failure Notice to PR
+        if: failure()
+        uses: mshick/add-pr-comment@v2
+        with:
+          message: |
+            ## PR Branch Deployment Failed
+            
+            **Namespace:** `${{ needs.setenv.outputs.namespace }}`  
+            **Image Tag:** `${{ needs.setenv.outputs.tag }}`
+            
+            Check the [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.

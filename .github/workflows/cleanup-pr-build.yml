@@ -14,7 +14,7 @@ on:
 
 env:
   AWS_REGION: us-east-1
-  EKS_CLUSTER_NAME: sscawse1BAE-eks-1
+  EKS_CLUSTER_NAME: sscawse1bae-eks-1
 
 jobs:
   cleanup:
