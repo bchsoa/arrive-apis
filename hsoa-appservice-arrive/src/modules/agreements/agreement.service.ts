@@ -43,7 +43,6 @@ import {
 import {
   BusinessType,
   CreateDocumentResponse,
-  CreateDocumentSignerRequest,
   CreateDocumentSignerResponse,
   DocumentClient,
   DocumentSignerClient,
