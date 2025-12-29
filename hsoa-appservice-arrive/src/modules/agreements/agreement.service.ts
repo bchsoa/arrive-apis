@@ -56,6 +56,10 @@ import {
   EmailRecipientModel,
   EmailTemplate,
   SendEmailResponse,
+  SmsClient,
+  SmsRecipientModel,
+  SmsTemplate,
+  SendSmsResponse,
 } from '@hsoa/hsoa-api-messaging';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import {
@@ -80,6 +84,7 @@ export class AgreementService {
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
+    private readonly smsClient: SmsClient,
     private readonly authContextService: AuthContextService,
     private readonly documentClient: DocumentClient,
     private readonly documentTypeClient: DocumentTypeClient,
@@ -493,6 +498,8 @@ export class AgreementService {
               template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
               data: {
                 url: buyerAppUrl,
+                agentPhoneNumber: agentUser.user.phone || '',
+                agentEmail: agentUser.user.email || '',
               },
             });
           this.logger.log(
@@ -514,14 +521,59 @@ export class AgreementService {
 
       // Send SMS if requested
       if (delivery.sendSms) {
-        this.logger.log(
-          `[SendLinks] SMS sending not yet implemented for ${buyerUser.user.phone}`,
-        );
-        // TODO: Implement SMS sending via Twilio
-        // - Inject TwilioClient or similar SMS service
-        // - Build SMS message with buyerAppUrl
-        // - Send to buyerUser.user.phone
-        // - Handle errors gracefully (continue with other deliveries)
+        const buyerPhone = buyerUser.user.phone;
+
+        if (!buyerPhone) {
+          this.logger.warn(
+            `[SendLinks] [${i + 1}/${deliveries.length}] Cannot send SMS - no phone number for ${buyerUser.user.email}`,
+          );
+        } else {
+          const smsRecipient: SmsRecipientModel = {
+            firstName: buyerUser.user.firstName || '',
+            lastName: buyerUser.user.lastName || '',
+            phone: buyerPhone,
+            partyId: buyerParty.id,
+          };
+
+          const smsSender: SmsRecipientModel = {
+            firstName: agentUser.user.firstName,
+            lastName: agentUser.user.lastName,
+            phone: agentUser.user.phone || '',
+          };
+
+          this.logger.log(
+            `[SendLinks] [${i + 1}/${deliveries.length}] Sending SMS to ${smsRecipient.phone}...`,
+          );
+
+          try {
+            this.logger.log(
+              `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendSmsTemplate`,
+            );
+            const smsRes: SendSmsResponse =
+              await this.smsClient.sendSmsTemplate({
+                recipient: smsRecipient,
+                sender: smsSender,
+                template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
+                data: {
+                  url: buyerAppUrl,
+                },
+              });
+            this.logger.log(
+              `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - SMS success. Response status: ${smsRes.status}`,
+            );
+          } catch (error) {
+            this.logger.error(
+              `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send SMS to ${smsRecipient.phone}: ${error.message}`,
+              error.stack,
+            );
+            failures.push({
+              partyId: delivery.partyId,
+              email: smsRecipient.phone, // Reusing email field for phone in error tracking
+              error: `SMS failed: ${error.message}`,
+            });
+            // Continue with other deliveries even if one fails
+          }
+        }
       }
     }
 
@@ -728,7 +780,11 @@ export class AgreementService {
       lastName: request.buyer.lastName,
       email: request.buyer.email,
       phone: request.buyer.phone,
-      address: request.buyer.address,
+      address1: request.buyer.addressOne,
+      address2: request.buyer.addressTwo,
+      city: request.buyer.city,
+      state: request.buyer.state,
+      postalCode: request.buyer.postalCode,
       partyType: PartyType.BUYER,
     };
 
@@ -739,7 +795,11 @@ export class AgreementService {
       lastName: coBuyer.lastName,
       email: coBuyer.email,
       phone: coBuyer.phone,
-      address: coBuyer.address,
+      address1: coBuyer.addressOne,
+      address2: coBuyer.addressTwo,
+      city: coBuyer.city,
+      state: coBuyer.state,
+      postalCode: coBuyer.postalCode,
       partyType: PartyType.COBUYER,
     }));
 
@@ -1221,10 +1281,18 @@ export class AgreementService {
     addTextTab(AGENT_TAB_LABELS.BROKER_LICENSE, null); // brokerageLicense
 
     // === Agent Info ===
-    // TODO: Get agent license and address from user profile
+    // TODO: Get agent license from user profile
     addTextTab(AGENT_TAB_LABELS.AGENT_LICENSE, null); // user.agentLicense
-    addTextTab(AGENT_TAB_LABELS.AGENT_STREET_ADDRESS_LINE, null); // user.streetAddress
-    addTextTab(AGENT_TAB_LABELS.AGENT_CITY_STATE_ZIP_LINE, null); // `${user.city}, ${user.state} ${user.postalCode}`
+
+    // Agent address
+    addTextTab(
+      AGENT_TAB_LABELS.AGENT_STREET_ADDRESS_LINE,
+      user.profile?.streetAddress,
+    );
+    addTextTab(
+      AGENT_TAB_LABELS.AGENT_CITY_STATE_ZIP_LINE,
+      user.profile?.cityStateZip,
+    );
     addTextTab(AGENT_TAB_LABELS.AGENT_EMAIL, user.email);
     addTextTab(AGENT_TAB_LABELS.AGENT_PHONE, user.phone);
 
@@ -1257,11 +1325,8 @@ export class AgreementService {
     addTextTab(BUYER_TAB_LABELS.BUYER_PHONE, buyer.phone);
 
     // Buyer address
-    const cityStateZip =
-      buyer.city && buyer.state && buyer.postalCode
-        ? `${buyer.city}, ${buyer.state} ${buyer.postalCode}`
-        : null;
-    addTextTab(BUYER_TAB_LABELS.BUYER_CITY_STATE_ZIP_LINE, cityStateZip);
+    addTextTab(BUYER_TAB_LABELS.BUYER_STREET_ADDRESS_LINE, buyer.streetAddress);
+    addTextTab(BUYER_TAB_LABELS.BUYER_CITY_STATE_ZIP_LINE, buyer.cityStateZip);
 
     const tabs: SignerTabs = {};
     if (textTabs.length > 0) tabs.textTabs = textTabs;
@@ -1292,10 +1357,16 @@ export class AgreementService {
     addTextTab(COBUYER_TAB_LABELS.COBUYER_PHONE, coBuyer.phone);
 
     // Co-Buyer address
+    const streetAddress = coBuyer.addressOne
+      ? coBuyer.addressTwo
+        ? `${coBuyer.addressOne}, ${coBuyer.addressTwo}`
+        : coBuyer.addressOne
+      : null;
     const cityStateZip =
       coBuyer.city && coBuyer.state && coBuyer.postalCode
         ? `${coBuyer.city}, ${coBuyer.state} ${coBuyer.postalCode}`
         : null;
+    addTextTab(COBUYER_TAB_LABELS.COBUYER_STREET_ADDRESS_LINE, streetAddress);
     addTextTab(COBUYER_TAB_LABELS.COBUYER_CITY_STATE_ZIP_LINE, cityStateZip);
 
     const tabs: SignerTabs = {};

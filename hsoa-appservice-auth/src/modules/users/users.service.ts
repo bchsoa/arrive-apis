@@ -46,8 +46,8 @@ export class UsersService {
       await this.userRepository.save(existingUser);
 
       // Update profile if it exists and address is provided
-      if (existingUser.profile && request.address) {
-        existingUser.profile.address = request.address;
+      if (existingUser.profile && request.address1) {
+        existingUser.profile.address1 = request.address1;
         await this.userProfileRepository.save(existingUser.profile);
       }
 
@@ -77,7 +77,11 @@ export class UsersService {
     const userProfile = new UserProfileEntity();
     userProfile.createdBy = 'system';
     userProfile.user = user;
-    userProfile.address = request.address;
+    userProfile.address1 = request.address1;
+    userProfile.address2 = request.address2;
+    userProfile.city = request.city;
+    userProfile.state = request.state;
+    userProfile.postalCode = request.postalCode;
 
     await this.userProfileRepository.save(userProfile);
 

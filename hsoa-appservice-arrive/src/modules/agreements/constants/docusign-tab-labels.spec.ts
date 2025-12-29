@@ -64,13 +64,16 @@ describe('DocuSign Tab Labels', () => {
     it('should have the expected buyer field labels', () => {
       expect(BUYER_TAB_LABELS.BUYER_EMAIL).toBe('buyerEmail');
       expect(BUYER_TAB_LABELS.BUYER_PHONE).toBe('buyerPhone');
+      expect(BUYER_TAB_LABELS.BUYER_STREET_ADDRESS_LINE).toBe(
+        'buyerStreetAddressLine',
+      );
       expect(BUYER_TAB_LABELS.BUYER_CITY_STATE_ZIP_LINE).toBe(
         'buyerCityStateZipLine',
       );
     });
 
-    it('should have exactly 3 buyer tab labels', () => {
-      expect(Object.keys(BUYER_TAB_LABELS)).toHaveLength(3);
+    it('should have exactly 4 buyer tab labels', () => {
+      expect(Object.keys(BUYER_TAB_LABELS)).toHaveLength(4);
     });
   });
 
@@ -78,13 +81,16 @@ describe('DocuSign Tab Labels', () => {
     it('should have the expected co-buyer field labels', () => {
       expect(COBUYER_TAB_LABELS.COBUYER_EMAIL).toBe('coBuyerEmail');
       expect(COBUYER_TAB_LABELS.COBUYER_PHONE).toBe('coBuyerPhone');
+      expect(COBUYER_TAB_LABELS.COBUYER_STREET_ADDRESS_LINE).toBe(
+        'coBuyerStreetAddressLine',
+      );
       expect(COBUYER_TAB_LABELS.COBUYER_CITY_STATE_ZIP_LINE).toBe(
         'coBuyerCityStateZipLine',
       );
     });
 
-    it('should have exactly 3 co-buyer tab labels', () => {
-      expect(Object.keys(COBUYER_TAB_LABELS)).toHaveLength(3);
+    it('should have exactly 4 co-buyer tab labels', () => {
+      expect(Object.keys(COBUYER_TAB_LABELS)).toHaveLength(4);
     });
   });
 
@@ -124,16 +130,18 @@ describe('DocuSign Tab Labels', () => {
       // Buyer labels
       expect(ALL_PREFILLED_TAB_LABELS).toContain('buyerEmail');
       expect(ALL_PREFILLED_TAB_LABELS).toContain('buyerPhone');
+      expect(ALL_PREFILLED_TAB_LABELS).toContain('buyerStreetAddressLine');
       expect(ALL_PREFILLED_TAB_LABELS).toContain('buyerCityStateZipLine');
 
       // Co-buyer labels
       expect(ALL_PREFILLED_TAB_LABELS).toContain('coBuyerEmail');
       expect(ALL_PREFILLED_TAB_LABELS).toContain('coBuyerPhone');
+      expect(ALL_PREFILLED_TAB_LABELS).toContain('coBuyerStreetAddressLine');
       expect(ALL_PREFILLED_TAB_LABELS).toContain('coBuyerCityStateZipLine');
     });
 
-    it('should have exactly 19 prefilled tab labels', () => {
-      expect(ALL_PREFILLED_TAB_LABELS).toHaveLength(19);
+    it('should have exactly 21 prefilled tab labels', () => {
+      expect(ALL_PREFILLED_TAB_LABELS).toHaveLength(21);
     });
   });
 

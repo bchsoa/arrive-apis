@@ -26,8 +26,20 @@ export class CompanyEntity extends BaseEntity {
   )
   children?: CompanyEntity[];
 
-  @Column()
-  address?: string;
+  @Column({ nullable: true })
+  address1?: string;
+
+  @Column({ nullable: true })
+  address2?: string;
+
+  @Column({ nullable: true })
+  city?: string;
+
+  @Column({ nullable: true })
+  state?: string;
+
+  @Column({ nullable: true })
+  postalCode?: string;
 
   @Column()
   enabled: boolean = true;

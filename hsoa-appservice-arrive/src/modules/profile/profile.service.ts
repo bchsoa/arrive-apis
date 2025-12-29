@@ -29,7 +29,11 @@ export class ProfileService {
         lastName: user.lastName ?? '',
         email: user.email,
         phone: user.phone ?? '',
-        address: user.profile?.address,
+        address1: user.profile?.address1,
+        address2: user.profile?.address2,
+        city: user.profile?.city,
+        state: user.profile?.state,
+        postalCode: user.profile?.postalCode,
         agentId: agent?.id,
         companyId: agent?.companyId,
         licenseNumber: agent?.licenseNumber,
@@ -48,23 +52,34 @@ export class ProfileService {
     try {
       // Always create/update user data (create method now acts as upsert)
       try {
-        await this.userClient.create({
-          provider: 'cognito',
-          username: request.email,
-          password: 'temp',
-          firstName: request.firstName,
-          lastName: request.lastName,
-          email: request.email,
-          phone: request.phone,
-          address: request.address || '',
-          sourceSystem: 'ARRIVE',
-          sub: request.userId,
-          verified: true,
-          enabled: true,
-        });
-      } catch (createError) {
-        console.error('User create/update failed:', createError.message);
-        throw createError;
+        await this.userClient.findBySub(request.userId);
+        // User exists, continue
+      } catch {
+        try {
+          await this.userClient.create({
+            provider: 'cognito',
+            username: request.email,
+            password: 'temp',
+            firstName: request.firstName,
+            lastName: request.lastName,
+            email: request.email,
+            phone: request.phone,
+            address1: request.address1,
+            address2: request.address2,
+            city: request.city,
+            state: request.state,
+            postalCode: request.postalCode,
+            sourceSystem: 'ARRIVE',
+            sub: request.userId,
+            verified: false,
+            enabled: true,
+          });
+        } catch (createError) {
+          console.warn(
+            'User creation failed, possibly duplicate:',
+            createError.message,
+          );
+        }
       }
 
       // Only create/update agent record if agent-specific data is provided

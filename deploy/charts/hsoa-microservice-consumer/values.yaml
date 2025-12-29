@@ -19,7 +19,7 @@ service:
 
 # Internal service - no ingress needed
 
-# External Secrets (for RDS credentials from AWS Secrets Manager)
+# External Secrets (for RDS and Cognito credentials from AWS Secrets Manager)
 # - enabled: false for ephemeral PR environments (uses hardcoded postgres creds in env below)
 # - enabled: true for production namespaces (sandbox, dev, uat, prod)
 # When enabled, secrets are pulled from AWS Secrets Manager and override env values
@@ -45,6 +45,13 @@ externalSecrets:
     DATABASE_PASSWORD:
       key: arrive/sandbox/rds
       property: password
+    # Cognito credentials (required by hsoa-library-auth)
+    COGNITO_USER_POOL_ID:
+      key: arrive/sandbox/cognito
+      property: userPoolId
+    COGNITO_APP_CLIENT_ID:
+      key: arrive/sandbox/cognito
+      property: clientId
 
 migrations:
   enabled: true
@@ -72,6 +79,8 @@ configMapValues:
   # Database - service-specific configuration only
   DATABASE_SCHEMA: "consumer"
   DATABASE_SSL: "true"  # Production default (RDS requires SSL)
+  # Cognito region (not a secret, required by hsoa-library-auth)
+  COGNITO_REGION: "us-east-1"
   # DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD
   # are NOT set here to avoid confusion. They come from:
   #   - PR builds: workflow --set commands → ConfigMap

@@ -44,7 +44,11 @@ export class CompaniesService {
     const company = new CompanyEntity();
     company.createdBy = 'system'; // TODO: Replace with actual user context
     company.name = request.name;
-    company.address = request.address;
+    company.address1 = request.address1;
+    company.address2 = request.address2;
+    company.city = request.city;
+    company.state = request.state;
+    company.postalCode = request.postalCode;
     company.enabled = request.enabled ?? false;
     await this.companyRepository.save(company);
     const response = new CreateCompanyResponse();
@@ -75,7 +79,12 @@ export class CompaniesService {
     }
 
     if (request.name !== undefined) company.name = request.name;
-    if (request.address !== undefined) company.address = request.address;
+    if (request.address1 !== undefined) company.address1 = request.address1;
+    if (request.address2 !== undefined) company.address2 = request.address2;
+    if (request.city !== undefined) company.city = request.city;
+    if (request.state !== undefined) company.state = request.state;
+    if (request.postalCode !== undefined)
+      company.postalCode = request.postalCode;
     if (request.enabled !== undefined) company.enabled = request.enabled;
 
     await this.companyRepository.save(company);

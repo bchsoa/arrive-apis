@@ -154,8 +154,8 @@ This document explains how secrets are managed across environments for the Arriv
 
 | Environment | AWS Account | EKS Cluster | Secrets Path Prefix |
 |------------|-------------|-------------|---------------------|
-| PR Builds (ephemeral) | sandbox | sscawse1BAE-eks-1 | `arrive/sandbox/` |
-| Sandbox | sandbox | sscawse1BAE-eks-1 | `arrive/sandbox/` |
+| PR Builds (ephemeral) | sandbox | sscawse1bae-eks-1 | `arrive/sandbox/` |
+| Sandbox | sandbox | sscawse1bae-eks-1 | `arrive/sandbox/` |
 | Dev | dev | TBD | `arrive/dev/` |
 | UAT | uat | TBD | `arrive/uat/` |
 | Staging | staging | TBD | `arrive/staging/` |

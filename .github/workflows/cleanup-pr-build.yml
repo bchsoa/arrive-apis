@@ -14,7 +14,7 @@ on:
 
 env:
   AWS_REGION: us-east-1
-  EKS_CLUSTER_NAME: sscawse1BAE-eks-1
+  EKS_CLUSTER_NAME: sscawse1bae-eks-1
 
 jobs:
   cleanup:
@@ -39,8 +39,8 @@ jobs:
           if [ -n "${{ github.event.inputs.namespace }}" ]; then
             NAMESPACE="${{ github.event.inputs.namespace }}"
           else
-            # Same logic as deploy-pr-branch.yml setenv
-            NAMESPACE=$(echo "${{ github.head_ref }}" | sed 's/[^a-zA-Z0-9]/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//' | head -c 40)
+            # Same logic as deploy-pr-branch.yml setenv (remove trailing hyphen AFTER truncation)
+            NAMESPACE=$(echo "${{ github.head_ref }}" | sed 's/[^a-zA-Z0-9]/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/--*/-/g' | sed 's/^-//' | head -c 40 | sed 's/-$//')
           fi
           echo "namespace=${NAMESPACE}" >> $GITHUB_OUTPUT
           echo "Namespace to cleanup: ${NAMESPACE}"

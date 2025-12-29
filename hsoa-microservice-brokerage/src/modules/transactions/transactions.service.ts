@@ -77,7 +77,11 @@ export class TransactionsService {
         createUserRequest.lastName = party.lastName!;
         createUserRequest.email = party.email!;
         createUserRequest.phone = party.phone!;
-        createUserRequest.address = party.address!;
+        createUserRequest.address1 = party.address1;
+        createUserRequest.address2 = party.address2;
+        createUserRequest.city = party.city;
+        createUserRequest.state = party.state;
+        createUserRequest.postalCode = party.postalCode;
         createUserRequest.sourceSystem = 'ARRIVE';
         createUserRequest.verified = false;
         createUserRequest.enabled = true;

@@ -12,7 +12,19 @@ export class UserProfileEntity extends BaseEntity {
   user: AuthUserEntity;
 
   @Column({ nullable: true })
-  address?: string;
+  address1?: string;
+
+  @Column({ nullable: true })
+  address2?: string;
+
+  @Column({ nullable: true })
+  city?: string;
+
+  @Column({ nullable: true })
+  state?: string;
+
+  @Column({ nullable: true })
+  postalCode?: string;
 
   @Column({ nullable: true })
   preferredUsername?: string;

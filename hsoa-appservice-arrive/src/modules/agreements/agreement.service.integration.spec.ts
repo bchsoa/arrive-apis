@@ -17,7 +17,7 @@ import {
   Party,
 } from '@hsoa/hsoa-api-brokerage';
 import { UserClient, User } from '@hsoa/hsoa-api-auth';
-import { EmailClient } from '@hsoa/hsoa-api-messaging';
+import { EmailClient, SmsClient } from '@hsoa/hsoa-api-messaging';
 import {
   DocumentTemplateClient,
   DocumentTypeClient,
@@ -35,6 +35,7 @@ describe('AgreementService Integration Tests', () => {
   let mockPartyClient: jest.Mocked<PartyClient>;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockEmailClient: jest.Mocked<EmailClient>;
+  let mockSmsClient: jest.Mocked<SmsClient>;
   let mockDocusignService: jest.Mocked<DocusignService>;
   let mockAuthContextService: jest.Mocked<AuthContextService>;
   let mockConfigService: jest.Mocked<ConfigService>;
@@ -83,6 +84,11 @@ describe('AgreementService Integration Tests', () => {
 
     mockEmailClient = {
       sendEmailTemplate: jest.fn(),
+    } as any;
+
+    mockSmsClient = {
+      sendSms: jest.fn(),
+      sendSmsTemplate: jest.fn(),
     } as any;
 
     mockDocusignService = {
@@ -175,6 +181,10 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: EmailClient,
           useValue: mockEmailClient,
+        },
+        {
+          provide: SmsClient,
+          useValue: mockSmsClient,
         },
         {
           provide: DocusignService,
@@ -342,7 +352,11 @@ describe('AgreementService Integration Tests', () => {
         profile: {
           id: 'profile-123',
           userId: 'buyer-user-123',
-          address: '123 Main St, Wichita, KS 67202',
+          address1: '123 Main St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
           preferredUsername: 'johndoe',
           gender: null,
           birthday: null,
@@ -359,7 +373,11 @@ describe('AgreementService Integration Tests', () => {
         profile: {
           id: 'profile-456',
           userId: 'agent-user-123',
-          address: '456 Agent St, Wichita, KS 67202',
+          address1: '456 Agent St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
           preferredUsername: 'agent',
           gender: null,
           birthday: null,
@@ -505,7 +523,11 @@ describe('AgreementService Integration Tests', () => {
         profile: {
           id: 'profile-123',
           userId: 'buyer-user-123',
-          address: '123 Main St, Wichita, KS 67202',
+          address1: '123 Main St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
           preferredUsername: 'johndoe',
           gender: null,
           birthday: null,
@@ -521,7 +543,11 @@ describe('AgreementService Integration Tests', () => {
         profile: {
           id: 'profile-456',
           userId: 'agent-user-123',
-          address: '456 Agent St, Wichita, KS 67202',
+          address1: '456 Agent St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
           preferredUsername: 'agent',
           gender: null,
           birthday: null,
@@ -1253,7 +1279,7 @@ describe('AgreementService Integration Tests', () => {
       const result = await agreementService.initiateAgentSigning(
         transactionId,
         'https://example.com/return',
-        'BAA',
+        'BUYER_AGENCY_AGREEMENT',
       );
 
       expect(result).toEqual({
@@ -1311,7 +1337,7 @@ describe('AgreementService Integration Tests', () => {
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow('has no envelope');
     });
@@ -1331,14 +1357,14 @@ describe('AgreementService Integration Tests', () => {
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(ConflictException);
       await expect(
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(
         'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
@@ -1360,14 +1386,14 @@ describe('AgreementService Integration Tests', () => {
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(ConflictException);
       await expect(
         agreementService.initiateAgentSigning(
           transactionId,
           'https://example.com/return',
-          'BAA',
+          'BUYER_AGENCY_AGREEMENT',
         ),
       ).rejects.toThrow(
         'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
@@ -1811,6 +1837,480 @@ describe('AgreementService Integration Tests', () => {
       ).rejects.toThrow(
         'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
       );
+    });
+
+    it('should send SMS successfully when sendSms is true', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockSmsClient.sendSmsTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: false, sendSms: true },
+      ];
+
+      await agreementService.sendLinks(transactionId, deliveries);
+
+      // Verify SMS was sent
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(1);
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipient: expect.objectContaining({
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '+15035551234',
+            partyId: 'buyer-party-123',
+          }),
+          sender: expect.objectContaining({
+            firstName: 'Agent',
+            lastName: 'Smith',
+            phone: '+15035559999',
+          }),
+          template: 'BUYER_ARRIVE_APP_LINK',
+          data: expect.objectContaining({
+            url: expect.stringContaining('/#/'),
+          }),
+        }),
+      );
+
+      // Verify email was NOT sent
+      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+    });
+
+    it('should send both email and SMS when both are true', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+      mockSmsClient.sendSmsTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: true },
+      ];
+
+      await agreementService.sendLinks(transactionId, deliveries);
+
+      // Verify both email and SMS were sent
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should skip SMS when buyer has no phone number', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUserWithoutPhone = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: undefined, // No phone number
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUserWithoutPhone });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: false, sendSms: true },
+      ];
+
+      // Should complete without error (just logs a warning)
+      await agreementService.sendLinks(transactionId, deliveries);
+
+      // Verify SMS was NOT sent due to missing phone
+      expect(mockSmsClient.sendSmsTemplate).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when SMS fails', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockSmsClient.sendSmsTemplate.mockRejectedValue(
+        new Error('Twilio API error'),
+      );
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: false, sendSms: true },
+      ];
+
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow('Failed to send links to: +15035551234');
+    });
+
+    it('should continue processing other buyers after SMS failure', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-456',
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+      });
+      const coBuyerUser = createTestUser({
+        id: 'cobuyer-user-456',
+        firstName: 'Jane',
+        lastName: 'Smith',
+        email: 'jane.smith@example.com',
+        phone: '+15035555678',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, coBuyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'cobuyer-user-456')
+          return Promise.resolve({ user: coBuyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      // First SMS fails, second succeeds
+      mockSmsClient.sendSmsTemplate
+        .mockRejectedValueOnce(new Error('First SMS failed'))
+        .mockResolvedValueOnce({ status: 200 } as any);
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: false, sendSms: true },
+        { partyId: 'cobuyer-party-456', sendEmail: false, sendSms: true },
+      ];
+
+      // Should throw because one failed
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(BadRequestException);
+
+      // But both SMS should have been attempted
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(2);
+    });
+
+    it('should handle mixed email success and SMS failure', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+
+      // Email succeeds, SMS fails
+      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+      mockSmsClient.sendSmsTemplate.mockRejectedValue(
+        new Error('SMS delivery failed'),
+      );
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: true },
+      ];
+
+      // Should throw because SMS failed
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(BadRequestException);
+
+      // Verify email was still sent successfully
+      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
+      // Verify SMS was attempted
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should send SMS to multiple buyers with unique URLs', async () => {
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const coBuyerParty = createTestParty({
+        id: 'cobuyer-party-456',
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '+15035551234',
+      });
+      const coBuyerUser = createTestUser({
+        id: 'cobuyer-user-456',
+        firstName: 'Jane',
+        lastName: 'Smith',
+        email: 'jane.smith@example.com',
+        phone: '+15035555678',
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+        phone: '+15035559999',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createTestTransaction({ id: transactionId }),
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, coBuyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'cobuyer-user-456')
+          return Promise.resolve({ user: coBuyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockSmsClient.sendSmsTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: false, sendSms: true },
+        { partyId: 'cobuyer-party-456', sendEmail: false, sendSms: true },
+      ];
+
+      await agreementService.sendLinks(transactionId, deliveries);
+
+      // Verify SMS was sent to both buyers
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(2);
+
+      // Verify first call was for primary buyer
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          recipient: expect.objectContaining({
+            phone: '+15035551234',
+          }),
+        }),
+      );
+
+      // Verify second call was for co-buyer
+      expect(mockSmsClient.sendSmsTemplate).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          recipient: expect.objectContaining({
+            phone: '+15035555678',
+          }),
+        }),
+      );
+
+      // Verify URLs are different (contain different userId hashes)
+      const firstCall = mockSmsClient.sendSmsTemplate.mock.calls[0][0] as any;
+      const secondCall = mockSmsClient.sendSmsTemplate.mock.calls[1][0] as any;
+      expect(firstCall.data.url).not.toBe(secondCall.data.url);
     });
   });
 });
