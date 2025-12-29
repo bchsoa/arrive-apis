@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import { getLokiConfig } from './loki-config';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
@@ -17,7 +18,7 @@ describe('getLokiConfig', () => {
 
       getLokiConfig(configService, 'test-service');
 
-      expect(() => configService.getLokiConfig).toHaveBeenCalledWith('test-service');
+      expect(configService.getLokiConfig).toHaveBeenCalledWith('test-service');
     });
 
     it('should return the result from ConfigService.getLokiConfig', () => {
@@ -52,7 +53,7 @@ describe('getLokiConfig', () => {
         configService.getLokiConfig.mockReturnValue(null);
         getLokiConfig(configService, serviceName);
 
-        expect(() => configService.getLokiConfig).toHaveBeenCalledWith(serviceName);
+        expect(configService.getLokiConfig).toHaveBeenCalledWith(serviceName);
       });
     });
   });
