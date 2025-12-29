@@ -18,26 +18,26 @@ export function convertUserEntity(entity: AuthUserEntity): User {
 export function convertUserProfileEntity(
   entity: UserProfileEntity,
 ): UserProfile {
-  const userProfile = new UserProfile();
-  userProfile.id = entity.id;
-  userProfile.createdBy = entity.createdBy;
-  userProfile.createdAt = entity.createdAt;
-  userProfile.updatedAt = entity.updatedAt;
-  userProfile.deleted = entity.deleted;
-  userProfile.deletedAt = entity.deletedAt;
-  userProfile.address1 = entity.address1;
-  userProfile.address2 = entity.address2;
-  userProfile.city = entity.city;
-  userProfile.state = entity.state;
-  userProfile.postalCode = entity.postalCode;
-  userProfile.preferredUsername = entity.preferredUsername;
-  userProfile.gender = entity.gender;
-  userProfile.birthday = entity.birthday;
-  userProfile.website = entity.website;
-  userProfile.locale = entity.locale;
-  userProfile.profile = entity.profile;
-  userProfile.picture = entity.picture;
-  return userProfile;
+  return new UserProfile(
+    entity.id,
+    entity.createdBy,
+    entity.createdAt,
+    entity.updatedAt,
+    entity.deleted,
+    entity.deletedAt,
+    entity.address1,
+    entity.address2,
+    entity.city,
+    entity.state,
+    entity.postalCode,
+    entity.preferredUsername,
+    entity.gender,
+    entity.birthday,
+    entity.website,
+    entity.locale,
+    entity.profile,
+    entity.picture,
+  );
 }
 
 export function convertUserEntities(entities: AuthUserEntity[]): User[] {
