@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 import { AgreementService } from './agreement.service';
@@ -177,6 +178,15 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: UserClient,
           useValue: mockUserClient,
+        },
+        {
+          provide: HttpService,
+          useValue: {
+            get: jest.fn(),
+            post: jest.fn(),
+            put: jest.fn(),
+            delete: jest.fn(),
+          },
         },
         {
           provide: EmailClient,
