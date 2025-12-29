@@ -42,15 +42,15 @@ export class UsersService {
       if (request.displayName) existingUser.displayName = request.displayName;
       if (request.phone) existingUser.phone = request.phone;
       if (request.email) existingUser.email = request.email;
-      
+
       await this.userRepository.save(existingUser);
-      
+
       // Update profile if it exists and address is provided
       if (existingUser.profile && request.address) {
         existingUser.profile.address = request.address;
         await this.userProfileRepository.save(existingUser.profile);
       }
-      
+
       const response = new CreateUserResponse();
       response.id = existingUser.id;
       return response;

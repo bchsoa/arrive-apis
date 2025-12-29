@@ -1366,10 +1366,7 @@ export class AgreementService {
       );
     }
 
-
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] sending to Lambda...`,
-    );
+    this.logger.log(`[SubmitMortgageQuestionnaire] sending to Lambda...`);
     this.sendToPhmLambda({
       hasExistingMortgageCompany: request.hasExistingMortgageCompany,
       interestedInLowerPayment: request.interestedInLowerPayment,
@@ -1380,7 +1377,6 @@ export class AgreementService {
         error.stack,
       );
     });
-    
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
@@ -1405,9 +1401,7 @@ export class AgreementService {
       this.logger.log(
         `[SendToPhmLambda] Calling PHM Lambda at ${this.phmLambdaUrl}`,
       );
-      this.logger.log(
-        `[SendToPhmLambda] Payload: ${JSON.stringify(data)}`,
-      );
+      this.logger.log(`[SendToPhmLambda] Payload: ${JSON.stringify(data)}`);
 
       const response = await firstValueFrom(
         this.http.post(this.phmLambdaUrl, data, {

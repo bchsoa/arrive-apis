@@ -17,7 +17,6 @@ describe('getLokiConfig', () => {
 
       getLokiConfig(configService, 'test-service');
 
-      // eslint-disable-next-line @typescript-eslint/unbound-method
       expect(configService.getLokiConfig).toHaveBeenCalledWith('test-service');
     });
 
@@ -52,7 +51,7 @@ describe('getLokiConfig', () => {
       serviceNames.forEach((serviceName) => {
         configService.getLokiConfig.mockReturnValue(null);
         getLokiConfig(configService, serviceName);
-        // eslint-disable-next-line @typescript-eslint/unbound-method
+
         expect(configService.getLokiConfig).toHaveBeenCalledWith(serviceName);
       });
     });
