@@ -37,7 +37,7 @@ ingress:
   groupName: "arrive-sandbox"
   groupOrder: 100
   # Health check settings for ALB
-  healthCheckPath: /health
+  healthCheckPath: /
   healthCheckIntervalSeconds: 15
   healthCheckTimeoutSeconds: 5
   healthyThresholdCount: 2
