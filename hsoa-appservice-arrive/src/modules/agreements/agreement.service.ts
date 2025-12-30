@@ -93,10 +93,7 @@ export class AgreementService {
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
-    // update to read from env var once we have multiple environments configured
-    this.phmLambdaUrl =
-      process.env.PHM_LAMBDA_URL ||
-      'https://5kmzqz3qugv7uudn2setju6ft40fdhma.lambda-url.us-east-1.on.aws/';
+    this.phmLambdaUrl = docusignConfig.phmLambdaUrl;
   }
 
   async create(

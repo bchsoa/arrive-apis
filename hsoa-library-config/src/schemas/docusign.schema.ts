@@ -10,6 +10,7 @@ export const DocuSignConfigSchema = z.object({
   redirectUri: z.string().url(),
   privateKeyBase64: z.string().min(1, 'DocuSign Private Key is required'),
   baaTemplateId: z.string().min(1, 'DocuSign BAA Template ID is required'),
+  phmLambdaUrl: z.string().url('PHM Lambda URL must be a valid URL'),
 });
 
 export type DocuSignConfig = z.infer<typeof DocuSignConfigSchema>;
