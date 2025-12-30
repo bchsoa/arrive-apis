@@ -1,4 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { UserClient } from '@hsoa/hsoa-api-auth';
 import { AgentClient, CreateAgentRequest } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
@@ -10,6 +13,7 @@ export class ProfileService {
   constructor(
     private readonly userClient: UserClient,
     private readonly agentClient: AgentClient,
+    private readonly logger: LoggerService,
   ) {}
 
   async getProfile(userId: string): Promise<GetProfileResponse | null> {
@@ -73,10 +77,16 @@ export class ProfileService {
             verified: false,
             enabled: true,
           });
-        } catch (createError) {
-          console.warn(
-            'User creation failed, possibly duplicate:',
-            createError.message,
+        } catch (createError: unknown) {
+          const errorMessage =
+            createError instanceof Error
+              ? createError.message
+              : String(createError);
+          this.logger.error(
+            `User creation failed, possibly duplicate: ${errorMessage}`,
+            createError instanceof Error ? createError.stack : undefined,
+            // eslint-disable-next-line prettier/prettier
+            'ProfileService'
           );
         }
       }
@@ -111,13 +121,25 @@ export class ProfileService {
         agentId,
         message: 'Profile completed successfully',
       };
-    } catch (error) {
-      console.error('Profile creation error:', error);
+    } catch (error: unknown) {
+      const err = error as any;
+      const errorMessage =
+        err && typeof err.message === 'string' ? err.message : String(error);
+      this.logger.error(
+        `Profile creation error: ${errorMessage}`,
+        err?.stack,
+        // eslint-disable-next-line prettier/prettier
+        'ProfileService'
+      );
       throw new HttpException(
-        error.response?.data?.message ||
-          error.message ||
-          'Failed to complete profile',
-        error.response?.status || error.status || 500,
+        error instanceof Error && 'response' in error
+          ? (error as any).response?.data?.message || error.message
+          : error instanceof Error
+            ? error.message
+            : 'Failed to complete profile',
+        error instanceof Error && 'response' in error
+          ? (error as any).response?.status || 500
+          : 500,
       );
     }
   }

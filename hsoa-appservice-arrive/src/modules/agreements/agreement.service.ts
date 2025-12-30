@@ -44,8 +44,8 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
 } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import {
   DocusignService,
   SignerTabs,
@@ -83,12 +83,12 @@ export class AgreementService {
     private readonly documentTypeClient: DocumentTypeClient,
     private readonly documentTemplateClient: DocumentTemplateClient,
     private readonly documentSignerClient: DocumentSignerClient,
+    private readonly logger: LoggerService,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
   }
 
-  private readonly logger = new Logger(AgreementService.name);
   private readonly baaTemplateId: string;
 
   async create(
@@ -132,6 +132,8 @@ export class AgreementService {
 
     this.logger.log(
       `[CreateAgreement] Created agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     return {
@@ -170,9 +172,11 @@ export class AgreementService {
         agreements.push(agreement);
       } catch (error) {
         // Log error but continue processing other transactions
-        console.error(
-          `Failed to build agreement for transaction ${transaction.id}:`,
-          error,
+        this.logger.error(
+          `Failed to build agreement for transaction ${transaction.id}: ${error}`,
+          undefined,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
       }
     }
@@ -181,7 +185,11 @@ export class AgreementService {
   }
 
   async findOne(id: string): Promise<GetAgreementResponse> {
-    this.logger.log(`[FindOne] Looking up agreement by hash`);
+    this.logger.log(
+      `[FindOne] Looking up agreement by hash`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     // Decode the hash to get buyer and transaction IDs
     let buyerId: string;
@@ -192,10 +200,16 @@ export class AgreementService {
       [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
       this.logger.log(
         `[FindOne] Decoded - buyerId: ${buyerId}, transactionId: ${transactionId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
-      this.logger.error(`[FindOne] Failed to decode hash`);
+      this.logger.error(
+        `[FindOne] Failed to decode hash`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
       throw new BadRequestException('Invalid or malformed agreement ID');
     }
 
@@ -213,6 +227,8 @@ export class AgreementService {
 
     this.logger.log(
       `[FindOne] Found ${partiesResponse.parties.length} parties for transaction`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     // Find the party whose userId matches the buyerId from the hash
@@ -234,6 +250,9 @@ export class AgreementService {
             type: p.partyType,
           })),
         )}`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       throw new BadRequestException(
         `Buyer party not found for transaction ${transactionId}`,
@@ -247,6 +266,9 @@ export class AgreementService {
     ) {
       this.logger.error(
         `[FindOne] Party ${buyerParty.id} has type ${buyerParty.partyType}, expected BUYER or COBUYER`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       throw new BadRequestException(
         `Invalid party type for transaction ${transactionId}`,
@@ -255,10 +277,17 @@ export class AgreementService {
 
     this.logger.log(
       `[FindOne] Found ${buyerParty.partyType} party: ${buyerParty.id}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     if (!agentParty) {
-      this.logger.error(`[FindOne] No BUYER_AGENT party found`);
+      this.logger.error(
+        `[FindOne] No BUYER_AGENT party found`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
       throw new BadRequestException(
         `Buyer agent not found for transaction ${transactionId}`,
       );
@@ -297,11 +326,16 @@ export class AgreementService {
         }));
         this.logger.log(
           `[FindOne] Fetched ${response.documents.length} documents from envelope ${envelopeId}`,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
       } catch (error) {
         // Log but don't fail - return empty documents rather than failing the whole request
-        this.logger.warn(
+        this.logger.error(
           `[FindOne] Failed to fetch documents from envelope ${envelopeId}: ${error.message}`,
+          undefined,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
       }
     }
@@ -314,16 +348,24 @@ export class AgreementService {
   }
 
   async sendLink(hashedId: string): Promise<void> {
-    this.logger.log(`[SendLink] Starting sendLink for hashedId: ${hashedId}`);
+    this.logger.log(
+      `[SendLink] Starting sendLink for hashedId: ${hashedId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     const expandedId = extractBuyerAndTransaction(unhash(hashedId));
     this.logger.log(
       `[SendLink] Expanded ID - buyerId: ${expandedId[0]}, transactionId: ${expandedId[1]}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     const transaction = await this.transactionClient.findOne(expandedId[1]);
     this.logger.log(
       `[SendLink] Found transaction: ${transaction.transaction.id}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     const agreement = await this.buildAgreementFromTransaction(
@@ -331,9 +373,13 @@ export class AgreementService {
     );
     this.logger.log(
       `[SendLink] Built agreement for buyer: ${agreement.buyer.firstName} ${agreement.buyer.lastName} (${agreement.buyer.email})`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
     this.logger.log(
       `[SendLink] Agent: ${agreement.agent.firstName} ${agreement.agent.lastName} (${agreement.agent.email})`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     const recipient: EmailRecipientModel = {
@@ -350,13 +396,31 @@ export class AgreementService {
     };
 
     const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
-    this.logger.log(`[SendLink] Buyer app URL: ${buyerAppUrl}`);
-    this.logger.log(`[SendLink] Sending email via SendGrid...`);
+    this.logger.log(
+      `[SendLink] Buyer app URL: ${buyerAppUrl}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
+    this.logger.log(
+      `[SendLink] Sending email via SendGrid...`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
     this.logger.log(
       `[SendLink] Template: ${EmailTemplate.BUYER_ARRIVE_APP_LINK}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
-    this.logger.log(`[SendLink] To: ${recipient.emailAddress}`);
-    this.logger.log(`[SendLink] From: ${sender.emailAddress}`);
+    this.logger.log(
+      `[SendLink] To: ${recipient.emailAddress}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
+    this.logger.log(
+      `[SendLink] From: ${sender.emailAddress}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     try {
       const res: SendEmailResponse = await this.emailClient.sendEmailTemplate({
@@ -369,11 +433,15 @@ export class AgreementService {
       });
       this.logger.log(
         `[SendLink] Email sent successfully! Response: ${JSON.stringify(res)}`,
+        // eslint-disable-next-line prettier/prettier
+        AgreementService.name
       );
     } catch (error) {
       this.logger.error(
         `[SendLink] Failed to send email: ${error.message}`,
         error.stack,
+        // eslint-disable-next-line prettier/prettier
+        AgreementService.name
       );
       throw error;
     }
@@ -389,6 +457,8 @@ export class AgreementService {
   ): Promise<void> {
     this.logger.log(
       `[SendLinks] Starting sendLinks for transaction ${transactionId} with ${deliveries.length} delivery preferences`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     // Get all parties for this transaction
@@ -436,6 +506,8 @@ export class AgreementService {
       const delivery = deliveries[i];
       this.logger.log(
         `[SendLinks] [${i + 1}/${deliveries.length}] START processing delivery for partyId ${delivery.partyId}: email=${delivery.sendEmail}, sms=${delivery.sendSms}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       // Find the buyer party
@@ -446,6 +518,8 @@ export class AgreementService {
       if (!buyerParty) {
         this.logger.warn(
           `[SendLinks] Party with ID ${delivery.partyId} not found, skipping`,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
         continue;
       }
@@ -464,6 +538,8 @@ export class AgreementService {
       const buyerAppUrl = `http://localhost:59335/#/${hashedId}`;
       this.logger.log(
         `[SendLinks] Buyer ${buyerUser.user.firstName} ${buyerUser.user.lastName} app URL: ${buyerAppUrl}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       // Send email if requested
@@ -477,11 +553,15 @@ export class AgreementService {
 
         this.logger.log(
           `[SendLinks] [${i + 1}/${deliveries.length}] Sending email to ${recipient.emailAddress}...`,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
 
         try {
           this.logger.log(
             `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendEmailTemplate`,
+            // eslint-disable-next-line prettier/prettier
+            'AgreementService'
           );
           const res: SendEmailResponse =
             await this.emailClient.sendEmailTemplate({
@@ -496,11 +576,15 @@ export class AgreementService {
             });
           this.logger.log(
             `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - success. Response: ${JSON.stringify(res)}`,
+            // eslint-disable-next-line prettier/prettier
+            AgreementService.name
           );
         } catch (error) {
           this.logger.error(
             `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send email to ${recipient.emailAddress}: ${error.message}`,
             error.stack,
+            // eslint-disable-next-line prettier/prettier
+            AgreementService.name
           );
           failures.push({
             partyId: delivery.partyId,
@@ -518,6 +602,8 @@ export class AgreementService {
         if (!buyerPhone) {
           this.logger.warn(
             `[SendLinks] [${i + 1}/${deliveries.length}] Cannot send SMS - no phone number for ${buyerUser.user.email}`,
+            // eslint-disable-next-line prettier/prettier
+            'AgreementService'
           );
         } else {
           const smsRecipient: SmsRecipientModel = {
@@ -535,11 +621,15 @@ export class AgreementService {
 
           this.logger.log(
             `[SendLinks] [${i + 1}/${deliveries.length}] Sending SMS to ${smsRecipient.phone}...`,
+            // eslint-disable-next-line prettier/prettier
+            'AgreementService'
           );
 
           try {
             this.logger.log(
               `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendSmsTemplate`,
+              // eslint-disable-next-line prettier/prettier
+              'AgreementService'
             );
             const smsRes: SendSmsResponse =
               await this.smsClient.sendSmsTemplate({
@@ -552,11 +642,15 @@ export class AgreementService {
               });
             this.logger.log(
               `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - SMS success. Response status: ${smsRes.status}`,
+              // eslint-disable-next-line prettier/prettier
+              'AgreementService'
             );
           } catch (error) {
             this.logger.error(
               `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send SMS to ${smsRecipient.phone}: ${error.message}`,
               error.stack,
+              // eslint-disable-next-line prettier/prettier
+              'AgreementService'
             );
             failures.push({
               partyId: delivery.partyId,
@@ -577,12 +671,17 @@ export class AgreementService {
         .join('; ');
       this.logger.error(
         `[SendLinks] Completed with ${failures.length} failure(s) for transaction ${transactionId}: ${failureDetails}`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       throw new BadRequestException(`Failed to send links to: ${failedEmails}`);
     }
 
     this.logger.log(
       `[SendLinks] Completed sendLinks successfully for transaction ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
   }
 
@@ -600,9 +699,16 @@ export class AgreementService {
       [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
       this.logger.log(
         `[InitiateBuyerSigning] Decoded hash - buyerId: ${buyerId}, transactionId: ${transactionId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
     } catch {
-      this.logger.error(`[InitiateBuyerSigning] Failed to decode hash`);
+      this.logger.error(
+        `[InitiateBuyerSigning] Failed to decode hash`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
       throw new BadRequestException('Invalid or malformed agreement hash');
     }
 
@@ -615,6 +721,8 @@ export class AgreementService {
 
     this.logger.log(
       `[InitiateBuyerSigning] Initiating buyer signing for transaction ${transactionId} by ${buyer.email} (buyerId: ${buyerId})`,
+      // eslint-disable-next-line prettier/prettier
+        'AgreementService'
     );
 
     // Get the transaction to retrieve the existing envelope ID
@@ -634,6 +742,8 @@ export class AgreementService {
 
     this.logger.log(
       `[InitiateBuyerSigning] Using existing envelope ${envelopeId} for transaction ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     // Create signing session using EXISTING envelope (not a new one)
@@ -681,6 +791,8 @@ export class AgreementService {
 
     this.logger.log(
       `[InitiateAgentSigning] Initiating agent signing for transaction ${transactionId} by ${agentEmail}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     // Get the transaction to retrieve the existing envelope ID
@@ -700,6 +812,8 @@ export class AgreementService {
 
     this.logger.log(
       `[InitiateAgentSigning] Using existing envelope ${envelopeId} for transaction ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     // Create signing session using EXISTING envelope (not a new one)
@@ -723,7 +837,11 @@ export class AgreementService {
   async getAgreementPreview(
     envelopeId: string,
   ): Promise<DocusignEnvelopePreviewResponse> {
-    this.logger.log(`Getting preview for envelopeId: ${envelopeId}`);
+    this.logger.log(
+      `Getting preview for envelopeId: ${envelopeId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     const htmlPreview =
       await this.docusignService.createResponsiveHtmlPreview(envelopeId);
@@ -735,7 +853,11 @@ export class AgreementService {
   }
 
   async getEnvelopeDocument(envelopeId: string): Promise<Buffer> {
-    this.logger.log(`Getting PDF for envelope: ${envelopeId}`);
+    this.logger.log(
+      `Getting PDF for envelope: ${envelopeId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
     return this.docusignService.getDocument(envelopeId);
   }
 
@@ -745,6 +867,8 @@ export class AgreementService {
   ): Promise<SubmitMortgageQuestionnaireResponse> {
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Processing submission for hash: ${hash}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     const decoded = unhash(hash);
@@ -752,6 +876,8 @@ export class AgreementService {
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     // Validate that the transaction exists
@@ -802,11 +928,15 @@ export class AgreementService {
     if (isTransactionComplete) {
       this.logger.log(
         `[SubmitMortgageQuestionnaire] Transaction ${transactionId} marked as COMPLETE`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
     }
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
     );
 
     return {
@@ -1012,6 +1142,8 @@ export class AgreementService {
 
       this.logger.log(
         `[CreateAgreement] Creating DocuSign envelope with Agent: ${agentEmail}, Buyer: ${request.buyer.email}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       const agentTabs = this.buildAgentTabs(user, request);
@@ -1054,9 +1186,17 @@ export class AgreementService {
         signers,
       });
 
-      this.logger.log(`[CreateAgreement] Envelope created: ${envelopeId}`);
+      this.logger.log(
+        `[CreateAgreement] Envelope created: ${envelopeId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
 
-      this.logger.log(`Updating Transaction with Envelop ID ${envelopeId}`);
+      this.logger.log(
+        `Updating Transaction with Envelope ID ${envelopeId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
       await withMicroserviceErrorHandling<void>(
         () =>
           this.transactionClient.update(transactionId, {
@@ -1065,17 +1205,28 @@ export class AgreementService {
         `Unable to update transaction with transactionId ${transactionId}`,
       );
 
-      this.logger.log(`[CreateAgreement] Fetching document metadata...`);
+      this.logger.log(
+        `[CreateAgreement] Fetching document metadata...`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
       documents = await this.docusignService.listDocuments(envelopeId);
 
       this.logger.log(
         `[CreateAgreement] Created DocuSign envelope ${envelopeId} with ${documents.length} document(s) for transaction ${transactionId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
     } catch (error) {
       this.logger.error(
         `[CreateAgreement] Failed to create DocuSign envelope for transaction ${transactionId}: ${error.message}`,
+        error.stack,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
-      this.logger.error(`[CreateAgreement] Stack: ${error.stack}`);
+      throw new BadRequestException(
+        `Error creating DocuSign envelope for transaction ${transactionId}`,
+      );
     }
 
     return { envelopeId, documents };
@@ -1094,6 +1245,8 @@ export class AgreementService {
     if (!envelopeId) {
       this.logger.warn(
         `[CreateAgreement] Skipping document creation - no envelope ID for transaction ${transactionId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       return;
     }
@@ -1101,16 +1254,22 @@ export class AgreementService {
     try {
       this.logger.log(
         `[CreateDocumentAndSigners] Step 1: Fetching document type for transaction ${transactionId}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       const documentType = await this.documentTypeClient.findByDocumentTypeCode(
         DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
       );
       this.logger.log(
         `[CreateDocumentAndSigners] Document type found: ${documentType.documentType.id}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       this.logger.log(
         `[CreateDocumentAndSigners] Step 2: Fetching document template`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       const documentTemplate =
         await this.documentTemplateClient.findByDocumentTypeCode(
@@ -1118,10 +1277,14 @@ export class AgreementService {
         );
       this.logger.log(
         `[CreateDocumentAndSigners] Document template found: ${documentTemplate.documentTemplate.id}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       this.logger.log(
         `[CreateDocumentAndSigners] Step 3: Creating document record`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       const createDocumentResponse: CreateDocumentResponse =
         await withMicroserviceErrorHandling<CreateDocumentResponse>(
@@ -1144,10 +1307,14 @@ export class AgreementService {
         );
       this.logger.log(
         `[CreateDocumentAndSigners] Document created: ${createDocumentResponse.id}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       this.logger.log(
         `[CreateDocumentAndSigners] Step 4: Finding buyer agent party`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       const buyerAgent = allParties.find(
         (p) => p.partyType === PartyType.BUYER_AGENT,
@@ -1160,12 +1327,16 @@ export class AgreementService {
       }
       this.logger.log(
         `[CreateDocumentAndSigners] Buyer agent found: ${buyerAgent.id}`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       let signerOrder = 1;
 
       this.logger.log(
         `[CreateDocumentAndSigners] Step 5: Creating agent document signer`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       await withMicroserviceErrorHandling<CreateDocumentSignerResponse>(
         () =>
@@ -1183,10 +1354,14 @@ export class AgreementService {
       );
       this.logger.log(
         `[CreateDocumentAndSigners] Agent document signer created successfully`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       this.logger.log(
         `[CreateDocumentAndSigners] Step 6: Creating ${buyers.length} buyer document signer(s)`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
       const results = await Promise.allSettled(
         buyers.map((b: BuyerSummary) =>
@@ -1208,27 +1383,45 @@ export class AgreementService {
       );
       this.logger.log(
         `[CreateDocumentAndSigners] Buyer document signers creation complete`,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
 
       const failures = results.filter((r) => r.status === 'rejected');
       if (failures.length > 0) {
         this.logger.warn(
           `${failures.length} document signers failed to create`,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
       }
     } catch (error) {
       this.logger.error(
-        `[CreateAgreement] Failed to create document and signers for transaction ${transactionId}`,
+        `[CreateAgreement] Failed to create document and signers for transaction ${transactionId}: ${error.message}`,
+        error.stack,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
       );
-      this.logger.error(`Error message: ${error.message}`);
-      this.logger.error(`Error stack: ${error.stack}`);
-      this.logger.error(`Full error object: ${JSON.stringify(error, null, 2)}`);
+      this.logger.error(
+        `Full error object: ${JSON.stringify(error, null, 2)}`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'AgreementService'
+      );
 
       // Log response details if this is an HTTP error
       if (error.response) {
-        this.logger.error(`Response status: ${error.response.status}`);
+        this.logger.error(
+          `Response status: ${error.response.status}`,
+          undefined,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
+        );
         this.logger.error(
           `Response data: ${JSON.stringify(error.response.data, null, 2)}`,
+          undefined,
+          // eslint-disable-next-line prettier/prettier
+          'AgreementService'
         );
       }
     }
@@ -1369,7 +1562,11 @@ export class AgreementService {
     const tabs: SignerTabs = {};
     if (textTabs.length > 0) tabs.textTabs = textTabs;
 
-    this.logger.log(`[BuildAgentTabs] Built ${textTabs.length} text tabs`);
+    this.logger.log(
+      `[BuildAgentTabs] Built ${textTabs.length} text tabs`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     return tabs;
   }
@@ -1401,7 +1598,11 @@ export class AgreementService {
     const tabs: SignerTabs = {};
     if (textTabs.length > 0) tabs.textTabs = textTabs;
 
-    this.logger.log(`[BuildBuyerTabs] Built ${textTabs.length} text tabs`);
+    this.logger.log(
+      `[BuildBuyerTabs] Built ${textTabs.length} text tabs`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     return tabs;
   }
@@ -1442,7 +1643,11 @@ export class AgreementService {
     const tabs: SignerTabs = {};
     if (textTabs.length > 0) tabs.textTabs = textTabs;
 
-    this.logger.log(`[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`);
+    this.logger.log(
+      `[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementService'
+    );
 
     return tabs;
   }

@@ -5,7 +5,8 @@ export class LogSanitizer {
   private static readonly PII_PATTERNS = {
     email: /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/gi,
     ssn: /\b\d{3}-\d{2}-\d{4}\b/g,
-    phone: /\b(?:\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}\b/g,
+    phone:
+      /\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}\b/g,
     creditCard: /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g,
     apiKey: /(api[_-]?key|apikey|x-api-key)\s*[:=]\s*([^\s]+)/gi,
     password: /(password|passwd|pwd)\s*[:=]\s*([^\s"']+)/gi,
@@ -23,6 +24,11 @@ export class LogSanitizer {
       return '';
     }
 
+    // Truncate overly long strings to prevent expensive polynomial regex processing delays
+    if (input.length > 1000) {
+      input = input.substring(0, 985) + '... [TRUNCATED]';
+    }
+
     let sanitized = input;
 
     // Mask emails
@@ -37,16 +43,16 @@ export class LogSanitizer {
       '[REDACTED_SSN]',
     );
 
+    // Mask credit cards (before phone numbers to avoid false matches)
+    sanitized = sanitized.replace(
+      LogSanitizer.PII_PATTERNS.creditCard,
+      '[REDACTED_CARD]',
+    );
+
     // Mask phone numbers
     sanitized = sanitized.replace(
       LogSanitizer.PII_PATTERNS.phone,
       '[REDACTED_PHONE]',
-    );
-
-    // Mask credit cards
-    sanitized = sanitized.replace(
-      LogSanitizer.PII_PATTERNS.creditCard,
-      '[REDACTED_CARD]',
     );
 
     // Mask API keys

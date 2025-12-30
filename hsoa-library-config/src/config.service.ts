@@ -182,8 +182,8 @@ export class ConfigService {
       host: EnvLoader.getString('LOKI_HOST'),
       userName: EnvLoader.getString('LOKI_USERNAME'),
       password: EnvLoader.getString('LOKI_PASSWORD'),
-      appName: EnvLoader.getString('LOKI_APP_NAME'),
-      logLevel: EnvLoader.getString('LOKI_LOG_LEVEL', 'info'),
+      appName: EnvLoader.getString('APP_NAME'),
+      logLevel: EnvLoader.getString('LOG_LEVEL', 'info'),
       // optional
       isConfigured: true,
     };

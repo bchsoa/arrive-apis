@@ -19,7 +19,14 @@ import { LoggerFactory } from './winston/logger.factory';
       inject: [ConfigService],
     },
     LoggerService,
+    CorrelationIdMiddleware,
+    HttpLoggingMiddleware,
   ],
-  exports: [LoggerService, CorrelationIdMiddleware, HttpLoggingMiddleware],
+  exports: [
+    'LOGGER',
+    LoggerService,
+    CorrelationIdMiddleware,
+    HttpLoggingMiddleware,
+  ],
 })
 export class LoggingModule {}

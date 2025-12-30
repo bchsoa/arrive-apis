@@ -10,6 +10,7 @@ import { sanitizeLog } from '../utils/log-sanitizer';
 
 interface RequestWithUser extends RequestWithCorrelationId {
   user?: { id: string; email?: string };
+  rawBody?: Buffer;
 }
 
 @Injectable()
@@ -34,12 +35,17 @@ export class HttpLoggingMiddleware implements NestMiddleware {
     res.setHeader('X-Correlation-Id', correlationId);
 
     // Sanitize request body and headers before logging
-    const sanitizedBody = req.body ? sanitizeLog(req.body) : {};
+    // Handle both parsed body and rawBody (for signature validation routes)
+    const sanitizedBody = req.body
+      ? sanitizeLog(req.body)
+      : req.rawBody
+        ? '[Raw body available for signature validation]'
+        : {};
     const sanitizedHeaders = sanitizeLog(req.headers) as Record<string, any>;
     const sanitizedUrl = sanitizeLog(req.url) as string;
 
     // Log incoming request
-    this.logger.info('Incoming HTTP request', {
+    this.logger.log('info', 'Incoming HTTP request', {
       correlationId,
       method: req.method,
       url: sanitizedUrl,
@@ -64,7 +70,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
             ? 'warn'
             : 'info';
 
-      this.logger[logLevel]('HTTP response', {
+      this.logger.log(logLevel, 'HTTP response', {
         correlationId,
         method: req.method,
         url: sanitizedUrl,
@@ -81,7 +87,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
     res.on('error', (error: Error) => {
       const duration = Date.now() - startTime;
 
-      this.logger.error('HTTP response error', {
+      this.logger.log('error', 'HTTP response error', {
         correlationId,
         method: req.method,
         url: sanitizedUrl,

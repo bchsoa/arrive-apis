@@ -35,14 +35,43 @@ COPY --from=builder /app/hsoa-api-brokerage ./hsoa-api-brokerage
 
 ## Dependency Order
 
-Libraries must be built before packages that depend on them:
+Libraries must be built before packages that depend on them.
 
-1. `hsoa-library-config` (first – no dependencies)
-2. `hsoa-library-commons` (depends on config)
-3. `hsoa-library-storage` (depends on commons)
-4. `hsoa-library-auth` (depends on api-auth)
-5. API packages (`hsoa-api-*`)
-6. Microservices/Appservices (last)
+### How to Determine Build Order
+
+Check the `package.json` of the package you want to add. Look for `@hsoa/*` or `workspace:*` entries in the `dependencies` section:
+
+```bash
+# Example: Check what hsoa-library-logging depends on
+grep "@hsoa" hsoa-library-logging/package.json
+```
+
+**Rule: If package A depends on `@hsoa/B`, then B must be built before A.**
+
+### Current Dependency Graph
+
+```
+hsoa-library-config (no deps - BUILD FIRST)
+    │
+    ├── hsoa-library-logging (depends on config)
+    ├── hsoa-library-commons (depends on config)
+    ├── hsoa-api-auth (depends on config, commons)
+    │       │
+    │       └── hsoa-library-auth (depends on api-auth)
+    │
+    └── hsoa-appservice-* / hsoa-microservice-* (depend on all of the above)
+```
+
+### Build Order Summary
+
+1. `hsoa-library-config` (first – no internal dependencies)
+2. `hsoa-library-logging` (depends on config)
+3. `hsoa-library-commons` (depends on config)
+4. `hsoa-library-storage` (depends on commons)
+5. `hsoa-api-auth` (depends on config, commons)
+6. `hsoa-library-auth` (depends on api-auth)
+7. API packages (`hsoa-api-*`)
+8. Microservices/Appservices (last)
 
 ## Quick Reference
 

@@ -1,4 +1,5 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import * as crypto from 'crypto';
 
 /**
@@ -7,15 +8,16 @@ import * as crypto from 'crypto';
  */
 @Injectable()
 export class WebhookValidatorService {
-  private readonly logger = new Logger(WebhookValidatorService.name);
   private readonly webhookSecret: string;
 
-  constructor() {
+  constructor(private readonly logger: LoggerService) {
     const tempWebhookSecret = process.env.ESIGN_WEBHOOK_SECRET;
 
     if (!tempWebhookSecret) {
       this.logger.warn(
         'ESIGN_WEBHOOK_SECRET is not configured. Webhook signature validation will fail.',
+        // eslint-disable-next-line prettier/prettier
+        'WebhookValidatorService'
       );
       this.webhookSecret = '';
     } else {
@@ -31,20 +33,48 @@ export class WebhookValidatorService {
    */
   validateSignature(payload: string, signature: string): void {
     if (!signature) {
-      this.logger.error('Webhook received without signature header');
+      this.logger.error(
+        'Webhook received without signature header',
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        'WebhookValidatorService'
+      );
       throw new UnauthorizedException('Missing signature header');
     }
 
     const expectedSignature = this.computeSignature(payload);
 
     // Debug logging
-    this.logger.debug(`Received signature: ${signature}`);
-    this.logger.debug(`Expected signature: ${expectedSignature}`);
-    this.logger.debug(`Received signature length: ${signature.length}`);
-    this.logger.debug(`Expected signature length: ${expectedSignature.length}`);
-    this.logger.debug(`Payload length: ${payload.length}`);
-    this.logger.debug(`Payload preview: ${payload.substring(0, 100)}...`);
-
+    this.logger.debug(
+      `Received signature: ${signature}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
+    this.logger.debug(
+      `Expected signature: ${expectedSignature}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
+    this.logger.debug(
+      `Received signature length: ${signature.length}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
+    this.logger.debug(
+      `Expected signature length: ${expectedSignature.length}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
+    this.logger.debug(
+      `Payload length: ${payload.length}`,
+      // eslint-disable-next-line prettier/prettier
+        'WebhookValidatorService'
+    );
+    this.logger.debug(
+      `Payload preview: ${payload.substring(0, 100)}...`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
     try {
       // Use timing-safe comparison to prevent timing attacks
       const isValid = crypto.timingSafeEqual(
@@ -53,12 +83,20 @@ export class WebhookValidatorService {
       );
 
       if (!isValid) {
-        this.logger.error('Webhook signature validation failed');
-        this.logger.error('Signatures do not match');
+        this.logger.error(
+          'Webhook signature validation failed: Signatures do not match',
+          undefined,
+          // eslint-disable-next-line prettier/prettier
+          'WebhookValidatorService'
+        );
         throw new UnauthorizedException('Invalid webhook signature');
       }
 
-      this.logger.log('Webhook signature validated successfully');
+      this.logger.log(
+        'Webhook signature validated successfully',
+        // eslint-disable-next-line prettier/prettier
+        'WebhookValidatorService'
+      );
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;
@@ -68,6 +106,9 @@ export class WebhookValidatorService {
       if (error instanceof Error) {
         this.logger.error(
           `Webhook signature validation error: ${error.message}`,
+          error.stack,
+          // eslint-disable-next-line prettier/prettier
+          'WebhookValidatorService'
         );
       }
       throw new UnauthorizedException('Invalid webhook signature');
@@ -80,12 +121,26 @@ export class WebhookValidatorService {
    * @private
    */
   private computeSignature(payload: string): string {
-    this.logger.debug(`### Payload length: ${payload.length}`);
-    this.logger.debug(`### First 100: ${payload.substring(0, 100)}`);
+    this.logger.debug(
+      `### Payload length: ${payload.length}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
+    this.logger.debug(
+      `### First 100: ${payload.substring(0, 100)}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
     this.logger.debug(
       `### Last 100: ${payload.substring(payload.length - 100)}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
     );
-    this.logger.debug(`### Ends with newline: ${payload.endsWith('\n')}`);
+    this.logger.debug(
+      `### Ends with newline: ${payload.endsWith('\n')}`,
+      // eslint-disable-next-line prettier/prettier
+      'WebhookValidatorService'
+    );
 
     return crypto
       .createHmac('sha256', this.webhookSecret)

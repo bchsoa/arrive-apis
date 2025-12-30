@@ -27,6 +27,7 @@ import {
 } from '@hsoa/hsoa-api-documents';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
 
 describe('AgreementService Integration Tests', () => {
@@ -44,6 +45,7 @@ describe('AgreementService Integration Tests', () => {
   let mockDocumentClient: jest.Mocked<DocumentClient>;
   let mockEsignDocumentClient: jest.Mocked<EsignDocumentClient>;
   let mockDocumentSignerClient: jest.Mocked<DocumentSignerClient>;
+  //let mockLoggerService: jest.Mocked<LoggerService>;
   let module: TestingModule;
 
   // Increase timeout for integration tests
@@ -162,6 +164,14 @@ describe('AgreementService Integration Tests', () => {
       remove: jest.fn(),
     } as any;
 
+    // mockLoggerService = {
+    //   log: jest.fn(),
+    //   error: jest.fn(),
+    //   warn: jest.fn(),
+    //   debug: jest.fn(),
+    //   verbose: jest.fn(),
+    // } as any;
+
     // Create NestJS Testing Module
     module = await Test.createTestingModule({
       providers: [
@@ -218,6 +228,11 @@ describe('AgreementService Integration Tests', () => {
           provide: DocumentSignerClient,
           useValue: mockDocumentSignerClient,
         },
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-agreement-service', 'debug'),
+        },
+        LoggerService,
       ],
     }).compile();
 

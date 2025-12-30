@@ -8,6 +8,7 @@ import { InitiateESignRequest } from './models/input/initiate-esign.request';
 import { SendLinksRequest } from './models/input/send-links.request';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { User } from '@hsoa/hsoa-api-auth';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('AgreementController', () => {
   let controller: AgreementController;
@@ -32,10 +33,18 @@ describe('AgreementController', () => {
     getTemplate: jest.fn(),
   };
 
+  const mockLoggerService = {
+    log: jest.fn(),
+    error: jest.fn(),
+    warn: jest.fn(),
+    debug: jest.fn(),
+    verbose: jest.fn(),
+  };
+
   beforeEach(async () => {
     mockAuthContextService = {
       getUser: jest.fn(),
-      getUserId: jest.fn(),
+      getSub: jest.fn(),
       getEmail: jest.fn(),
       getRoles: jest.fn(),
     } as any;
@@ -54,6 +63,10 @@ describe('AgreementController', () => {
         {
           provide: AuthContextService,
           useValue: mockAuthContextService,
+        },
+        {
+          provide: LoggerService,
+          useValue: mockLoggerService,
         },
       ],
     }).compile();
@@ -585,7 +598,7 @@ describe('AgreementController', () => {
       it('should create agreement when user is authenticated', async () => {
         const mockUser = createMockUser();
         mockAuthContextService.getUser.mockReturnValue(mockUser);
-        mockAuthContextService.getUserId.mockReturnValue(mockUser.sub);
+        mockAuthContextService.getSub.mockReturnValue(mockUser.sub);
 
         const request = createValidRequest();
         const expectedResponse = {
@@ -605,7 +618,7 @@ describe('AgreementController', () => {
 
       it('should create agreement when user is not authenticated (optional auth)', async () => {
         mockAuthContextService.getUser.mockReturnValue(undefined);
-        mockAuthContextService.getUserId.mockReturnValue(undefined);
+        mockAuthContextService.getSub.mockReturnValue(undefined);
 
         const request = createValidRequest();
         const expectedResponse = {
@@ -838,24 +851,24 @@ describe('AgreementController', () => {
       it('should have access to user context in authenticated requests', () => {
         const mockUser = createMockUser();
         mockAuthContextService.getUser.mockReturnValue(mockUser);
-        mockAuthContextService.getUserId.mockReturnValue(mockUser.sub);
+        mockAuthContextService.getSub.mockReturnValue(mockUser.sub);
         mockAuthContextService.getEmail.mockReturnValue(mockUser.email);
         mockAuthContextService.getRoles.mockReturnValue(['agent']);
 
         expect(mockAuthContextService.getUser()).toEqual(mockUser);
-        expect(mockAuthContextService.getUserId()).toBe('cognito-sub-123');
+        expect(mockAuthContextService.getSub()).toBe('cognito-sub-123');
         expect(mockAuthContextService.getEmail()).toBe('agent@example.com');
         expect(mockAuthContextService.getRoles()).toContain('agent');
       });
 
       it('should handle undefined user context in unauthenticated requests', () => {
         mockAuthContextService.getUser.mockReturnValue(undefined);
-        mockAuthContextService.getUserId.mockReturnValue(undefined);
+        mockAuthContextService.getSub.mockReturnValue(undefined);
         mockAuthContextService.getEmail.mockReturnValue(undefined);
         mockAuthContextService.getRoles.mockReturnValue([]);
 
         expect(mockAuthContextService.getUser()).toBeUndefined();
-        expect(mockAuthContextService.getUserId()).toBeUndefined();
+        expect(mockAuthContextService.getSub()).toBeUndefined();
         expect(mockAuthContextService.getEmail()).toBeUndefined();
         expect(mockAuthContextService.getRoles()).toEqual([]);
       });

@@ -8,14 +8,12 @@ export const createLokiTransport = (
   serviceName: string,
 ): LokiTransport | null => {
   const config = getLokiConfig(configService, serviceName);
-
   if (!config || !config.isConfigured) {
     return null;
   }
 
   // Construct basicAuth from userName and password
   const basicAuth = `${config.userName}:${config.password}`;
-
   return new LokiTransport({
     host: config.host,
     basicAuth: basicAuth,
@@ -27,8 +25,8 @@ export const createLokiTransport = (
       format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
       format.json(),
     ),
-    // onConnectionError: (err) => {
-    //   console.error('Loki connection error:', err);
-    // },
+    onConnectionError: (err) => {
+      console.error('Loki connection error:', err);
+    },
   });
 };

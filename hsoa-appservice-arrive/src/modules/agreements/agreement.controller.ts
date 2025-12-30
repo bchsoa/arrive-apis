@@ -11,6 +11,7 @@ import {
   UseGuards,
   Headers,
 } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import type { Response } from 'express';
 import {
   ApiTags,
@@ -46,6 +47,7 @@ export class AgreementController {
   constructor(
     private readonly agreementsService: AgreementService,
     private readonly docusignTemplateService: DocusignTemplateService,
+    private readonly logger: LoggerService,
   ) {}
 
   @Post()
@@ -83,11 +85,17 @@ export class AgreementController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   async sendLink(@Body() request: SendLinkRequest): Promise<void> {
-    console.log(
+    this.logger.log(
       `[SendLink Controller] Received send-link request: ${JSON.stringify(request)}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementController'
     );
     await this.agreementsService.sendLink(request.id);
-    console.log(`[SendLink Controller] Send-link completed successfully`);
+    this.logger.log(
+      `[SendLink Controller] Send-link completed successfully`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementController'
+    );
   }
 
   @Post(':transactionId/send-links')
@@ -113,12 +121,16 @@ export class AgreementController {
     @Param('transactionId') transactionId: string,
     @Body() request: SendLinksRequest,
   ): Promise<void> {
-    console.log(
+    this.logger.log(
       `[SendLinks Controller] Received send-links request for transaction ${transactionId}: ${JSON.stringify(request)}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementController'
     );
     await this.agreementsService.sendLinks(transactionId, request.deliveries);
-    console.log(
+    this.logger.log(
       `[SendLinks Controller] Send-links completed successfully for transaction ${transactionId}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementController'
     );
   }
 
@@ -228,7 +240,11 @@ export class AgreementController {
     @Body() request: InitiateESignRequest,
     @Headers('origin') origin?: string,
   ): Promise<DocusignSessionResponse> {
-    console.log(`[DocuSign] Received origin header: ${origin}`);
+    this.logger.log(
+      `[DocuSign] Received origin header: ${origin}`,
+      // eslint-disable-next-line prettier/prettier
+      'AgreementController'
+    );
     return this.agreementsService.initiateAgentSigning(
       agreementId,
       request.returnUrl,

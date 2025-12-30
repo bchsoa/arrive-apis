@@ -5,6 +5,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable no-useless-catch */
 import { Injectable } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService, DocuSignConfig } from '@hsoa/hsoa-library-config';
 import * as docusign from 'docusign-esign';
 import {
@@ -17,7 +18,10 @@ export class DocusignTemplateService {
   private apiClient: docusign.ApiClient;
   private docusignConfig: DocuSignConfig;
 
-  constructor(private configService: ConfigService) {
+  constructor(
+    private configService: ConfigService,
+    private readonly logger: LoggerService,
+  ) {
     this.docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.apiClient = new docusign.ApiClient();
     const oauthBasePath = this.docusignConfig.authServer.replace(

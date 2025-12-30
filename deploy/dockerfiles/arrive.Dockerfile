@@ -11,6 +11,7 @@ RUN pnpm install --no-frozen-lockfile
 
 # Build in correct dependency order (config before commons, api-auth before library-auth!)
 RUN pnpm --filter hsoa-library-config build && \
+    pnpm --filter hsoa-library-logging build && \
     pnpm --filter hsoa-library-commons build && \
     pnpm --filter hsoa-api-auth build && \
     pnpm --filter hsoa-library-auth build && \
@@ -30,6 +31,7 @@ COPY --from=builder /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=builder /app/node_modules ./node_modules
 
 COPY --from=builder /app/hsoa-library-config ./hsoa-library-config
+COPY --from=builder /app/hsoa-library-logging ./hsoa-library-logging
 COPY --from=builder /app/hsoa-library-commons ./hsoa-library-commons
 COPY --from=builder /app/hsoa-api-auth ./hsoa-api-auth
 COPY --from=builder /app/hsoa-library-auth ./hsoa-library-auth

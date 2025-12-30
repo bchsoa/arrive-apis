@@ -28,7 +28,7 @@ export const LoggerFactory = (
   // Custom format for all transports
   const customFormat = format.combine(
     sanitizationFormat,
-    format.timestamp({ format: 'iso' }),
+    format.timestamp({}),
     format.errors({ stack: true }),
     format.metadata(),
     format.json(),
@@ -36,7 +36,7 @@ export const LoggerFactory = (
 
   // Console-specific format
   const consoleFormat = format.combine(
-    format.timestamp({ format: 'iso8601' }),
+    format.timestamp({}),
     format.colorize(),
     format.align(),
     format.printf(({ level, message, timestamp, correlationId, ...meta }) => {

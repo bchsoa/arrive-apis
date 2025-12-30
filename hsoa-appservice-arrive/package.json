@@ -22,17 +22,18 @@
     "swagger:generate": "ts-node -r tsconfig-paths/register src/generate-swagger.ts"
   },
   "dependencies": {
+    "@hsoa/hsoa-api-auth": "workspace:*",
+    "@hsoa/hsoa-api-brokerage": "workspace:*",
+    "@hsoa/hsoa-api-documents": "workspace:*",
+    "@hsoa/hsoa-api-messaging": "workspace:*",
     "@hsoa/hsoa-library-auth": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@hsoa/hsoa-library-config": "workspace:*",
-    "@hsoa/hsoa-api-brokerage": "workspace:*",
-    "@hsoa/hsoa-api-auth": "workspace:*",
-    "@hsoa/hsoa-api-messaging": "workspace:*",
-    "@hsoa/hsoa-api-documents": "workspace:*",
+    "@hsoa/hsoa-library-logging": "workspace:*",
     "@nestjs/axios": "catalog:api",
     "@nestjs/common": "catalog:",
-    "@nestjs/core": "catalog:",
     "@nestjs/config": "catalog:appservice",
+    "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:api",
     "axios": "catalog:api",
@@ -41,7 +42,8 @@
     "docusign-esign": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
-    "uuid": "catalog:"
+    "uuid": "catalog:",
+    "winston": "catalog:"
   },
   "devDependencies": {
     "@eslint/eslintrc": "catalog:dev",

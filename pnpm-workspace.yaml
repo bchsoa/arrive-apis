@@ -1,34 +1,40 @@
 packages:
-  - 'hsoa-*'
+  - hsoa-*
+
 catalogs:
-  # Default catalog (used by all)
+  api:
+    '@nestjs/axios': ^4.0.1
+    '@nestjs/swagger': ^11.2.1
+    axios: ^1.7.9
+    express: ^5.1.0
+  appservice:
+    '@nestjs/config': ^4.0.2
   default:
+    '@aws-sdk/client-s3': ^3.705.0
+    '@aws-sdk/s3-request-presigner': ^3.705.0
     '@nestjs/common': ^11.0.1
     '@nestjs/core': ^11.0.1
     '@nestjs/platform-express': ^11.0.1
-    typescript: ^5.7.3
-    class-validator: ^0.14.2
     class-transformer: ^0.5.1
+    class-validator: ^0.14.2
+    docusign-esign: ^8.5.0
+    file-type: ^21.1.0
+    nest-winston: ^1.10.2
     reflect-metadata: ^0.2.2
     rxjs: ^7.8.1
+    typescript: ^5.7.3
     uuid: ^13.0.0
     uuidv7: ^1.0.2
-    file-type: ^21.1.0
-    zod: ^3.22.4
-    '@aws-sdk/client-s3': ^3.705.0
-    '@aws-sdk/s3-request-presigner': ^3.705.0
-    docusign-esign: ^8.5.0
-    winston: ^3.18.3
+    winston: ^3.19.0
     winston-loki: ^6.1.3
-    nest-winston: ^1.10.2
-
-  # Development dependencies (shared across all projects)
+    zod: ^3.22.4
   dev:
     '@eslint/eslintrc': ^3.2.0
     '@eslint/js': ^9.18.0
     '@nestjs/cli': ^11.0.0
     '@nestjs/schematics': ^11.0.0
     '@nestjs/testing': ^11.0.1
+    '@testcontainers/postgresql': ^11.8.1
     '@types/bcryptjs': ^2.4.6
     '@types/express': ^5.0.0
     '@types/jest': ^30.0.0
@@ -43,30 +49,16 @@ catalogs:
     prettier: ^3.4.2
     source-map-support: ^0.5.21
     supertest: ^7.0.0
+    testcontainers: ^11.8.1
     ts-jest: ^29.2.5
     ts-loader: ^9.5.2
     ts-node: ^10.9.2
     tsconfig-paths: ^4.2.0
     typescript-eslint: ^8.20.0
-    '@testcontainers/postgresql': ^11.8.1
-    'testcontainers': ^11.8.1
-
-  # Microservice-specific catalog
   microservice:
     '@nestjs/typeorm': ^11.0.0
-    typeorm: ^0.3.27
-    pg: ^8.16.3
-    dotenv: ^17.2.3
-    typeorm-naming-strategies: ^4.1.0
     bcryptjs: ^2.4.3
-
-  # Appservice-specific catalog
-  appservice:
-    '@nestjs/config': ^4.0.2
-
-  # API-specific catalog
-  api:
-    '@nestjs/axios': ^4.0.1
-    '@nestjs/swagger': ^11.2.1
-    express: ^5.1.0
-    axios: ^1.7.9
+    dotenv: ^17.2.3
+    pg: ^8.16.3
+    typeorm: ^0.3.27
+    typeorm-naming-strategies: ^4.1.0
