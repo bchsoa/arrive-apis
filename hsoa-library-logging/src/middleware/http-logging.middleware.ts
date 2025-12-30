@@ -9,7 +9,7 @@ import {
 import { sanitizeLog } from '../utils/log-sanitizer';
 
 interface RequestWithUser extends RequestWithCorrelationId {
-  user?: { id: string; email?: string };
+  user?: { userId: string; email?: string };
   rawBody?: Buffer;
 }
 
@@ -53,8 +53,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
       query: sanitizeLog(req.query) as Record<string, any>,
       headers: sanitizedHeaders,
       body: sanitizedBody,
-      userId: req.user?.id,
-      userEmail: req.user?.email,
+      userId: req.user?.userId,
       ip: req.ip || req.socket.remoteAddress,
       userAgent: req.headers['user-agent'],
     });
@@ -77,8 +76,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
         path: req.path,
         statusCode: res.statusCode,
         duration: `${duration}ms`,
-        userId: req.user?.id,
-        userEmail: req.user?.email,
+        userId: req.user?.userId,
         responseSize: res.getHeader('content-length'),
       });
     });
@@ -96,7 +94,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
         duration: `${duration}ms`,
         error: error.message,
         stack: error.stack,
-        userId: req.user?.id,
+        userId: req.user?.userId,
       });
     });
 

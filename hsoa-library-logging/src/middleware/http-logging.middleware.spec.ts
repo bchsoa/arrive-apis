@@ -4,7 +4,7 @@ import { Logger } from 'winston';
 import { RequestWithCorrelationId } from '../types/express-request';
 
 interface RequestWithUser extends RequestWithCorrelationId {
-  user?: { id: string; email?: string };
+  user?: { userId: string; email?: string };
 }
 
 describe('HttpLoggingMiddleware', () => {
@@ -171,7 +171,7 @@ describe('HttpLoggingMiddleware', () => {
 
     it('should log user information if present', () => {
       mockRequest.user = {
-        id: 'user-123',
+        userId: 'user-123',
         email: 'user@test.com',
       };
 
@@ -186,7 +186,6 @@ describe('HttpLoggingMiddleware', () => {
         'Incoming HTTP request',
         expect.objectContaining({
           userId: 'user-123',
-          userEmail: 'user@test.com',
         }),
       );
     });
@@ -356,7 +355,7 @@ describe('HttpLoggingMiddleware', () => {
 
     it('should include user information in response log', () => {
       mockRequest.user = {
-        id: 'user-123',
+        userId: 'user-123',
         email: 'user@test.com',
       };
 
@@ -373,7 +372,6 @@ describe('HttpLoggingMiddleware', () => {
         'HTTP response',
         expect.objectContaining({
           userId: 'user-123',
-          userEmail: 'user@test.com',
         }),
       );
     });
@@ -427,7 +425,7 @@ describe('HttpLoggingMiddleware', () => {
 
     it('should include user ID in error log', () => {
       const error = new Error('Test error');
-      mockRequest.user = { id: 'user-123' };
+      mockRequest.user = { userId: 'user-123' };
 
       middleware.use(
         mockRequest as RequestWithUser,
@@ -499,11 +497,10 @@ describe('HttpLoggingMiddleware', () => {
         mockLogger.log.mock.calls[0] as unknown as [string, string, any]
       )[2];
       expect(logCall.userId).toBeUndefined();
-      expect(logCall.userEmail).toBeUndefined();
     });
 
     it('should handle user without email', () => {
-      mockRequest.user = { id: 'user-123' };
+      mockRequest.user = { userId: 'user-123' };
 
       middleware.use(
         mockRequest as RequestWithUser,
@@ -515,7 +512,6 @@ describe('HttpLoggingMiddleware', () => {
         mockLogger.log.mock.calls[0] as unknown as [string, string, any]
       )[2];
       expect(logCall.userId).toBe('user-123');
-      expect(logCall.userEmail).toBeUndefined();
     });
 
     it('should handle missing query params', () => {

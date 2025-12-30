@@ -72,7 +72,6 @@ export class LogSanitizer {
       LogSanitizer.PII_PATTERNS.token,
       '$1=[REDACTED_TOKEN]',
     );
-
     return sanitized;
   }
 
@@ -120,7 +119,6 @@ export class LogSanitizer {
         sanitized[key] = null;
       }
     }
-
     return sanitized;
   }
 

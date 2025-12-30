@@ -5,7 +5,7 @@ import { Logger } from 'winston';
 import { RequestWithCorrelationId } from '../types/express-request';
 
 interface RequestWithUser extends RequestWithCorrelationId {
-  user?: { id: string; email?: string };
+  user?: { userId: string; email?: string };
 }
 
 describe('ExceptionLoggingFilter', () => {
@@ -170,7 +170,7 @@ describe('ExceptionLoggingFilter', () => {
 
     it('should include user ID when present', () => {
       const exception = new HttpException('Forbidden', HttpStatus.FORBIDDEN);
-      mockRequest.user = { id: 'user-123' };
+      mockRequest.user = { userId: 'user-123' };
 
       filter.catch(exception, mockArgumentsHost);
 
