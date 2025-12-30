@@ -29,6 +29,7 @@
     "@hsoa/hsoa-api-documents": "workspace:*",
     "@hsoa/hsoa-api-brokerage": "workspace:*",
     "@hsoa/hsoa-library-config": "workspace:*",
+    "@hsoa/hsoa-library-health": "workspace:*",
     "@hsoa/hsoa-library-storage": "workspace:*",
     "@nestjs/axios": "catalog:api",
     "@nestjs/common": "catalog:",

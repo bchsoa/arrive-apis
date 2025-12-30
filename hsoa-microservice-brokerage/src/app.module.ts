@@ -3,6 +3,7 @@ import { BrokerageModule } from './modules/brokerage/brokerage.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CompaniesModule } from './modules/companies/companies-module';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
+import { HealthModule } from '@hsoa/hsoa-library-health';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { AgentsModule } from './modules/agents/agents.module';
 import { PartiesModule } from './modules/parties/parties.module';
@@ -32,6 +33,18 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
           migrations: [__dirname + '/db/migrations/*.{ts,js}'],
         };
       },
+    }),
+    // Health check endpoint at /health with database monitoring
+    HealthModule.forRootAsync({
+      imports: [],
+      inject: [],
+      useFactory: () => ({
+        database: true, // Check PostgreSQL connection
+        memory: {
+          heapUsedThreshold: 150 * 1024 * 1024, // 150MB
+          rssThreshold: 300 * 1024 * 1024, // 300MB
+        },
+      }),
     }),
     BrokerageModule,
     CompaniesModule,

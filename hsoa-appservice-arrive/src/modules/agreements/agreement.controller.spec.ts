@@ -44,6 +44,7 @@ describe('AgreementController', () => {
   beforeEach(async () => {
     mockAuthContextService = {
       getUser: jest.fn(),
+      getUserId: jest.fn(),
       getSub: jest.fn(),
       getEmail: jest.fn(),
       getRoles: jest.fn(),

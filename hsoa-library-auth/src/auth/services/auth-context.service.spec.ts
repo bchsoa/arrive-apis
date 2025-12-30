@@ -25,20 +25,20 @@ describe('AuthContextService', () => {
     });
 
     it('should return user when context is set', () => {
-      const mockUser: User = {
+      const mockUser = {
         id: 'user-uuid',
         sub: 'cognito-sub',
         email: 'test@example.com',
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as User;
 
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: mockUser,
         sub: 'cognito-sub',
         email: 'test@example.com',
         roles: ['admin'],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.getUser();
@@ -54,12 +54,12 @@ describe('AuthContextService', () => {
     });
 
     it('should return sub when context is set', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'cognito-sub-123',
         email: 'test@example.com',
         roles: [],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.getSub();
@@ -75,12 +75,12 @@ describe('AuthContextService', () => {
     });
 
     it('should return email when context is set', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'cognito-sub',
         email: 'user@example.com',
         roles: [],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.getEmail();
@@ -96,12 +96,12 @@ describe('AuthContextService', () => {
     });
 
     it('should return roles when context is set', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'cognito-sub',
         email: 'test@example.com',
         roles: ['admin', 'user'],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.getRoles();
@@ -115,7 +115,7 @@ describe('AuthContextService', () => {
         sub: 'cognito-sub',
         email: 'test@example.com',
         roles: undefined,
-      } as AuthContext;
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.getRoles();
@@ -133,12 +133,12 @@ describe('AuthContextService', () => {
     });
 
     it('should throw UnauthorizedException when user is undefined in context', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'cognito-sub',
         email: 'test@example.com',
         roles: [],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         expect(() => service.requireUser()).toThrow(UnauthorizedException);
@@ -149,20 +149,20 @@ describe('AuthContextService', () => {
     });
 
     it('should return user when context is set with valid user', () => {
-      const mockUser: User = {
+      const mockUser = {
         id: 'user-uuid-123',
         sub: 'cognito-sub',
         email: 'test@example.com',
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as User;
 
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: mockUser,
         sub: 'cognito-sub',
         email: 'test@example.com',
         roles: ['admin'],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.requireUser();
@@ -180,20 +180,20 @@ describe('AuthContextService', () => {
     });
 
     it('should return user ID when user is in context', () => {
-      const mockUser: User = {
+      const mockUser = {
         id: 'user-uuid-456',
         sub: 'cognito-sub',
         email: 'test@example.com',
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as User;
 
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: mockUser,
         sub: 'cognito-sub',
         email: 'test@example.com',
         roles: [],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.requireUserId();
@@ -216,7 +216,7 @@ describe('AuthContextService', () => {
         sub: undefined,
         email: 'test@example.com',
         roles: [],
-      } as AuthContext;
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         expect(() => service.requireSub()).toThrow(UnauthorizedException);
@@ -227,12 +227,12 @@ describe('AuthContextService', () => {
     });
 
     it('should return sub when context is set', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'cognito-sub-789',
         email: 'test@example.com',
         roles: [],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.requireSub();
@@ -255,7 +255,7 @@ describe('AuthContextService', () => {
         sub: 'cognito-sub',
         email: undefined,
         roles: [],
-      } as AuthContext;
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         expect(() => service.requireEmail()).toThrow(UnauthorizedException);
@@ -266,12 +266,12 @@ describe('AuthContextService', () => {
     });
 
     it('should return email when context is set', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'cognito-sub',
         email: 'required@example.com',
         roles: [],
-      };
+      } as unknown as AuthContext;
 
       AuthContextService.run(mockContext, () => {
         const result = service.requireEmail();
@@ -282,12 +282,12 @@ describe('AuthContextService', () => {
 
   describe('static methods', () => {
     it('should store and retrieve context using run', () => {
-      const mockContext: AuthContext = {
+      const mockContext = {
         user: undefined,
         sub: 'test-sub',
         email: 'test@example.com',
         roles: ['user'],
-      };
+      } as unknown as AuthContext;
 
       const result = AuthContextService.run(mockContext, () => {
         const retrievedContext = AuthContextService.getContext();

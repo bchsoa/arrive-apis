@@ -31,7 +31,7 @@ ingress:
   # Shared ALB group for all sandbox environments (ephemeral + production)
   groupName: "arrive-sandbox"
   groupOrder: 200
-  healthCheckPath: /api/v1/auth/users
+  healthCheckPath: /health
   healthCheckIntervalSeconds: 15
   healthCheckTimeoutSeconds: 5
   healthyThresholdCount: 2

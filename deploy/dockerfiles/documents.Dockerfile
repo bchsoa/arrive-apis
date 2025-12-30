@@ -12,6 +12,7 @@ RUN pnpm install --no-frozen-lockfile
 # Build in correct dependency order
 RUN pnpm --filter hsoa-library-config build && \
     pnpm --filter hsoa-library-commons build && \
+    pnpm --filter hsoa-library-health build && \
     pnpm --filter hsoa-library-storage build && \
     pnpm --filter hsoa-api-brokerage build && \
     pnpm --filter hsoa-api-documents build
@@ -29,6 +30,7 @@ COPY --from=builder /app/node_modules ./node_modules
 
 COPY --from=builder /app/hsoa-library-config ./hsoa-library-config
 COPY --from=builder /app/hsoa-library-commons ./hsoa-library-commons
+COPY --from=builder /app/hsoa-library-health ./hsoa-library-health
 COPY --from=builder /app/hsoa-library-storage ./hsoa-library-storage
 COPY --from=builder /app/hsoa-api-brokerage ./hsoa-api-brokerage
 COPY --from=builder /app/hsoa-api-documents ./hsoa-api-documents

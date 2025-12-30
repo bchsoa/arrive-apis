@@ -3,6 +3,7 @@ import { ConsumerModule } from './modules/consumer/consumer.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClientsModule } from './modules/clients/clients.module';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
+import { HealthModule } from '@hsoa/hsoa-library-health';
 import { ClientTransactionsModule } from './modules/client-transactions/client-transactions.module';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { ClientEntity } from './modules/clients/entities/client.entity';
@@ -34,6 +35,18 @@ import { AuthModule } from '@hsoa/hsoa-library-auth';
           migrations: [__dirname + '/db/migrations/*.{ts,js}'],
         };
       },
+    }),
+    // Health check endpoint at /health with database monitoring
+    HealthModule.forRootAsync({
+      imports: [],
+      inject: [],
+      useFactory: () => ({
+        database: true, // Check PostgreSQL connection
+        memory: {
+          heapUsedThreshold: 150 * 1024 * 1024, // 150MB
+          rssThreshold: 300 * 1024 * 1024, // 300MB
+        },
+      }),
     }),
     ClientsModule,
     ConsumerModule,

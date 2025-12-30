@@ -1,0 +1,63 @@
+{
+  "name": "@hsoa/hsoa-library-health",
+  "version": "0.0.1",
+  "description": "Shared health check library for HSOA services",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "test": "jest --passWithNoTests",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "lint": "echo 'Linting skipped for health library'",
+    "lint:quiet": "echo 'Linting skipped for health library'"
+  },
+  "dependencies": {
+    "@nestjs/axios": "catalog:",
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/terminus": "catalog:",
+    "axios": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "catalog:dev",
+    "@nestjs/typeorm": "catalog:microservice",
+    "@types/jest": "catalog:dev",
+    "@types/node": "catalog:dev",
+    "eslint": "catalog:dev",
+    "eslint-config-prettier": "catalog:dev",
+    "eslint-plugin-prettier": "catalog:dev",
+    "jest": "catalog:dev",
+    "prettier": "catalog:dev",
+    "ts-jest": "catalog:dev",
+    "typescript": "catalog:",
+    "typeorm": "catalog:microservice"
+  },
+  "peerDependencies": {
+    "@nestjs/typeorm": "^10.0.0",
+    "typeorm": "^0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@nestjs/typeorm": {
+      "optional": true
+    },
+    "typeorm": {
+      "optional": true
+    }
+  },
+  "jest": {
+    "moduleFileExtensions": ["js", "json", "ts"],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "collectCoverageFrom": ["**/*.(t|j)s"],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
+  }
+}
