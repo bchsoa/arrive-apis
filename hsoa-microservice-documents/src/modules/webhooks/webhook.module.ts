@@ -5,11 +5,13 @@ import { Module } from '@nestjs/common';
 import { WebhooksController } from './webhooks.controller';
 import { WebhooksService } from './webhooks.service';
 import { DocumentsModule } from '../documents/documents.module';
+import { DocumentSignersModule } from '../document-signers/document-signers.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([EsignDocumentEntity, AuditLogEntity]),
     DocumentsModule,
+    DocumentSignersModule,
   ],
   controllers: [WebhooksController],
   providers: [WebhooksService],

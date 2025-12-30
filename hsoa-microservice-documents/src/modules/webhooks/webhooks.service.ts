@@ -1,3 +1,4 @@
+import { DocumentSignersService } from '../document-signers/document-signers.service';
 import { EsignDocumentEntity } from '../esign-documents/entities/esign-document.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -20,6 +21,7 @@ export class WebhooksService {
     @InjectRepository(AuditLogEntity)
     private auditLogRepository: Repository<AuditLogEntity>,
     private readonly documentService: DocumentsService,
+    private readonly documentSignersService: DocumentSignersService,
   ) {}
 
   async processDocusignWebhook(
@@ -94,30 +96,50 @@ export class WebhooksService {
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} has been sent to recipients`,
         );
-        // TODO: IMPLEMENT DB Update
-        // This event is sent when the email notification, with a link to the envelope,
-        // is sent to at least one recipient or when it is a recipient's turn to sign during Embedded signing.
-        // The envelope remains in this state until all recipients have viewed the envelope.
+        await this.createAuditLog(
+          esignDocument.document.id,
+          event,
+          'INFO',
+          `Envelope sent: ${envelopeSummary.envelopeId}`,
+          envelopeSummary,
+        );
+
+        esignDocument.status = 'SENT';
+        await this.esignDocumentRepository.save(esignDocument);
+
         break;
 
       case 'envelope-delivered':
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} has been delivered`,
         );
-        // TODO: IMPLEMENT DB Update
-        // This event is sent when all recipients have opened the envelope through the Docusign
-        // signing website. This does not signify an email delivery of an envelope.
+
+        await this.createAuditLog(
+          esignDocument.document.id,
+          event,
+          'INFO',
+          `Envelope delivered: ${envelopeSummary.envelopeId}`,
+          envelopeSummary,
+        );
+
+        esignDocument.status = 'DELIVERED';
+        await this.esignDocumentRepository.save(esignDocument);
+
         break;
 
       case 'envelope-completed':
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} has been completed`,
         );
-        // TODO: IMPLEMENT DB Update
         await this.documentService.completeDocument(envelopeSummary.envelopeId);
+
+        esignDocument.status = 'COMPLETED';
+        await this.esignDocumentRepository.save(esignDocument);
+
         break;
 
       case 'envelope-declined':
+        // we don't track declined envelopes at the moment, so this is just logged for now
         this.logger.warn(`Envelope ${envelopeSummary.envelopeId} was declined`);
         await this.createAuditLog(
           esignDocument.document.id,
@@ -126,26 +148,45 @@ export class WebhooksService {
           `Envelope declined: ${envelopeSummary.voidedReason || 'No reason provided'}`,
           envelopeSummary,
         );
-        // TODO: IMPLEMENT DB Update
+
+        esignDocument.status = 'DECLINED';
+        await this.esignDocumentRepository.save(esignDocument);
+
         break;
 
       case 'envelope-voided':
-        this.logger.warn(`Envelope ${envelopeSummary.envelopeId} was voided`);
+        // we don't track voided envelopes at the moment, so this is just logged for now
+        this.logger.log(`Envelope ${envelopeSummary.envelopeId} was voided`);
         await this.createAuditLog(
           esignDocument.document.id,
           event,
-          'WARNING',
+          'INFO',
           `Envelope voided: ${envelopeSummary.voidedReason || 'No reason provided'}`,
           envelopeSummary,
         );
-        // TODO: IMPLEMENT DB Update
+
+        esignDocument.status = 'VOIDED';
+        await this.esignDocumentRepository.save(esignDocument);
+
         break;
 
       case 'recipient-completed':
         this.logger.log(
           `Recipient completed signing for envelope ${envelopeSummary.envelopeId}`,
         );
-        // TODO: IMPLEMENT DB Update
+
+        await this.createAuditLog(
+          esignDocument.document.id,
+          event,
+          'INFO',
+          `Envelope completed: ${envelopeSummary.status || 'No status provided'}`,
+          envelopeSummary,
+        );
+
+        await this.documentSignersService.recipientCompleted(
+          esignDocument,
+          envelopeSummary,
+        );
         break;
 
       default:

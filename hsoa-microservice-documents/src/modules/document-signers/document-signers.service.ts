@@ -6,8 +6,10 @@ import {
   CreateDocumentSignerResponse,
   GetDocumentSignersResponse,
   GetDocumentSignerResponse,
+  EnvelopeSummary,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentEntity } from '../documents/entities/document.entity';
+import { EsignDocumentEntity } from '../esign-documents/entities/esign-document.entity';
 import { DocumentSignerEntity } from './entities/document-signer.entity';
 import {
   convertDocumentSignerEntity,
@@ -81,5 +83,43 @@ export class DocumentSignersService {
       deleted: true,
       deletedAt: new Date(),
     });
+  }
+
+  async recipientCompleted(
+    esignDocument: EsignDocumentEntity,
+    envelopeSummary: EnvelopeSummary,
+  ): Promise<void> {
+    // Get the documentId from the esignDocument
+    // Note: We need to ensure the document relation is loaded or we have access to documentId
+    const documentId = esignDocument.document?.id;
+
+    if (!documentId) {
+      throw new Error('EsignDocument must have a document relation loaded');
+    }
+
+    // Get all completed signers from the envelope summary
+    const completedSigners =
+      envelopeSummary.recipients?.signers?.filter(
+        (signer) => signer.status === 'completed',
+      ) || [];
+
+    // Update each completed signer's DocumentSignerEntity
+    for (const signer of completedSigners) {
+      // Find the DocumentSignerEntity by documentId and signerEmail
+      const documentSigner = await this.signersRepo.findOne({
+        where: {
+          document: { id: documentId },
+          signerEmail: signer.email,
+        },
+      });
+
+      if (documentSigner) {
+        // Update isSigned and signedAt
+        await this.signersRepo.update(documentSigner.id, {
+          isSigned: true,
+          signedAt: new Date(),
+        });
+      }
+    }
   }
 }
