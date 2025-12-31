@@ -6,7 +6,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { firstValueFrom } from 'rxjs';
+import { PhmLambdaClient } from './clients/phm-lambda.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -74,7 +74,6 @@ import { DocusignSessionResponse } from './models/output/docusign-session.respon
 export class AgreementService {
   private readonly logger = new Logger(AgreementService.name);
   private readonly baaTemplateId: string;
-  private readonly phmLambdaUrl: string;
 
   constructor(
     private readonly partyClient: PartyClient,
@@ -90,10 +89,10 @@ export class AgreementService {
     private readonly documentTypeClient: DocumentTypeClient,
     private readonly documentTemplateClient: DocumentTemplateClient,
     private readonly documentSignerClient: DocumentSignerClient,
+    private readonly phmLambdaClient: PhmLambdaClient,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
-    this.phmLambdaUrl = docusignConfig.phmLambdaUrl;
   }
 
   async create(
@@ -1465,33 +1464,6 @@ export class AgreementService {
     interestedInLowerPayment?: boolean | null;
     willFinance?: boolean | null;
   }): Promise<void> {
-    try {
-      this.logger.log(
-        `[SendToPhmLambda] Calling PHM Lambda at ${this.phmLambdaUrl}`,
-      );
-      this.logger.log(`[SendToPhmLambda] Payload: ${JSON.stringify(data)}`);
-
-      const response = await firstValueFrom(
-        this.http.post(this.phmLambdaUrl, data, {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          timeout: 10000, // 10 second timeout
-        }),
-      );
-
-      this.logger.log(
-        `[SendToPhmLambda] Lambda response status: ${response.status}`,
-      );
-      this.logger.log(
-        `[SendToPhmLambda] Lambda response body: ${JSON.stringify(response.data)}`,
-      );
-    } catch (error) {
-      this.logger.error(
-        `[SendToPhmLambda] Lambda call failed: ${error.message}`,
-        error.stack,
-      );
-      throw error;
-    }
+    await this.phmLambdaClient.sendMortgageQuestionnaire(data);
   }
 }

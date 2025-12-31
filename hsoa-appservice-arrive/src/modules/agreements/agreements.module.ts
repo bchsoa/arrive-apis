@@ -16,6 +16,7 @@ import {
   AuthContextInterceptor,
   AuthModule,
 } from '@hsoa/hsoa-library-auth';
+import { PhmLambdaClient } from './clients/phm-lambda.client';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import {
     AgreementService,
     DocusignService,
     DocusignTemplateService,
+    PhmLambdaClient,
     OptionalJwtAuthGuard,
     AuthContextService,
     {

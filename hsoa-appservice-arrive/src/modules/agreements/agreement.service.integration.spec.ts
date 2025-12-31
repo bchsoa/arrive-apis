@@ -29,6 +29,7 @@ import {
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
 import { DocusignService } from '../esign/services/docusign.service';
+import { PhmLambdaClient } from './clients/phm-lambda.client';
 
 describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;
@@ -45,6 +46,7 @@ describe('AgreementService Integration Tests', () => {
   let mockDocumentClient: jest.Mocked<DocumentClient>;
   let mockEsignDocumentClient: jest.Mocked<EsignDocumentClient>;
   let mockDocumentSignerClient: jest.Mocked<DocumentSignerClient>;
+  let mockPhmLambdaClient: jest.Mocked<PhmLambdaClient>;
   let module: TestingModule;
 
   // Increase timeout for integration tests
@@ -119,6 +121,7 @@ describe('AgreementService Integration Tests', () => {
         redirectUri: 'http://localhost:3000',
         privateKeyBase64: 'test-private-key',
         baaTemplateId: 'test-template-id',
+        phmLambdaUrl: 'https://test-lambda-url.com',
       }),
     } as any;
 
@@ -161,6 +164,10 @@ describe('AgreementService Integration Tests', () => {
       findOne: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
+    } as any;
+
+    mockPhmLambdaClient = {
+      sendMortgageQuestionnaire: jest.fn(),
     } as any;
 
     // Create NestJS Testing Module
@@ -227,6 +234,10 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: DocumentSignerClient,
           useValue: mockDocumentSignerClient,
+        },
+        {
+          provide: PhmLambdaClient,
+          useValue: mockPhmLambdaClient,
         },
       ],
     }).compile();
