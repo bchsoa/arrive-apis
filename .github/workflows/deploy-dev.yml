@@ -380,7 +380,6 @@ jobs:
       contents: read
     environment:
       name: dev
-      url: https://auth.dev.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 
