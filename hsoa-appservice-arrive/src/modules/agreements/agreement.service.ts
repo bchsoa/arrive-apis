@@ -1387,8 +1387,6 @@ export class AgreementService {
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
     );
-
-    // Validate that the transaction exists
     const transactionResponse =
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(transactionId),
@@ -1418,32 +1416,76 @@ export class AgreementService {
       submittedAt: new Date().toISOString(),
     };
 
-    const isTransactionComplete = true;
+    // Store PHM survey data in phmSurvey column
+    const phmSurveyData = {
+      buyerId,
+      hasExistingMortgageCompany: request.hasExistingMortgageCompany,
+      interestedInLowerPayment: request.interestedInLowerPayment,
+      willFinance: request.willFinance,
+      submittedAt: new Date().toISOString(),
+    };
+
+    // Get all parties to check if all buyers have submitted
+    const partiesResponse =
+      await withMicroserviceErrorHandling<GetPartiesResponse>(
+        () => this.partyClient.findByTransactionId(transactionId),
+        `Failed to retrieve parties for transaction ${transactionId}`,
+      );
+
+    const buyers = partiesResponse.parties.filter(
+      (p) => p.partyType === PartyType.BUYER || p.partyType === PartyType.COBUYER,
+    );
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Found ${buyers.length} buyers for transaction ${transactionId}`,
+    );
+
+    // Merge existing phmSurvey data with new submission
+    const existingPhmSurvey = transaction.phmSurvey || {};
+    const updatedPhmSurvey = {
+      ...existingPhmSurvey,
+      [buyerId]: phmSurveyData,
+    };
+
+    const allBuyersSubmitted =
+      Object.keys(updatedPhmSurvey).length >= buyers.length;
+    const isTransactionComplete =
+      allBuyersSubmitted && transaction.status === TransactionStatus.COMPLETE;
+
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Buyers submitted: ${Object.keys(updatedPhmSurvey).length}/${buyers.length}, Transaction status: ${transaction.status}, Will send to PHM: ${isTransactionComplete}`,
+    );
 
     await this.transactionClient.update(transactionId, {
       mortgageAddendum,
-      status: isTransactionComplete
+      phmSurvey: updatedPhmSurvey,
+      status: allBuyersSubmitted
         ? TransactionStatus.COMPLETE
         : transaction.status || undefined,
     });
 
-    if (isTransactionComplete) {
+    if (allBuyersSubmitted) {
       this.logger.log(
-        `[SubmitMortgageQuestionnaire] Transaction ${transactionId} marked as COMPLETE`,
+        `[SubmitMortgageQuestionnaire] All buyers submitted. Transaction ${transactionId} marked as COMPLETE`,
       );
     }
 
-    this.logger.log(`[SubmitMortgageQuestionnaire] sending to Lambda...`);
-    this.sendToPhmLambda({
-      hasExistingMortgageCompany: request.hasExistingMortgageCompany,
-      interestedInLowerPayment: request.interestedInLowerPayment,
-      willFinance: request.willFinance,
-    }).catch((error) => {
-      this.logger.error(
-        `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${error.message}`,
-        error.stack,
+    // Only send to PHM Lambda if transaction is COMPLETE (all buyers have signed and submitted)
+    if (isTransactionComplete) {
+      this.logger.log(
+        `[SubmitMortgageQuestionnaire] Transaction is COMPLETE. Sending to PHM Lambda...`,
       );
-    });
+      this.sendToPhmLambda(updatedPhmSurvey, transactionId).catch((error) => {
+        this.logger.error(
+          `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${error.message}`,
+          error.stack,
+        );
+      });
+    } else {
+      this.logger.log(
+        `[SubmitMortgageQuestionnaire] Transaction not yet COMPLETE. PHM survey data stored but not sent to Lambda.`,
+      );
+    }
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
@@ -1452,18 +1494,20 @@ export class AgreementService {
     return {
       message: 'Mortgage questionnaire submitted successfully',
       transactionId,
-      isTransactionComplete,
+      isTransactionComplete: allBuyersSubmitted,
     };
   }
 
   /**
    * Send mortgage questionnaire data to PHM Lambda (fire-and-forget)
    */
-  private async sendToPhmLambda(data: {
-    hasExistingMortgageCompany?: boolean | null;
-    interestedInLowerPayment?: boolean | null;
-    willFinance?: boolean | null;
-  }): Promise<void> {
-    await this.phmLambdaClient.sendMortgageQuestionnaire(data);
+  private async sendToPhmLambda(
+    phmSurveyData: Record<string, any>,
+    transactionId: string,
+  ): Promise<void> {
+    await this.phmLambdaClient.sendMortgageQuestionnaire(
+      phmSurveyData,
+      transactionId,
+    );
   }
 }

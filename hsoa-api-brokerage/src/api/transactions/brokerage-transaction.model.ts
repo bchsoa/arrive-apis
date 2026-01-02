@@ -49,4 +49,5 @@ export class BrokerageTransaction {
   mortgageAddendum?: Record<string, any> | null;
   titleAddendum?: Record<string, any> | null;
   insuranceAddendum?: Record<string, any> | null;
+  phmSurvey?: Record<string, any> | null;
 }
