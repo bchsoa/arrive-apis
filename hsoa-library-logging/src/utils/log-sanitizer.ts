@@ -24,6 +24,15 @@ export class LogSanitizer {
       return '';
     }
 
+    // Attempt to decode URI components to catch encoded PII - Only decode when the string appears to contain URI-encoded sequences
+    if (/%[0-9A-Fa-f]{2}/.test(input)) {
+      try {
+        input = decodeURIComponent(input);
+      } catch {
+        // If decoding fails, proceed without decoding
+      }
+    }
+
     // Truncate overly long strings to prevent expensive polynomial regex processing delays
     if (input.length > 1000) {
       input = input.substring(0, 985) + '... [TRUNCATED]';

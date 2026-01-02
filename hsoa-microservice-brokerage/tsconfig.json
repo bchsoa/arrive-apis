@@ -16,7 +16,8 @@
     "paths": {
       "@hsoa/hsoa-api-brokerage": ["../hsoa-api-brokerage/dist"],
       "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"],
-      "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"]
+      "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"],
+      "@hsoa/hsoa-library-logging": ["../hsoa-library-logging/dist"]
     },
     "baseUrl": "./",
     "incremental": true,

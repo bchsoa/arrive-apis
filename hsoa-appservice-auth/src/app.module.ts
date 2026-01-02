@@ -1,9 +1,14 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { ApplicationsModule } from './modules/applications/applications.module';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
 import { HealthModule } from '@hsoa/hsoa-library-health';
+import {
+  LoggingModule,
+  CorrelationIdMiddleware,
+  HttpLoggingMiddleware,
+} from '@hsoa/hsoa-library-logging';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
@@ -48,6 +53,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
         },*/
       }),
     }),
+    LoggingModule,
     AuthModule,
     UsersModule,
     ApplicationsModule,
@@ -55,4 +61,10 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
   controllers: [],
   providers: [],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(CorrelationIdMiddleware, HttpLoggingMiddleware)
+      .forRoutes('*');
+  }
+}

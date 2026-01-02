@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 
 // Mock repository type - less strict than jest.Mocked<Repository<T>>
 type MockRepository = {
@@ -32,7 +33,7 @@ describe('UsersService', () => {
     profile: {
       id: 'profile-123',
       address: '123 Main St',
-    } as UserProfileEntity,
+    } as unknown as UserProfileEntity,
   };
 
   beforeEach(async () => {
@@ -53,6 +54,11 @@ describe('UsersService', () => {
             save: jest.fn(),
           },
         },
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-users-service', 'debug'),
+        },
+        LoggerService,
       ],
     }).compile();
 

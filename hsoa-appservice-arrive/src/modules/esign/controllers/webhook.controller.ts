@@ -46,27 +46,27 @@ export class WebhookController {
     this.logger.log(
       '📨 Webhook Received',
       // eslint-disable-next-line prettier/prettier
-      'WebhookController'
+      WebhookController.name
     );
     this.logger.log(
       `Event: ${payload.event}`,
       // eslint-disable-next-line prettier/prettier
-      'WebhookController'
+      WebhookController.name
     );
     this.logger.log(
       `Envelope ID: ${payload.data?.envelopeSummary?.envelopeId}`,
       // eslint-disable-next-line prettier/prettier
-      'WebhookController'
+      WebhookController.name
     );
     this.logger.log(
       `Status: ${payload.data?.envelopeSummary?.status}`,
       // eslint-disable-next-line prettier/prettier
-      'WebhookController'
+      WebhookController.name
     );
     this.logger.log(
       `Retry Count: ${payload.retryCount}`,
       // eslint-disable-next-line prettier/prettier
-      'WebhookController'
+      WebhookController.name
     );
 
     // Validate HMAC signature using raw body
@@ -83,9 +83,9 @@ export class WebhookController {
           error.message) as string;
         this.logger.error(
           `Microservice returned ${status}: ${message}`,
-          error.stack,
+          error instanceof Error ? error.stack : String(error),
           // eslint-disable-next-line prettier/prettier
-          'WebhookController'
+          WebhookController.name
         );
         throw new HttpException(message, status);
       }

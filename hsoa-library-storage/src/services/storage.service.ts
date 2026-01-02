@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   ConfigService,
   StorageProvider as StorageProviderEnum,
 } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { StorageProvider } from '../abstracts/storage-provider.abstract';
 import { S3StorageProvider } from '../providers/s3-storage.provider';
 import {
@@ -17,10 +18,12 @@ import { ConfigurationError } from '../errors/storage.errors';
 
 @Injectable()
 export class StorageService extends StorageProvider {
-  private readonly logger = new Logger(StorageService.name);
   private readonly provider: StorageProvider;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly logger: LoggerService,
+  ) {
     super();
 
     // Get storage configuration from ConfigService
@@ -28,12 +31,14 @@ export class StorageService extends StorageProvider {
 
     this.logger.log(
       `Initializing storage service with provider: ${config.provider}`,
+      // eslint-disable-next-line prettier/prettier
+      StorageService.name
     );
 
     // Factory: Create the appropriate provider based on configuration
     switch (config.provider) {
       case StorageProviderEnum.S3:
-        this.provider = new S3StorageProvider(config);
+        this.provider = new S3StorageProvider(config, this.logger);
         break;
 
       // Future providers can be added here:
@@ -51,7 +56,11 @@ export class StorageService extends StorageProvider {
         );
     }
 
-    this.logger.log('Storage service initialized successfully');
+    this.logger.log(
+      'Storage service initialized successfully',
+      // eslint-disable-next-line prettier/prettier
+      StorageService.name
+    );
   }
 
   /**

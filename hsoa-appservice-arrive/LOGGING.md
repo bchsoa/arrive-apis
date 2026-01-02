@@ -52,10 +52,10 @@ The logger respects the configured level:
 
 ```typescript
 // These messages will appear based on LOG_LEVEL setting
-this.logger.error('Critical error',error.stack,'ArriveService');    // Always logged
-this.logger.warn('Warning message','ArriveService');     // Logged if level >= warn
-this.logger.info('Info message','ArriveService');        // Logged if level >= info
-this.logger.debug('Debug details','ArriveService');      // Only in debug/verbose
+this.logger.error('Critical error',error instanceof Error ? error.stack : String(error),ArriveService.name);    // Always logged
+this.logger.warn('Warning message',ArriveService.name);     // Logged if level >= warn
+this.logger.info('Info message',ArriveService.name);        // Logged if level >= info
+this.logger.debug('Debug details',ArriveService.name);      // Only in debug/verbose
 ```
 
 ## Configuration Variables

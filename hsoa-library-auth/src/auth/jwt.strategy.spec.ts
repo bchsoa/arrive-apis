@@ -3,6 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { UserClient } from '@hsoa/hsoa-api-auth';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('JwtStrategy', () => {
   let strategy: JwtStrategy;
@@ -49,6 +50,11 @@ describe('JwtStrategy', () => {
           provide: UserClient,
           useValue: mockUserClient,
         },
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-jwt-strategy-service', 'debug'),
+        },
+        LoggerService,
       ],
     }).compile();
 
@@ -150,6 +156,7 @@ describe('JwtStrategy', () => {
         aud: 'test-client-id-12345',
       } as any;
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
       const result = await strategy.validate(payload);
 
       expect(result).toEqual({

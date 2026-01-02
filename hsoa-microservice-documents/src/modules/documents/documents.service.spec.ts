@@ -20,6 +20,7 @@ import { BrokerageTransactionClient } from '@hsoa/hsoa-api-brokerage';
 import { EsignDocumentsService } from '../esign-documents/esign-documents.service';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
 import { TransactionStatus } from '@hsoa/hsoa-api-brokerage';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('DocumentsService', () => {
   let service: DocumentsService;
@@ -122,6 +123,11 @@ describe('DocumentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DocumentsService,
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-documents-service', 'debug'),
+        },
+        LoggerService,
         {
           provide: getRepositoryToken(DocumentEntity),
           useValue: mockDocumentRepository,

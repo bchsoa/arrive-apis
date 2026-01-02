@@ -859,17 +859,17 @@ export class AgreementService {
   constructor(private readonly logger: LoggerService) {}
 
   async create(data: CreateDto) {
-    this.logger.log('Creating agreement', 'AgreementService');
+    this.logger.log('Creating agreement', AgreementService.name);
     
     try {
       const result = await this.doCreate(data);
-      this.logger.log(`Agreement created: ${result.id}`, 'AgreementService');
+      this.logger.log(`Agreement created: ${result.id}`, AgreementService.name);
       return result;
     } catch (error) {
       this.logger.error(
         'Failed to create agreement',
-        error.stack,
-        'AgreementService'
+        error instanceof Error ? error.stack : String(error),
+        AgreementService.name
       );
       throw error;
     }

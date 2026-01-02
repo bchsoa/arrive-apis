@@ -86,7 +86,7 @@ export class ProfileService {
             `User creation failed, possibly duplicate: ${errorMessage}`,
             createError instanceof Error ? createError.stack : undefined,
             // eslint-disable-next-line prettier/prettier
-            'ProfileService'
+            ProfileService.name
           );
         }
       }
@@ -129,7 +129,7 @@ export class ProfileService {
         `Profile creation error: ${errorMessage}`,
         err?.stack,
         // eslint-disable-next-line prettier/prettier
-        'ProfileService'
+        ProfileService.name
       );
       throw new HttpException(
         error instanceof Error && 'response' in error

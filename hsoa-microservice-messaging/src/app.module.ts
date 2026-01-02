@@ -1,8 +1,13 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { EmailModule } from './modules/email/email.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { HealthModule } from '@hsoa/hsoa-library-health';
+import {
+  LoggingModule,
+  CorrelationIdMiddleware,
+  HttpLoggingMiddleware,
+} from '@hsoa/hsoa-library-logging';
 
 @Module({
   imports: [
@@ -18,8 +23,15 @@ import { HealthModule } from '@hsoa/hsoa-library-health';
         },
       }),
     }),
+    LoggingModule,
     EmailModule,
     SmsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(CorrelationIdMiddleware, HttpLoggingMiddleware)
+      .forRoutes('*');
+  }
+}

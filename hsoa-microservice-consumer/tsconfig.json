@@ -22,6 +22,9 @@
       ],
       "@hsoa/hsoa-library-commons": [
         "../hsoa-library-commons/dist"
+      ],
+      "@hsoa/hsoa-library-logging": [
+        "../hsoa-library-logging/dist"
       ]
     },
     "baseUrl": "./",

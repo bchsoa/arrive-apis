@@ -16,6 +16,7 @@
     "baseUrl": "./",
     "paths": {
       "@hsoa/hsoa-library-config": ["../hsoa-library-config/dist"],
+      "@hsoa/hsoa-library-logging": ["../hsoa-library-logging/dist"],
       "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"]
     },
     "incremental": true,

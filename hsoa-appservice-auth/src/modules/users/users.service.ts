@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -16,16 +16,16 @@ import {
 } from './converters/user.converter';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 @Injectable()
 export class UsersService {
-  private readonly logger = new Logger(UsersService.name);
-
   constructor(
     @InjectRepository(AuthUserEntity)
     private userRepository: Repository<AuthUserEntity>,
     @InjectRepository(UserProfileEntity)
     private userProfileRepository: Repository<UserProfileEntity>,
+    private readonly logger: LoggerService,
   ) {}
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
@@ -87,6 +87,11 @@ export class UsersService {
     });
 
     if (!user) {
+      this.logger.warn(
+        `findOne: User with ID ${id} not found`,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
@@ -102,6 +107,11 @@ export class UsersService {
     });
 
     if (!user) {
+      this.logger.warn(
+        `findOne: User with email ${email} not found`,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
       throw new NotFoundException(`User with email ${email} not found`);
     }
 
@@ -111,7 +121,11 @@ export class UsersService {
   }
 
   async findBySub(sub: string): Promise<GetUserResponse> {
-    this.logger.log(`findBySub called: sub=${sub}`);
+    this.logger.log(
+      `findBySub called: sub=${sub}`,
+      // eslint-disable-next-line prettier/prettier
+      UsersService.name
+    );
 
     const user = await this.userRepository.findOne({
       where: { sub },
@@ -119,11 +133,19 @@ export class UsersService {
     });
 
     if (!user) {
-      this.logger.warn(`findBySub: User with SUB ${sub} not found`);
+      this.logger.warn(
+        `findBySub: User with SUB ${sub} not found`,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
       throw new NotFoundException(`User with SUB ${sub} not found`);
     }
 
-    this.logger.log(`findBySub: Found user ${user.id}`);
+    this.logger.log(
+      `findBySub: Found user ${user.id}`,
+      // eslint-disable-next-line prettier/prettier
+      UsersService.name
+    );
     const response = new GetUserResponse();
     response.user = convertUserEntity(user);
     return response;
@@ -144,6 +166,8 @@ export class UsersService {
   ): Promise<GetUserResponse> {
     this.logger.log(
       `findOrProvisionBySub called: sub=${sub}, email=${email}, provider=${provider}`,
+      // eslint-disable-next-line prettier/prettier
+      UsersService.name
     );
 
     try {
@@ -154,7 +178,11 @@ export class UsersService {
       });
 
       if (user) {
-        this.logger.log(`Found existing user by sub: ${user.id}`);
+        this.logger.log(
+          `Found existing user by sub: ${user.id}`,
+          // eslint-disable-next-line prettier/prettier
+          UsersService.name
+        );
         const response = new GetUserResponse();
         response.user = convertUserEntity(user);
         return response;
@@ -171,6 +199,8 @@ export class UsersService {
           // Link Cognito identity to existing user record
           this.logger.log(
             `Linking Cognito identity to existing user: ${user.id}`,
+            // eslint-disable-next-line prettier/prettier
+            UsersService.name
           );
           user.sub = sub;
           user.provider = provider;
@@ -184,11 +214,17 @@ export class UsersService {
         // If sub exists and is different, fall through to create new user
         this.logger.warn(
           `Email ${email} exists with different sub (${user.sub}), creating new user`,
+          // eslint-disable-next-line prettier/prettier
+          UsersService.name
         );
       }
 
       // 3. Create minimal user record (JIT provisioning)
-      this.logger.log(`JIT provisioning new user: email=${email}, sub=${sub}`);
+      this.logger.log(
+        `JIT provisioning new user: email=${email}, sub=${sub}`,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
       const newUser = new AuthUserEntity();
       newUser.createdBy = 'system-jit';
       newUser.provider = provider;
@@ -202,14 +238,22 @@ export class UsersService {
       // firstName, lastName, phone remain undefined (to be collected later)
 
       await this.userRepository.save(newUser);
-      this.logger.log(`Created new user: ${newUser.id}`);
+      this.logger.log(
+        `Created new user: ${newUser.id}`,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
 
       // Create empty profile
       const userProfile = new UserProfileEntity();
       userProfile.createdBy = 'system-jit';
       userProfile.user = newUser;
       await this.userProfileRepository.save(userProfile);
-      this.logger.log(`Created user profile for user: ${newUser.id}`);
+      this.logger.log(
+        `Created user profile for user: ${newUser.id}`,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
 
       // Re-fetch with relations
       const savedUser = await this.userRepository.findOne({
@@ -224,6 +268,8 @@ export class UsersService {
       this.logger.error(
         `findOrProvisionBySub failed: sub=${sub}, email=${email}`,
         error instanceof Error ? error.stack : String(error),
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
       );
       throw error;
     }
@@ -233,6 +279,12 @@ export class UsersService {
     const user = await this.userRepository.findOne({ where: { id } });
 
     if (!user) {
+      this.logger.error(
+        `User with ID ${id} not found`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
@@ -260,6 +312,12 @@ export class UsersService {
     const user = await this.userRepository.findOne({ where: { id } });
 
     if (!user) {
+      this.logger.error(
+        `User with ID ${id} not found`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        UsersService.name
+      );
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 

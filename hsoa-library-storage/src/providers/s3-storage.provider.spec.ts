@@ -30,7 +30,13 @@ jest.mock('@aws-sdk/s3-request-presigner');
 
 describe('S3StorageProvider', () => {
   let provider: S3StorageProvider;
-  let mockS3Client: jest.Mocked<S3Client>;
+  let mockS3Client: { send: jest.Mock };
+  let mockLoggerService: {
+    log: jest.Mock;
+    error: jest.Mock;
+    warn: jest.Mock;
+    debug: jest.Mock;
+  };
   const mockConfig: S3Config = {
     provider: StorageProviderEnum.S3,
     accessKeyId: 'test-access-key',
@@ -43,19 +49,30 @@ describe('S3StorageProvider', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    // Mock LoggerService
+    mockLoggerService = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+    };
+
     // Mock S3Client
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     mockS3Client = {
-      send: jest.fn(),
-    } as unknown as jest.Mocked<S3Client>;
+      send: jest.fn().mockResolvedValue({}),
+    } as any;
 
     (S3Client as jest.MockedClass<typeof S3Client>).mockImplementation(
-      () => mockS3Client,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+      () => mockS3Client as any,
     );
   });
 
   describe('constructor', () => {
     it('should create provider with valid configuration', () => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
 
       expect(provider).toBeInstanceOf(S3StorageProvider);
       expect(S3Client).toHaveBeenCalledWith({
@@ -74,7 +91,11 @@ describe('S3StorageProvider', () => {
         forcePathStyle: true,
       };
 
-      provider = new S3StorageProvider(localStackConfig);
+      provider = new S3StorageProvider(
+        localStackConfig,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+        mockLoggerService as any,
+      );
 
       expect(S3Client).toHaveBeenCalledWith({
         region: 'us-east-1',
@@ -94,7 +115,11 @@ describe('S3StorageProvider', () => {
         secretAccessKey: undefined,
       };
 
-      const provider = new S3StorageProvider(configWithoutCredentials);
+      const provider = new S3StorageProvider(
+        configWithoutCredentials,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+        mockLoggerService as any,
+      );
       expect(provider).toBeDefined();
     });
 
@@ -104,18 +129,21 @@ describe('S3StorageProvider', () => {
         defaultBucket: '',
       };
 
-      expect(() => new S3StorageProvider(invalidConfig)).toThrow(
-        ConfigurationError,
-      );
-      expect(() => new S3StorageProvider(invalidConfig)).toThrow(
-        'Default S3 bucket is required',
-      );
+      expect(
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+        () => new S3StorageProvider(invalidConfig, mockLoggerService as any),
+      ).toThrow(ConfigurationError);
+      expect(
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+        () => new S3StorageProvider(invalidConfig, mockLoggerService as any),
+      ).toThrow('Default S3 bucket is required');
     });
   });
 
   describe('upload', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should upload file successfully', async () => {
@@ -180,7 +208,8 @@ describe('S3StorageProvider', () => {
 
   describe('download', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should download file successfully', async () => {
@@ -237,7 +266,8 @@ describe('S3StorageProvider', () => {
 
   describe('getSignedUrl', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
       (getSignedUrl as jest.Mock).mockResolvedValue(
         'https://signed-url.example.com',
       );
@@ -294,7 +324,8 @@ describe('S3StorageProvider', () => {
 
   describe('delete', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should delete file successfully', async () => {
@@ -327,7 +358,8 @@ describe('S3StorageProvider', () => {
 
   describe('exists', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should return true when file exists', async () => {
@@ -362,7 +394,8 @@ describe('S3StorageProvider', () => {
 
   describe('getMetadata', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should return file metadata', async () => {
@@ -413,7 +446,8 @@ describe('S3StorageProvider', () => {
 
   describe('list', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should list files successfully', async () => {
@@ -474,7 +508,8 @@ describe('S3StorageProvider', () => {
 
   describe('copy', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should copy file successfully', async () => {
@@ -525,7 +560,8 @@ describe('S3StorageProvider', () => {
 
   describe('updateMetadata', () => {
     beforeEach(() => {
-      provider = new S3StorageProvider(mockConfig);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      provider = new S3StorageProvider(mockConfig, mockLoggerService as any);
     });
 
     it('should update metadata successfully', async () => {

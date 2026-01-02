@@ -15,6 +15,7 @@ import {
   DocuSignApiError,
   DocumentNotFoundError,
 } from './errors/document-retrieval.errors';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('DocumentStorageService', () => {
   let service: DocumentStorageService;
@@ -82,6 +83,11 @@ describe('DocumentStorageService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DocumentStorageService,
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-document-storage-service', 'debug'),
+        },
+        LoggerService,
         {
           provide: getRepositoryToken(DocumentStorageEntity),
           useValue: mockRepository,
@@ -510,6 +516,11 @@ describe('DocumentStorageService', () => {
         providers: [
           DocumentStorageService,
           {
+            provide: 'LOGGER',
+            useValue: LoggerFactory('test-document-storage-service', 'debug'),
+          },
+          LoggerService,
+          {
             provide: getRepositoryToken(DocumentStorageEntity),
             useValue: mockRepository,
           },
@@ -756,6 +767,7 @@ describe('DocumentStorageService', () => {
       // Assert
       expect(loggerSpy).toHaveBeenCalledWith(
         expect.stringContaining('Uploading document to S3'),
+        'DocumentStorageService',
       );
     });
 
@@ -787,6 +799,7 @@ describe('DocumentStorageService', () => {
       // Assert
       expect(loggerSpy).toHaveBeenCalledWith(
         expect.stringContaining('Successfully uploaded document to S3'),
+        'DocumentStorageService',
       );
     });
 
@@ -817,6 +830,7 @@ describe('DocumentStorageService', () => {
       expect(loggerSpy).toHaveBeenCalledWith(
         expect.stringContaining('Failed to upload document to S3'),
         expect.any(String),
+        'DocumentStorageService',
       );
     });
   });

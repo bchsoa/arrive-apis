@@ -88,13 +88,13 @@ export class AgreementController {
     this.logger.log(
       `[SendLink Controller] Received send-link request: ${JSON.stringify(request)}`,
       // eslint-disable-next-line prettier/prettier
-      'AgreementController'
+      AgreementController.name
     );
     await this.agreementsService.sendLink(request.id);
     this.logger.log(
       `[SendLink Controller] Send-link completed successfully`,
       // eslint-disable-next-line prettier/prettier
-      'AgreementController'
+      AgreementController.name
     );
   }
 
@@ -124,13 +124,13 @@ export class AgreementController {
     this.logger.log(
       `[SendLinks Controller] Received send-links request for transaction ${transactionId}: ${JSON.stringify(request)}`,
       // eslint-disable-next-line prettier/prettier
-      'AgreementController'
+      AgreementController.name
     );
     await this.agreementsService.sendLinks(transactionId, request.deliveries);
     this.logger.log(
       `[SendLinks Controller] Send-links completed successfully for transaction ${transactionId}`,
       // eslint-disable-next-line prettier/prettier
-      'AgreementController'
+      AgreementController.name
     );
   }
 
@@ -243,7 +243,7 @@ export class AgreementController {
     this.logger.log(
       `[DocuSign] Received origin header: ${origin}`,
       // eslint-disable-next-line prettier/prettier
-      'AgreementController'
+      AgreementController.name
     );
     return this.agreementsService.initiateAgentSigning(
       agreementId,
