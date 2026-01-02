@@ -140,4 +140,7 @@ export class BrokerageTransactionEntity extends BaseEntity {
 
   @Column({ type: 'jsonb', nullable: true })
   insuranceAddendum?: Record<string, any>;
+
+  @Column({ type: 'jsonb', nullable: true })
+  phmSurvey?: Record<string, any>;
 }

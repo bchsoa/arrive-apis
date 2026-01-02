@@ -3,12 +3,6 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
-export interface PhmLambdaPayload {
-  hasExistingMortgageCompany?: boolean | null;
-  interestedInLowerPayment?: boolean | null;
-  willFinance?: boolean | null;
-}
-
 @Injectable()
 export class PhmLambdaClient {
   private readonly logger = new Logger(PhmLambdaClient.name);
@@ -23,17 +17,24 @@ export class PhmLambdaClient {
   }
 
   /**
-   * Send mortgage questionnaire data to PHM Lambda (fire-and-forget)
+   * Send mortgage questionnaire data to PHM Lambda
+   * @param phmSurveyData - The stored PHM survey data from all buyers
+   * @param transactionId - The transaction ID
    */
-  async sendMortgageQuestionnaire(data: PhmLambdaPayload): Promise<void> {
+  async sendMortgageQuestionnaire(
+    phmSurveyData: Record<string, any>,
+    transactionId: string,
+  ): Promise<void> {
     try {
       this.logger.log(
-        `[SendToPhmLambda] Calling PHM Lambda at ${this.lambdaUrl}`,
+        `[SendToPhmLambda] Calling PHM Lambda for transaction ${transactionId} at ${this.lambdaUrl}`,
       );
-      this.logger.log(`[SendToPhmLambda] Payload: ${JSON.stringify(data)}`);
+      this.logger.log(
+        `[SendToPhmLambda] Payload: ${JSON.stringify(phmSurveyData)}`,
+      );
 
       const response = await firstValueFrom(
-        this.http.post(this.lambdaUrl, data, {
+        this.http.post(this.lambdaUrl, phmSurveyData, {
           headers: {
             'Content-Type': 'application/json',
           },
