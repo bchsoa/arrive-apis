@@ -33,7 +33,12 @@ export class HealthController {
     // Database health check
     if (this.options?.database && this.db) {
       const dbInstance = this.db;
-      checks.push(() => dbInstance.pingCheck('database'));
+      const dbConfig = this.options.database;
+      const dbOptions =
+        typeof dbConfig === 'object' && dbConfig.timeout
+          ? { timeout: dbConfig.timeout }
+          : undefined;
+      checks.push(() => dbInstance.pingCheck('database', dbOptions));
     }
 
     // HTTP health checks

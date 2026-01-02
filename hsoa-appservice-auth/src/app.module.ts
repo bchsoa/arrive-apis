@@ -42,7 +42,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
       imports: [],
       inject: [],
       useFactory: () => ({
-        database: true, // Check PostgreSQL connection
+        database: { timeout: 5000 },
         memory: {
           heapUsedThreshold: 150 * 1024 * 1024, // 150MB
           rssThreshold: 300 * 1024 * 1024, // 300MB

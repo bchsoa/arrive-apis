@@ -48,14 +48,25 @@ export interface DiskHealthCheckConfig {
 }
 
 /**
+ * Configuration for database health checks
+ */
+export interface DatabaseHealthCheckConfig {
+  /**
+   * Optional timeout in milliseconds (default: 1000)
+   */
+  timeout?: number;
+}
+
+/**
  * Overall health check module configuration
  */
 export interface HealthCheckModuleOptions {
   /**
    * Check database connectivity
    * Requires @nestjs/typeorm to be installed
+   * Can be a boolean to enable/disable or an object with timeout configuration
    */
-  database?: boolean;
+  database?: boolean | DatabaseHealthCheckConfig;
   /**
    * HTTP endpoints to check
    */

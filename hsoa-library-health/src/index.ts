@@ -11,4 +11,5 @@ export type {
   HttpHealthCheckConfig,
   MemoryHealthCheckConfig,
   DiskHealthCheckConfig,
+  DatabaseHealthCheckConfig,
 } from './interfaces/health-check-config.interface';
