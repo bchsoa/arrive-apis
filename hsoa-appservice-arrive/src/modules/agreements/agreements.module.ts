@@ -16,12 +16,14 @@ import {
   AuthContextInterceptor,
   AuthModule,
 } from '@hsoa/hsoa-library-auth';
+import { LoggingModule } from '@hsoa/hsoa-library-logging';
 import { PhmLambdaClient } from './clients/phm-lambda.client';
 
 @Module({
   imports: [
     HttpModule,
     ConfigModule,
+    LoggingModule,
     BrokerageApiModule,
     AuthApiModule,
     AuthModule,

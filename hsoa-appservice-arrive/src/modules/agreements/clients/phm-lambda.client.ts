@@ -1,20 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 @Injectable()
 export class PhmLambdaClient {
-  private readonly logger = new Logger(PhmLambdaClient.name);
-  private readonly lambdaUrl: string;
-
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,
+    private readonly logger: LoggerService,
   ) {
     const docusignConfig = this.config.getDocuSignConfig('arrive');
     this.lambdaUrl = docusignConfig.phmLambdaUrl;
   }
+
+  private readonly lambdaUrl: string;
 
   /**
    * Send mortgage questionnaire data to PHM Lambda

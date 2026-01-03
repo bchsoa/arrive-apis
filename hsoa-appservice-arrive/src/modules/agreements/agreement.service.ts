@@ -502,14 +502,16 @@ export class AgreementService {
             `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - success. Response: ${JSON.stringify(res)}`,
           );
         } catch (error) {
+          const errorDetails = error.response?.data || error.message;
           this.logger.error(
-            `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send email to ${recipient.emailAddress}: ${error.message}`,
-            error.stack,
+            `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send email to ${recipient.emailAddress}`,
           );
+          this.logger.error(`[SendLinks] Error details: ${JSON.stringify(errorDetails, null, 2)}`);
+          this.logger.error(`[SendLinks] Error stack:`, error.stack);
           failures.push({
             partyId: delivery.partyId,
             email: recipient.emailAddress,
-            error: error.message,
+            error: typeof errorDetails === 'string' ? errorDetails : JSON.stringify(errorDetails),
           });
           // Continue with other deliveries even if one fails
         }
@@ -1456,13 +1458,17 @@ export class AgreementService {
       `[SubmitMortgageQuestionnaire] Buyers submitted: ${Object.keys(updatedPhmSurvey).length}/${buyers.length}, Transaction status: ${transaction.status}, Will send to PHM: ${isTransactionComplete}`,
     );
 
-    await this.transactionClient.update(transactionId, {
-      mortgageAddendum,
-      phmSurvey: updatedPhmSurvey,
-      status: allBuyersSubmitted
-        ? TransactionStatus.COMPLETE
-        : transaction.status || undefined,
-    });
+    await withMicroserviceErrorHandling(
+      () =>
+        this.transactionClient.update(transactionId, {
+          mortgageAddendum,
+          phmSurvey: updatedPhmSurvey,
+          status: allBuyersSubmitted
+            ? TransactionStatus.COMPLETE
+            : transaction.status || undefined,
+        }),
+      `Failed to update transaction ${transactionId}`,
+    );
 
     if (allBuyersSubmitted) {
       this.logger.log(
@@ -1505,9 +1511,13 @@ export class AgreementService {
     phmSurveyData: Record<string, any>,
     transactionId: string,
   ): Promise<void> {
-    await this.phmLambdaClient.sendMortgageQuestionnaire(
-      phmSurveyData,
-      transactionId,
+    await withMicroserviceErrorHandling(
+      () =>
+        this.phmLambdaClient.sendMortgageQuestionnaire(
+          phmSurveyData,
+          transactionId,
+        ),
+      `Failed to send PHM survey data to Lambda for transaction ${transactionId}`,
     );
   }
 }

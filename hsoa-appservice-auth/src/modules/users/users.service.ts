@@ -36,12 +36,12 @@ export class UsersService {
 
     if (existingUser) {
       // Update existing user with new data
-      if (request.firstName) existingUser.firstName = request.firstName;
-      if (request.middleName) existingUser.middleName = request.middleName;
-      if (request.lastName) existingUser.lastName = request.lastName;
-      if (request.displayName) existingUser.displayName = request.displayName;
-      if (request.phone) existingUser.phone = request.phone;
-      if (request.email) existingUser.email = request.email;
+      existingUser.firstName = request.firstName;
+      existingUser.middleName = request.middleName;
+      existingUser.lastName = request.lastName;
+      existingUser.displayName = request.displayName;
+      existingUser.phone = request.phone;
+      existingUser.email = request.email;
 
       await this.userRepository.save(existingUser);
 
