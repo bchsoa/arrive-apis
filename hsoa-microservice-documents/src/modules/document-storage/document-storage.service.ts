@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 /* eslint-disable @typescript-eslint/no-unsafe-return */
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService, DocuSignConfig } from '@hsoa/hsoa-library-config';
@@ -28,15 +28,16 @@ import {
   DocumentNotFoundError,
 } from './errors/document-retrieval.errors';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 @Injectable()
 export class DocumentStorageService {
-  private readonly logger = new Logger(DocumentStorageService.name);
   private readonly apiClient: docusign.ApiClient;
   private readonly docusignConfig: DocuSignConfig;
   private readonly storageRepo: BaseRepository<DocumentStorageEntity>;
 
   constructor(
+    private readonly logger: LoggerService,
     @InjectRepository(DocumentStorageEntity)
     documentStorageRepository: Repository<DocumentStorageEntity>,
     private readonly configService: ConfigService,
@@ -78,6 +79,12 @@ export class DocumentStorageService {
     });
 
     if (!documentStorage) {
+      this.logger.error(
+        `Document storage with ID ${id} not found`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
+      );
       throw new NotFoundException(`Document storage with ID ${id} not found`);
     }
 
@@ -98,6 +105,8 @@ export class DocumentStorageService {
   ): Promise<DownloadDocusignDocumentResponse> {
     this.logger.log(
       `Downloading document from DocuSign - envelopeId: ${request.envelopeId}, documentId: ${request.documentId || 'combined'}`,
+      // eslint-disable-next-line prettier/prettier
+      DocumentStorageService.name
     );
 
     try {
@@ -107,6 +116,8 @@ export class DocumentStorageService {
 
       this.logger.log(
         `Successfully retrieved document from DocuSign - size: ${documentBuffer.length} bytes`,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       const fileName = this.generateFileName(
@@ -140,7 +151,11 @@ export class DocumentStorageService {
       const scopes = this.docusignConfig.scopes;
       const privateKey = this.getPrivateKey();
 
-      this.logger.debug('Requesting DocuSign JWT access token');
+      this.logger.debug(
+        'Requesting DocuSign JWT access token',
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
+      );
 
       const results = await this.apiClient.requestJWTUserToken(
         integrationKey,
@@ -154,6 +169,9 @@ export class DocumentStorageService {
     } catch (error) {
       this.logger.error(
         `DocuSign authentication failed: ${error instanceof Error ? error.message : String(error)}`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
       throw new DocuSignApiError(
         `DocuSign authentication failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -173,6 +191,9 @@ export class DocumentStorageService {
     } catch (error) {
       this.logger.error(
         `Failed to get DocuSign user info: ${error instanceof Error ? error.message : String(error)}`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
       throw new DocuSignApiError(
         `Failed to get DocuSign user info: ${error instanceof Error ? error.message : String(error)}`,
@@ -187,6 +208,12 @@ export class DocumentStorageService {
   private getPrivateKey(): string {
     const base64Key = this.docusignConfig.privateKeyBase64;
     if (!base64Key) {
+      this.logger.error(
+        'DocuSign private key not configured',
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
+      );
       throw new DocuSignApiError('DocuSign private key not configured');
     }
     return Buffer.from(base64Key, 'base64').toString('utf-8');
@@ -199,6 +226,8 @@ export class DocumentStorageService {
     try {
       this.logger.debug(
         `Fetching document from DocuSign - envelopeId: ${envelopeId}, documentId: combined`,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       // Step 1: Get access token
@@ -211,6 +240,8 @@ export class DocumentStorageService {
 
       this.logger.debug(
         `Using DocuSign account: ${accountId}, baseUri: ${baseUri}`,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       // Step 3: Configure API client
@@ -229,11 +260,19 @@ export class DocumentStorageService {
       const buffer = Buffer.from(document as any);
 
       if (!buffer || buffer.length === 0) {
+        this.logger.error(
+          `Document not found in DocuSign - envelopeId: ${envelopeId}, documentId: combined`,
+          undefined,
+          // eslint-disable-next-line prettier/prettier
+          DocumentStorageService.name
+        );
         throw new DocumentNotFoundError(envelopeId, 'combined');
       }
 
       this.logger.debug(
         `Successfully fetched document from DocuSign - size: ${buffer.length} bytes`,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       return buffer;
@@ -252,6 +291,8 @@ export class DocumentStorageService {
       this.logger.error(
         `Failed to fetch document from DocuSign: ${errorMessage}`,
         error instanceof Error ? error.stack : undefined,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       throw new DocuSignApiError(
@@ -283,6 +324,8 @@ export class DocumentStorageService {
 
       this.logger.debug(
         `Uploading document to S3 - key: ${key}, size: ${buffer.length} bytes`,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       const result = await this.storageProvider.upload(buffer, {
@@ -307,6 +350,8 @@ export class DocumentStorageService {
 
       this.logger.log(
         `Successfully uploaded document to S3 - s3Uri: ${s3Uri}, size: ${buffer.length} bytes`,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
 
       const response: UploadDocumentToS3Response = {
@@ -327,6 +372,8 @@ export class DocumentStorageService {
       this.logger.error(
         `Failed to upload document to S3: ${errorMessage}`,
         error instanceof Error ? error.stack : undefined,
+        // eslint-disable-next-line prettier/prettier
+        DocumentStorageService.name
       );
       throw new Error(`S3 upload failed: ${errorMessage}`);
     }
@@ -354,6 +401,8 @@ export class DocumentStorageService {
     this.logger.error(
       `Unexpected error during document retrieval - envelopeId: ${envelopeId}, documentId: ${documentId || 'combined'}, error: ${errorMessage}`,
       error instanceof Error ? error.stack : undefined,
+      // eslint-disable-next-line prettier/prettier
+      DocumentStorageService.name
     );
 
     throw new DocuSignApiError(`Unexpected error: ${errorMessage}`, error);

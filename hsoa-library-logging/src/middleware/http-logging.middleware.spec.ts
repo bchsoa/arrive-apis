@@ -4,7 +4,7 @@ import { Logger } from 'winston';
 import { RequestWithCorrelationId } from '../types/express-request';
 
 interface RequestWithUser extends RequestWithCorrelationId {
-  user?: { id: string; email?: string };
+  user?: { userId: string; email?: string };
 }
 
 describe('HttpLoggingMiddleware', () => {
@@ -18,6 +18,9 @@ describe('HttpLoggingMiddleware', () => {
 
   beforeEach(() => {
     mockLogger = {
+      log: jest.fn() as jest.MockedFunction<
+        (level: string, message: string, meta?: any) => Logger
+      >,
       info: jest.fn() as jest.MockedFunction<
         (message: string, meta?: any) => Logger
       >,
@@ -130,7 +133,8 @@ describe('HttpLoggingMiddleware', () => {
         nextFunction,
       );
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'Incoming HTTP request',
         expect.objectContaining({
           correlationId: mockRequest.correlationId,
@@ -158,8 +162,8 @@ describe('HttpLoggingMiddleware', () => {
       );
 
       const logCall = (
-        mockLogger.info.mock.calls[0] as unknown as [string, any]
-      )[1];
+        mockLogger.log.mock.calls[0] as unknown as [string, string, any]
+      )[2];
       expect(logCall.body.password).toBe('[REDACTED_PASSWORD]');
       expect(logCall.body.email).toBe('[REDACTED_EMAIL]');
       expect(logCall.body.username).toBe('john');
@@ -167,7 +171,7 @@ describe('HttpLoggingMiddleware', () => {
 
     it('should log user information if present', () => {
       mockRequest.user = {
-        id: 'user-123',
+        userId: 'user-123',
         email: 'user@test.com',
       };
 
@@ -177,11 +181,11 @@ describe('HttpLoggingMiddleware', () => {
         nextFunction,
       );
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'Incoming HTTP request',
         expect.objectContaining({
           userId: 'user-123',
-          userEmail: 'user@test.com',
         }),
       );
     });
@@ -197,7 +201,8 @@ describe('HttpLoggingMiddleware', () => {
         nextFunction,
       );
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'Incoming HTTP request',
         expect.objectContaining({
           userAgent: 'Mozilla/5.0',
@@ -217,7 +222,8 @@ describe('HttpLoggingMiddleware', () => {
         nextFunction,
       );
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'Incoming HTTP request',
         expect.objectContaining({
           ip: '192.168.1.1',
@@ -235,8 +241,8 @@ describe('HttpLoggingMiddleware', () => {
       );
 
       const logCall = (
-        mockLogger.info.mock.calls[0] as unknown as [string, any]
-      )[1];
+        mockLogger.log.mock.calls[0] as unknown as [string, string, any]
+      )[2];
       expect(logCall.body).toEqual({});
     });
   });
@@ -254,7 +260,8 @@ describe('HttpLoggingMiddleware', () => {
       // Simulate response finish
       finishCallback?.call(mockResponse as Response);
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'HTTP response',
         expect.objectContaining({
           correlationId: mockRequest.correlationId,
@@ -278,7 +285,8 @@ describe('HttpLoggingMiddleware', () => {
 
       finishCallback?.call(mockResponse as Response);
 
-      expect(mockLogger.warn).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'warn',
         'HTTP response',
         expect.objectContaining({
           statusCode: 404,
@@ -297,7 +305,8 @@ describe('HttpLoggingMiddleware', () => {
 
       finishCallback?.call(mockResponse as Response);
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'error',
         'HTTP response',
         expect.objectContaining({
           statusCode: 500,
@@ -316,11 +325,12 @@ describe('HttpLoggingMiddleware', () => {
       jest.useFakeTimers();
       finishCallback?.call(mockResponse as Response);
 
-      const logCall = mockLogger.info.mock.calls.find(
-        (call) => (call as unknown as [string, any])[0] === 'HTTP response',
-      ) as unknown as [string, any] | undefined;
+      const logCall = mockLogger.log.mock.calls.find(
+        (call) =>
+          (call as unknown as [string, string, any])[1] === 'HTTP response',
+      ) as unknown as [string, string, any] | undefined;
       expect(logCall).toBeDefined();
-      expect(logCall![1].duration).toMatch(/^\d+ms$/);
+      expect(logCall![2].duration).toMatch(/^\d+ms$/);
     });
 
     it('should include content-length if available', () => {
@@ -334,7 +344,8 @@ describe('HttpLoggingMiddleware', () => {
 
       finishCallback?.call(mockResponse as Response);
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'HTTP response',
         expect.objectContaining({
           responseSize: '1234',
@@ -344,7 +355,7 @@ describe('HttpLoggingMiddleware', () => {
 
     it('should include user information in response log', () => {
       mockRequest.user = {
-        id: 'user-123',
+        userId: 'user-123',
         email: 'user@test.com',
       };
 
@@ -356,11 +367,11 @@ describe('HttpLoggingMiddleware', () => {
 
       finishCallback?.call(mockResponse as Response);
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'HTTP response',
         expect.objectContaining({
           userId: 'user-123',
-          userEmail: 'user@test.com',
         }),
       );
     });
@@ -378,7 +389,8 @@ describe('HttpLoggingMiddleware', () => {
 
       errorCallback?.call(mockResponse as Response, error);
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'error',
         'HTTP response error',
         expect.objectContaining({
           correlationId: mockRequest.correlationId,
@@ -402,7 +414,8 @@ describe('HttpLoggingMiddleware', () => {
 
       errorCallback?.call(mockResponse as Response, error);
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'error',
         'HTTP response error',
         expect.objectContaining({
           duration: expect.stringMatching(/^\d+ms$/),
@@ -412,7 +425,7 @@ describe('HttpLoggingMiddleware', () => {
 
     it('should include user ID in error log', () => {
       const error = new Error('Test error');
-      mockRequest.user = { id: 'user-123' };
+      mockRequest.user = { userId: 'user-123' };
 
       middleware.use(
         mockRequest as RequestWithUser,
@@ -422,7 +435,8 @@ describe('HttpLoggingMiddleware', () => {
 
       errorCallback?.call(mockResponse as Response, error);
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'error',
         'HTTP response error',
         expect.objectContaining({
           userId: 'user-123',
@@ -480,14 +494,13 @@ describe('HttpLoggingMiddleware', () => {
       );
 
       const logCall = (
-        mockLogger.info.mock.calls[0] as unknown as [string, any]
-      )[1];
+        mockLogger.log.mock.calls[0] as unknown as [string, string, any]
+      )[2];
       expect(logCall.userId).toBeUndefined();
-      expect(logCall.userEmail).toBeUndefined();
     });
 
     it('should handle user without email', () => {
-      mockRequest.user = { id: 'user-123' };
+      mockRequest.user = { userId: 'user-123' };
 
       middleware.use(
         mockRequest as RequestWithUser,
@@ -496,10 +509,9 @@ describe('HttpLoggingMiddleware', () => {
       );
 
       const logCall = (
-        mockLogger.info.mock.calls[0] as unknown as [string, any]
-      )[1];
+        mockLogger.log.mock.calls[0] as unknown as [string, string, any]
+      )[2];
       expect(logCall.userId).toBe('user-123');
-      expect(logCall.userEmail).toBeUndefined();
     });
 
     it('should handle missing query params', () => {
@@ -511,7 +523,8 @@ describe('HttpLoggingMiddleware', () => {
         nextFunction,
       );
 
-      expect(mockLogger.info).toHaveBeenCalledWith(
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'info',
         'Incoming HTTP request',
         expect.objectContaining({
           query: {},

@@ -18,6 +18,7 @@
       "@hsoa/hsoa-api-auth": ["../hsoa-api-auth/dist"],
       "@hsoa/hsoa-api-documents": ["../hsoa-api-documents/dist"],
       "@hsoa/hsoa-library-commons": ["../hsoa-library-commons/dist"],
+      "@hsoa/hsoa-library-logging": ["../hsoa-library-logging/dist"],
       "@hsoa/hsoa-library-storage": ["../hsoa-library-storage/dist"]
     },
     "baseUrl": "./",

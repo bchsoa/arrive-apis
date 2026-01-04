@@ -9,7 +9,8 @@ import {
 import { sanitizeLog } from '../utils/log-sanitizer';
 
 interface RequestWithUser extends RequestWithCorrelationId {
-  user?: { id: string; email?: string };
+  user?: { userId: string; email?: string };
+  rawBody?: Buffer;
 }
 
 @Injectable()
@@ -34,12 +35,17 @@ export class HttpLoggingMiddleware implements NestMiddleware {
     res.setHeader('X-Correlation-Id', correlationId);
 
     // Sanitize request body and headers before logging
-    const sanitizedBody = req.body ? sanitizeLog(req.body) : {};
+    // Handle both parsed body and rawBody (for signature validation routes)
+    const sanitizedBody = req.body
+      ? sanitizeLog(req.body)
+      : req.rawBody
+        ? '[Raw body available for signature validation]'
+        : {};
     const sanitizedHeaders = sanitizeLog(req.headers) as Record<string, any>;
     const sanitizedUrl = sanitizeLog(req.url) as string;
 
     // Log incoming request
-    this.logger.info('Incoming HTTP request', {
+    this.logger.log('info', 'Incoming HTTP request', {
       correlationId,
       method: req.method,
       url: sanitizedUrl,
@@ -47,8 +53,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
       query: sanitizeLog(req.query) as Record<string, any>,
       headers: sanitizedHeaders,
       body: sanitizedBody,
-      userId: req.user?.id,
-      userEmail: req.user?.email,
+      userId: req.user?.userId,
       ip: req.ip || req.socket.remoteAddress,
       userAgent: req.headers['user-agent'],
     });
@@ -64,15 +69,14 @@ export class HttpLoggingMiddleware implements NestMiddleware {
             ? 'warn'
             : 'info';
 
-      this.logger[logLevel]('HTTP response', {
+      this.logger.log(logLevel, 'HTTP response', {
         correlationId,
         method: req.method,
         url: sanitizedUrl,
         path: req.path,
         statusCode: res.statusCode,
         duration: `${duration}ms`,
-        userId: req.user?.id,
-        userEmail: req.user?.email,
+        userId: req.user?.userId,
         responseSize: res.getHeader('content-length'),
       });
     });
@@ -81,7 +85,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
     res.on('error', (error: Error) => {
       const duration = Date.now() - startTime;
 
-      this.logger.error('HTTP response error', {
+      this.logger.log('error', 'HTTP response error', {
         correlationId,
         method: req.method,
         url: sanitizedUrl,
@@ -90,7 +94,7 @@ export class HttpLoggingMiddleware implements NestMiddleware {
         duration: `${duration}ms`,
         error: error.message,
         stack: error.stack,
-        userId: req.user?.id,
+        userId: req.user?.userId,
       });
     });
 

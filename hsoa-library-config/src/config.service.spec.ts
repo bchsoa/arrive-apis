@@ -1,4 +1,25 @@
 import { ConfigService } from './config.service';
+import { EnvLoader } from './loaders/env-loader';
+
+// Mock EnvLoader to prevent .env reloading in tests
+jest.mock('./loaders/env-loader', () => {
+  const actual = jest.requireActual<{ EnvLoader: typeof EnvLoader }>(
+    './loaders/env-loader',
+  );
+  return {
+    EnvLoader: {
+      load: jest.fn(),
+      parseInt: (key: string, defaultValue?: number): number =>
+        actual.EnvLoader.parseInt(key, defaultValue),
+      parseBoolean: (key: string, defaultValue = false): boolean =>
+        actual.EnvLoader.parseBoolean(key, defaultValue),
+      getString: (key: string, defaultValue?: string): string =>
+        actual.EnvLoader.getString(key, defaultValue),
+      getArray: (key: string, defaultValue: string[] = []): string[] =>
+        actual.EnvLoader.getArray(key, defaultValue),
+    },
+  };
+});
 
 describe('ConfigService', () => {
   let originalEnv: NodeJS.ProcessEnv;

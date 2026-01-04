@@ -28,6 +28,7 @@ import {
 } from '@hsoa/hsoa-api-documents';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
 import { PhmLambdaClient } from './clients/phm-lambda.client';
 
@@ -239,6 +240,11 @@ describe('AgreementService Integration Tests', () => {
           provide: PhmLambdaClient,
           useValue: mockPhmLambdaClient,
         },
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-agreement-service', 'debug'),
+        },
+        LoggerService,
       ],
     }).compile();
 

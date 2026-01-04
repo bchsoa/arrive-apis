@@ -64,7 +64,6 @@ describe('PII Sanitization Integration (e2e)', () => {
       request(app.getHttpServer())
         .post('/sensitive-data')
         .send({
-          userEmail: 'sensitive@example.com',
           email: 'another@test.com',
         })
         .expect(201);

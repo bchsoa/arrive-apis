@@ -78,13 +78,22 @@ export class UserService {
   constructor(private readonly logger: LoggerService) {}
 
   async createUser(userData: any) {
-    this.logger.log('Creating user', { userData });
+    this.logger.log(
+      `Creating user ${userData}`,
+      // eslint-disable-next-line prettier/prettier
+      UserService.name
+    );
     
     try {
       // Your business logic
       return user;
     } catch (error) {
-      this.logger.error('Failed to create user', error.stack, { userData });
+      this.logger.error(
+        `Failed to create user ${userData}`, 
+        error instanceof Error ? error.stack : String(error),
+        // eslint-disable-next-line prettier/prettier
+        UserService.name
+      );
       throw error;
     }
   }
@@ -223,8 +232,8 @@ LOKI_IS_CONFIGURED=true
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
-LOKI_APP_NAME=my-app
-LOKI_LOG_LEVEL=info
+APP_NAME=my-app
+LOG_LEVEL=info
 ```
 
 **Note:** All Loki configuration is validated using the `LokiConfigSchema` from `@hsoa/hsoa-library-config`. If `LOKI_IS_CONFIGURED=false` or the environment variable is not set, Loki integration will be disabled and logs will only go to the console.
@@ -259,8 +268,8 @@ LOKI_IS_CONFIGURED=true
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
-LOKI_APP_NAME=my-service
-LOKI_LOG_LEVEL=info
+APP_NAME=my-service
+LOG_LEVEL=info
 ```
 
 **Configuration Notes:**
@@ -363,30 +372,304 @@ npm run test:cov
 
 ## Examples
 
-### Logging with Correlation ID
+### Complete Service Implementation (hsoa-appservice-arrive)
+
+This example shows a complete implementation based on the `hsoa-appservice-arrive` service.
+
+#### 1. Add Dependencies
+
+Add to your service's `package.json`:
+
+```json
+{
+  "dependencies": {
+    "@hsoa/hsoa-library-logging": "workspace:*",
+    "winston": "catalog:"
+  }
+}
+```
+
+#### 2. Configure Application Module
+
+**app.module.ts:**
 
 ```typescript
-import { Injectable, Inject } from '@nestjs/common';
-import { Logger } from 'winston';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { ConfigModule } from '@hsoa/hsoa-library-config';
+import {
+  LoggingModule,
+  CorrelationIdMiddleware,
+  HttpLoggingMiddleware,
+} from '@hsoa/hsoa-library-logging';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggingModule,  // Import globally
+    // Your other modules...
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    // Apply middleware to all routes
+    consumer
+      .apply(CorrelationIdMiddleware, HttpLoggingMiddleware)
+      .forRoutes('*');
+  }
+}
+```
+
+#### 3. Configure Main Bootstrap
+
+**main.ts:**
+
+```typescript
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    rawBody: true, // Enable if you need raw body for webhooks
+  });
+  
+  const configService = app.get(ConfigService);
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+    }),
+  );
+
+  const port = configService.getServicePort('your-service');
+  await app.listen(port);
+  
+  const logger = app.get(LoggerService);
+  logger.log(`Application is running on: http://localhost:${port}`);
+  logger.log(`Swagger UI is available at: http://localhost:${port}/api-docs`);
+}
+
+bootstrap().catch((err) => {
+  console.error(err);
+});
+```
+
+#### 4. Use LoggerService in Services
+
+**example.service.ts:**
+
+```typescript
+import { Injectable } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 @Injectable()
-export class OrderService {
-  constructor(@Inject('LOGGER') private readonly logger: Logger) {}
+export class ExampleService {
+  constructor(private readonly logger: LoggerService) {}
 
-  async createOrder(orderData: any, correlationId: string) {
-    this.logger.info('Creating order', {
-      correlationId,
-      orderId: orderData.id,
-      amount: orderData.amount
-    });
+  async performOperation(data: any) {
+    this.logger.log(
+      'Starting operation',
+      // eslint-disable-next-line prettier/prettier
+      ExampleService.name
+    );
     
-    // Business logic...
-    
-    this.logger.info('Order created successfully', {
-      correlationId,
-      orderId: orderData.id
-    });
+    try {
+      // Your business logic
+      this.logger.debug(
+        'Processing data',
+        // eslint-disable-next-line prettier/prettier
+        ExampleService.name
+      );
+      
+      const result = await this.doSomething(data);
+      
+      this.logger.log(
+        'Operation completed successfully',
+        // eslint-disable-next-line prettier/prettier
+        ExampleService.name
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(
+        'Operation failed',
+        error instanceof Error ? error.stack : String(error),
+        // eslint-disable-next-line prettier/prettier
+        ExampleService.name
+      );
+      throw error;
+    }
   }
+}
+```
+
+#### 5. Environment Configuration Files
+
+Create environment-specific configuration files:
+
+**.env.development:**
+
+```bash
+# Development Environment Configuration
+LOG_LEVEL=debug
+APP_NAME=your-service-name
+NODE_ENV=development
+
+# Loki Configuration (optional for dev)
+LOKI_IS_CONFIGURED=true
+```
+
+**.env.production:**
+
+```bash
+# Production Environment Configuration
+LOG_LEVEL=warn
+APP_NAME=your-service-name
+NODE_ENV=production
+
+# Loki Configuration (required for production)
+LOKI_IS_CONFIGURED=true
+LOKI_HOST=http://loki:3100
+LOKI_USERNAME=your-username
+LOKI_PASSWORD=your-password
+```
+
+**.env.test:**
+
+```bash
+# Test Environment Configuration
+LOG_LEVEL=error
+APP_NAME=your-service-name
+NODE_ENV=test
+
+LOKI_IS_CONFIGURED=false
+```
+
+#### 6. Feature Module Integration
+
+For feature modules, just ensure LoggingModule is imported at the app level (it's global):
+
+**agreements.module.ts:**
+
+```typescript
+import { Module } from '@nestjs/common';
+import { AgreementController } from './agreement.controller';
+import { AgreementService } from './agreement.service';
+// No need to import LoggingModule - it's global
+
+@Module({
+  controllers: [AgreementController],
+  providers: [AgreementService],
+})
+export class AgreementsModule {}
+```
+
+#### 7. Controller Logging Example
+
+**agreement.controller.ts:**
+
+```typescript
+import { Controller, Post, Body } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+
+@Controller('agreements')
+export class AgreementController {
+  constructor(
+    private readonly agreementService: AgreementService,
+    private readonly logger: LoggerService,
+  ) {}
+
+  @Post()
+  async create(@Body() createDto: CreateAgreementDto) {
+    this.logger.log(
+      'Creating agreement',
+      // eslint-disable-next-line prettier/prettier
+      AgreementController.name
+    );
+    
+    const result = await this.agreementService.create(createDto);
+    
+    this.logger.log(
+      `Agreement created: ${result.id}`,
+      // eslint-disable-next-line prettier/prettier
+      AgreementController.name
+    );
+    
+    return result;
+  }
+}
+```
+
+#### 8. Migration Checklist
+
+When migrating an existing service to use hsoa-library-logging:
+
+1. ✅ Add `@hsoa/hsoa-library-logging` and `winston` to dependencies
+2. ✅ Import `LoggingModule` in AppModule
+3. ✅ Apply middleware in AppModule.configure()
+4. ✅ Update main.ts to use Winston logger for startup logs
+5. ✅ Replace all `console.log/error/warn` with `LoggerService` or Winston logger
+6. ✅ Replace NestJS `Logger` imports with `LoggerService`
+7. ✅ Create environment-specific .env files with LOG_LEVEL configuration
+8. ✅ Update services to inject `LoggerService`
+9. ✅ Run `pnpm install` to install dependencies
+10. ✅ Build and test the service
+
+#### 9. Common Patterns
+
+**Logging in constructors (use OnModuleInit instead):**
+
+```typescript
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+
+@Injectable()
+export class ConfigValidator implements OnModuleInit {
+  constructor(private readonly logger: LoggerService) {}
+
+  onModuleInit() {
+    // Safe to log here - all dependencies initialized
+    if (!process.env.REQUIRED_CONFIG) {
+      this.logger.warn(
+        'Missing required configuration',
+        // eslint-disable-next-line prettier/prettier
+        ConfigValidator.name
+      );
+    }
+  }
+}
+```
+
+**Logging with metadata:**
+
+```typescript
+this.logger.log(
+  'User login attempt',
+  // eslint-disable-next-line prettier/prettier
+  AuthService.name
+);
+// Metadata is automatically added by middleware (correlationId, etc.)
+```
+
+**Error logging with context:**
+
+```typescript
+try {
+  await riskyOperation();
+} catch (error) {
+  this.logger.error(
+    `Operation failed: ${error instanceof Error ? error.message : String(error)}`,
+    error instanceof Error ? error.stack : String(error),
+    // eslint-disable-next-line prettier/prettier
+    MyService.name
+  );
+  throw error;
 }
 ```
 
@@ -403,12 +686,17 @@ export class PaymentService {
   async processPayment(paymentData: any) {
     try {
       // Payment processing logic
-      this.logger.log('Payment processed', { transactionId: paymentData.id });
+      this.logger.log(
+        `Payment processed: ${ transactionId: paymentData.id }`,
+        // eslint-disable-next-line prettier/prettier
+        PaymentService.name
+      );
     } catch (error) {
       this.logger.error(
-        'Payment processing failed',
-        error.stack,
-        { transactionId: paymentData.id }
+        `Payment processing failed: ${ transactionId: paymentData.id }`,
+        error instanceof Error ? error.stack : String(error),
+        // eslint-disable-next-line prettier/prettier
+        PaymentService.name
       );
       throw error;
     }

@@ -9,11 +9,13 @@ import {
 import { UnauthorizedException } from '@nestjs/common';
 import * as common from '@nestjs/common';
 import { Request } from 'express';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('WebhookController', () => {
   let controller: WebhookController;
   let mockWebhookValidator: jest.Mocked<WebhookValidatorService>;
   let mockWebhookClient: jest.Mocked<WebhookClient>;
+  let mockLoggerService: jest.Mocked<LoggerService>;
 
   beforeEach(async () => {
     mockWebhookValidator = {
@@ -22,6 +24,14 @@ describe('WebhookController', () => {
 
     mockWebhookClient = {
       processDocusignWebhook: jest.fn(),
+    } as any;
+
+    mockLoggerService = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+      verbose: jest.fn(),
     } as any;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -34,6 +44,10 @@ describe('WebhookController', () => {
         {
           provide: WebhookClient,
           useValue: mockWebhookClient,
+        },
+        {
+          provide: LoggerService,
+          useValue: mockLoggerService,
         },
       ],
     }).compile();

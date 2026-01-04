@@ -47,6 +47,7 @@
 | **hsoa-library-auth** | JWT authentication | AuthModule, JwtAuthGuard, JwtStrategy, AuthContextService |
 | **hsoa-library-config** | Centralized config | getCognito(), getDatabaseConfig(), getServiceUrl(), getDocuSignConfig() |
 | **hsoa-library-storage** | Cloud storage (S3) | StorageModule, StorageService, S3StorageProvider |
+| **hsoa-library-logging** | Logging | LoggerService |
 
 ---
 
@@ -801,6 +802,112 @@ export class TransactionsService {
 import { AuthContextInterceptor } from '@hsoa/hsoa-library-auth';
 
 app.useGlobalInterceptors(new AuthContextInterceptor());
+```
+
+---
+
+## Logging with hsoa-library-logging
+
+### Module Setup
+
+Import `LoggingModule` globally and apply middleware:
+
+```typescript
+import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import {
+  LoggingModule,
+  CorrelationIdMiddleware,
+  HttpLoggingMiddleware,
+} from '@hsoa/hsoa-library-logging';
+
+@Module({
+  imports: [LoggingModule], // Global module - provides LoggerService everywhere
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(CorrelationIdMiddleware, HttpLoggingMiddleware)
+      .forRoutes('*');
+  }
+}
+```
+
+### Bootstrap Configuration
+
+```typescript
+import { NestFactory } from '@nestjs/core';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const logger = app.get(LoggerService);
+  
+  const port = 3000;
+  await app.listen(port);
+  logger.log(`Application running on http://localhost:${port}`);
+}
+```
+
+### Using LoggerService in Services/Controllers
+
+```typescript
+import { Injectable } from '@nestjs/common';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+
+@Injectable()
+export class AgreementService {
+  constructor(private readonly logger: LoggerService) {}
+
+  async create(data: CreateDto) {
+    this.logger.log('Creating agreement', AgreementService.name);
+    
+    try {
+      const result = await this.doCreate(data);
+      this.logger.log(`Agreement created: ${result.id}`, AgreementService.name);
+      return result;
+    } catch (error) {
+      this.logger.error(
+        'Failed to create agreement',
+        error instanceof Error ? error.stack : String(error),
+        AgreementService.name
+      );
+      throw error;
+    }
+  }
+}
+```
+
+### Test Mocking Pattern
+
+Always provide `LoggerService` mock in test modules:
+
+```typescript
+const mockLoggerService = {
+  log: jest.fn(),
+  error: jest.fn(),
+  warn: jest.fn(),
+  debug: jest.fn(),
+  verbose: jest.fn(),
+} as any;
+
+const module: TestingModule = await Test.createTestingModule({
+  providers: [
+    YourService,
+    { provide: LoggerService, useValue: mockLoggerService },
+  ],
+}).compile();
+```
+
+### Environment Variables
+
+```bash
+# .env
+LOG_LEVEL=info          # error, warn, info, debug, verbose
+APP_NAME=hsoa-appservice-arrive
+
+# Optional Loki configuration
+LOKI_HOST=http://localhost:3100
+LOKI_ENABLED=false
 ```
 
 ---

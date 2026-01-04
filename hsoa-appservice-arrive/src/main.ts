@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -44,8 +45,16 @@ async function bootstrap() {
 
   const port = configService.getServicePort('arrive');
   await app.listen(port);
-  console.log(`Application is running on: http://localhost:${port}`);
-  console.log(`Swagger UI is available at: http://localhost:${port}/api-docs`);
+
+  const logger = app.get(LoggerService);
+  logger.log(
+    `Application is running on: http://localhost:${port}`,
+    'Bootstrap',
+  );
+  logger.log(
+    `Swagger UI is available at: http://localhost:${port}/api-docs`,
+    'Bootstrap',
+  );
 }
 bootstrap().catch((err) => {
   console.error(err);

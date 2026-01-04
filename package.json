@@ -50,6 +50,6 @@
   },
   "devDependencies": {
     "eslint-config-turbo": "^2.6.3",
-    "turbo": "^2.6.3"
+    "turbo": "^2.7.2"
   }
 }

@@ -22,6 +22,11 @@ import { LoggerFactory } from './winston/logger.factory';
     CorrelationIdMiddleware,
     HttpLoggingMiddleware,
   ],
-  exports: [LoggerService, CorrelationIdMiddleware, HttpLoggingMiddleware],
+  exports: [
+    'LOGGER',
+    LoggerService,
+    CorrelationIdMiddleware,
+    HttpLoggingMiddleware,
+  ],
 })
 export class LoggingModule {}

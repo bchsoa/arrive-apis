@@ -10,23 +10,23 @@ export class LoggerService implements NestLoggerService {
   constructor(@Inject('LOGGER') private readonly logger: Logger) {}
 
   log(message: string, context?: string) {
-    this.logger.info(message, { context });
+    this.logger.log('info', message, { context });
   }
 
   error(message: string, trace?: string, context?: string) {
-    this.logger.error(message, { trace, context });
+    this.logger.log('error', message, { trace, context });
   }
 
   warn(message: string, context?: string) {
-    this.logger.warn(message, { context });
+    this.logger.log('warn', message, { context });
   }
 
   debug(message: string, context?: string) {
-    this.logger.debug(message, { context });
+    this.logger.log('debug', message, { context });
   }
 
   verbose(message: string, context?: string) {
-    this.logger.verbose(message, { context });
+    this.logger.log('verbose', message, { context });
   }
 
   /**

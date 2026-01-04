@@ -1,8 +1,9 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { UserClient, User } from '@hsoa/hsoa-api-auth';
 
 /**
@@ -28,11 +29,10 @@ interface ValidationResponse {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  private readonly logger = new Logger(JwtStrategy.name);
-
   constructor(
     private readonly configService: ConfigService,
     private readonly userClient: UserClient,
+    private readonly logger: LoggerService,
   ) {
     const cognito = configService.getCognito();
     const authority = cognito.authority;
@@ -59,12 +59,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     this.logger.debug(
       `ID Token validation: sub=${payload.sub}, email=${payload.email}, aud=${payload.aud}`,
+      // eslint-disable-next-line prettier/prettier
+      JwtStrategy.name
     );
 
     // Verify the ID Token's audience matches our app client ID
     if (payload.aud !== expectedClientId) {
       this.logger.error(
         `Invalid audience: expected=${expectedClientId}, got aud=${payload.aud}`,
+        undefined,
+        // eslint-disable-next-line prettier/prettier
+        JwtStrategy.name
       );
       throw new UnauthorizedException('Invalid token audience');
     }
@@ -74,6 +79,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     try {
       this.logger.log(
         `Calling findOrProvisionBySub: sub=${payload.sub}, email=${payload.email}`,
+        // eslint-disable-next-line prettier/prettier
+        JwtStrategy.name
       );
       const userResponse = await this.userClient.findOrProvisionBySub(
         payload.sub,
@@ -82,6 +89,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
       this.logger.log(
         `findOrProvisionBySub succeeded: userId=${userResponse.user?.id}`,
+        // eslint-disable-next-line prettier/prettier
+        JwtStrategy.name
       );
 
       return {
@@ -94,6 +103,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       this.logger.error(
         `findOrProvisionBySub failed: sub=${payload.sub}, email=${payload.email}`,
         error instanceof Error ? error.stack : String(error),
+        // eslint-disable-next-line prettier/prettier
+        JwtStrategy.name
       );
       throw new UnauthorizedException('User provisioning failed');
     }

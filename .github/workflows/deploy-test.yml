@@ -374,7 +374,6 @@ jobs:
       contents: read
     environment:
       name: test
-      url: https://auth.test.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 

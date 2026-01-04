@@ -3,6 +3,7 @@ import {
   ConfigService,
   StorageProvider as StorageProviderEnum,
 } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { S3StorageProvider } from '../providers/s3-storage.provider';
 import { ConfigurationError } from '../errors/storage.errors';
 import { SignedUrlType } from '../types/storage.types';
@@ -14,6 +15,7 @@ describe('StorageService', () => {
   let service: StorageService;
   let mockConfigService: jest.Mocked<ConfigService>;
   let mockS3Provider: jest.Mocked<S3StorageProvider>;
+  let mockLoggerService: jest.Mocked<LoggerService>;
 
   const mockS3Config = {
     provider: StorageProviderEnum.S3,
@@ -26,6 +28,17 @@ describe('StorageService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+
+    // Create mock LoggerService
+    mockLoggerService = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+      verbose: jest.fn(),
+      logWithCorrelation: jest.fn(),
+      logWithMeta: jest.fn(),
+    } as unknown as jest.Mocked<LoggerService>;
 
     // Create mock ConfigService
     mockConfigService = {
@@ -53,12 +66,15 @@ describe('StorageService', () => {
 
   describe('constructor', () => {
     it('should create service with S3 provider', () => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
 
       expect(mockConfigService.getStorageConfig).toHaveBeenCalledWith(
         'storage',
       );
-      expect(S3StorageProvider).toHaveBeenCalledWith(mockS3Config);
+      expect(S3StorageProvider).toHaveBeenCalledWith(
+        mockS3Config,
+        mockLoggerService,
+      );
     });
 
     it('should throw ConfigurationError for unsupported provider', () => {
@@ -72,18 +88,18 @@ describe('StorageService', () => {
         getStorageConfig: jest.fn().mockReturnValue(unsupportedConfig),
       } as unknown as jest.Mocked<ConfigService>;
 
-      expect(() => new StorageService(mockConfigWithBadProvider)).toThrow(
-        ConfigurationError,
-      );
-      expect(() => new StorageService(mockConfigWithBadProvider)).toThrow(
-        'Unsupported storage provider: unsupported',
-      );
+      expect(
+        () => new StorageService(mockConfigWithBadProvider, mockLoggerService),
+      ).toThrow(ConfigurationError);
+      expect(
+        () => new StorageService(mockConfigWithBadProvider, mockLoggerService),
+      ).toThrow('Unsupported storage provider: unsupported');
     });
   });
 
   describe('upload', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate upload to provider', async () => {
@@ -107,7 +123,7 @@ describe('StorageService', () => {
 
   describe('download', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate download to provider', async () => {
@@ -140,7 +156,7 @@ describe('StorageService', () => {
 
   describe('getSignedUrl', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate getSignedUrl to provider', async () => {
@@ -162,7 +178,7 @@ describe('StorageService', () => {
 
   describe('delete', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate delete to provider', async () => {
@@ -178,7 +194,7 @@ describe('StorageService', () => {
 
   describe('exists', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate exists to provider', async () => {
@@ -204,7 +220,7 @@ describe('StorageService', () => {
 
   describe('getMetadata', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate getMetadata to provider', async () => {
@@ -230,7 +246,7 @@ describe('StorageService', () => {
 
   describe('list', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate list to provider', async () => {
@@ -257,7 +273,7 @@ describe('StorageService', () => {
 
   describe('copy', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate copy to provider', async () => {
@@ -307,7 +323,7 @@ describe('StorageService', () => {
 
   describe('updateMetadata', () => {
     beforeEach(() => {
-      service = new StorageService(mockConfigService);
+      service = new StorageService(mockConfigService, mockLoggerService);
     });
 
     it('should delegate updateMetadata to provider', async () => {

@@ -29,6 +29,8 @@
     "@hsoa/hsoa-library-auth": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@hsoa/hsoa-library-config": "workspace:*",
+    "@hsoa/hsoa-library-health": "workspace:*",
+    "@hsoa/hsoa-library-logging": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/config": "catalog:appservice",
     "@nestjs/core": "catalog:",

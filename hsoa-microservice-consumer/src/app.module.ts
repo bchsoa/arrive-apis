@@ -1,8 +1,14 @@
-import { Module } from '@nestjs/common';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConsumerModule } from './modules/consumer/consumer.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClientsModule } from './modules/clients/clients.module';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
+import { HealthModule } from '@hsoa/hsoa-library-health';
+import {
+  LoggingModule,
+  CorrelationIdMiddleware,
+  HttpLoggingMiddleware,
+} from '@hsoa/hsoa-library-logging';
 import { ClientTransactionsModule } from './modules/client-transactions/client-transactions.module';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { ClientEntity } from './modules/clients/entities/client.entity';
@@ -35,9 +41,28 @@ import { AuthModule } from '@hsoa/hsoa-library-auth';
         };
       },
     }),
+    // Health check endpoint at /health with database monitoring
+    HealthModule.forRootAsync({
+      imports: [],
+      inject: [],
+      useFactory: () => ({
+        database: { timeout: 5000 },
+        memory: {
+          heapUsedThreshold: 150 * 1024 * 1024, // 150MB
+          rssThreshold: 300 * 1024 * 1024, // 300MB
+        },
+      }),
+    }),
+    LoggingModule,
     ClientsModule,
     ConsumerModule,
     ClientTransactionsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(CorrelationIdMiddleware, HttpLoggingMiddleware)
+      .forRoutes('*');
+  }
+}

@@ -2,6 +2,7 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService, CreateEnvelopeOptions } from './docusign.service';
 import * as docusign from 'docusign-esign';
 
@@ -50,6 +51,7 @@ jest.mock('docusign-esign', () => {
 describe('DocusignService', () => {
   let service: DocusignService;
   let mockConfigService: jest.Mocked<ConfigService>;
+  let mockLoggerService: jest.Mocked<LoggerService>;
   let capturedViewRequest: any;
 
   const createMockConfigService = (overrides: Record<string, any> = {}) => ({
@@ -82,10 +84,19 @@ describe('DocusignService', () => {
     mockConfigService =
       createMockConfigService() as unknown as jest.Mocked<ConfigService>;
 
+    mockLoggerService = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+      verbose: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DocusignService,
         { provide: ConfigService, useValue: mockConfigService },
+        { provide: LoggerService, useValue: mockLoggerService },
       ],
     }).compile();
 
@@ -175,6 +186,7 @@ describe('DocusignService', () => {
           providers: [
             DocusignService,
             { provide: ConfigService, useValue: mockConfigService },
+            { provide: LoggerService, useValue: mockLoggerService },
           ],
         }).compile();
         service = module.get<DocusignService>(DocusignService);
@@ -241,6 +253,7 @@ describe('DocusignService', () => {
           providers: [
             DocusignService,
             { provide: ConfigService, useValue: mockConfigService },
+            { provide: LoggerService, useValue: mockLoggerService },
           ],
         }).compile();
         service = module.get<DocusignService>(DocusignService);

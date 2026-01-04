@@ -12,7 +12,7 @@ import { RequestWithCorrelationId } from '../types/express-request';
 import { sanitizeLog } from '../utils/log-sanitizer';
 
 interface RequestWithUser extends Request {
-  user?: { id: string };
+  user?: { userId: string };
   correlationId?: string;
 }
 
@@ -105,7 +105,7 @@ export class ExceptionLoggingFilter implements ExceptionFilter {
       message,
       exceptionResponse: sanitizedExceptionResponse,
       stack: exception instanceof Error ? exception.stack : undefined,
-      userId: typedRequest.user?.id,
+      userId: typedRequest.user?.userId,
       body: sanitizeLog(safeBody) as Record<string, any>,
       query: sanitizeLog(safeQuery) as Record<string, any>,
       headers: sanitizeLog(typedRequest.headers) as Record<string, any>,
