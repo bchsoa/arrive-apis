@@ -62,19 +62,6 @@ import {
   SendSmsResponse,
 } from '@hsoa/hsoa-api-messaging';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
-import {
-import {
-  extractBuyerAndTransaction,
-  hash,
-  unhash,
-  withMicroserviceErrorHandling,
-} from '@hsoa/hsoa-library-commons';
-import { ConfigService } from '@hsoa/hsoa-library-config';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import {
   DocusignService,
@@ -86,7 +73,6 @@ import { DocusignSessionResponse } from './models/output/docusign-session.respon
 
 @Injectable()
 export class AgreementService {
-  private readonly logger = new Logger(AgreementService.name);
   private readonly baaTemplateId: string;
 
   constructor(
@@ -109,8 +95,6 @@ export class AgreementService {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
   }
-
-  private readonly baaTemplateId: string;
   async create(
     request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
@@ -889,90 +873,6 @@ export class AgreementService {
     return this.docusignService.getDocument(envelopeId);
   }
 
-  async submitMortgageQuestionnaire(
-    hash: string,
-    request: SubmitMortgageQuestionnaireRequest,
-  ): Promise<SubmitMortgageQuestionnaireResponse> {
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Processing submission for hash: ${hash}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementService.name
-    );
-    const decoded = unhash(hash);
-    const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
-
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementService.name
-    );
-
-    // Validate that the transaction exists
-    const transactionResponse =
-      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
-        () => this.transactionClient.findOne(transactionId),
-        `Transaction with ID ${transactionId} not found`,
-      );
-
-    const transaction = transactionResponse.transaction;
-
-    if (!transaction.envelopeId) {
-      throw new BadRequestException(
-        'Transaction has not been signed yet. Complete signing before submitting the mortgage questionnaire.',
-      );
-    }
-
-    if (transaction.mortgageAddendum) {
-      throw new BadRequestException(
-        'Mortgage questionnaire has already been submitted for this transaction.',
-      );
-    }
-
-    const willFinance = request.willFinance ?? true;
-
-    const isPhmReferralEligible: boolean =
-      willFinance &&
-      (!request.hasExistingMortgageCompany ||
-        !!request.interestedInLowerPayment);
-
-    const mortgageAddendum = {
-      willFinance,
-      hasExistingMortgageCompany: request.hasExistingMortgageCompany ?? null,
-      interestedInLowerPayment: request.interestedInLowerPayment ?? null,
-      isPhmReferralEligible,
-      submittedAt: new Date().toISOString(),
-    };
-
-    const isTransactionComplete = true;
-
-    await this.transactionClient.update(transactionId, {
-      mortgageAddendum,
-      status: isTransactionComplete
-        ? TransactionStatus.COMPLETE
-        : transaction.status || undefined,
-    });
-
-    if (isTransactionComplete) {
-      this.logger.log(
-        `[SubmitMortgageQuestionnaire] Transaction ${transactionId} marked as COMPLETE`,
-        // eslint-disable-next-line prettier/prettier
-        AgreementService.name
-      );
-    }
-
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementService.name
-    );
-
-    return {
-      message: 'Mortgage questionnaire submitted successfully',
-      transactionId,
-      isTransactionComplete,
-      isPhmReferralEligible,
-    };
-  }
   /**
    * Validates that the agent profile is complete
    * @throws BadRequestException if user not found
