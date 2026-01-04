@@ -506,12 +506,17 @@ export class AgreementService {
           this.logger.error(
             `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send email to ${recipient.emailAddress}`,
           );
-          this.logger.error(`[SendLinks] Error details: ${JSON.stringify(errorDetails, null, 2)}`);
+          this.logger.error(
+            `[SendLinks] Error details: ${JSON.stringify(errorDetails, null, 2)}`,
+          );
           this.logger.error(`[SendLinks] Error stack:`, error.stack);
           failures.push({
             partyId: delivery.partyId,
             email: recipient.emailAddress,
-            error: typeof errorDetails === 'string' ? errorDetails : JSON.stringify(errorDetails),
+            error:
+              typeof errorDetails === 'string'
+                ? errorDetails
+                : JSON.stringify(errorDetails),
           });
           // Continue with other deliveries even if one fails
         }
@@ -1435,7 +1440,8 @@ export class AgreementService {
       );
 
     const buyers = partiesResponse.parties.filter(
-      (p) => p.partyType === PartyType.BUYER || p.partyType === PartyType.COBUYER,
+      (p) =>
+        p.partyType === PartyType.BUYER || p.partyType === PartyType.COBUYER,
     );
 
     this.logger.log(
