@@ -50,9 +50,12 @@ export class PhmLambdaClient {
         `[SendToPhmLambda] Lambda response body: ${JSON.stringify(response.data)}`,
       );
     } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      const errorStack = error instanceof Error ? error.stack : undefined;
       this.logger.error(
-        `[SendToPhmLambda] Lambda call failed: ${error.message}`,
-        error.stack,
+        `[SendToPhmLambda] Lambda call failed: ${errorMessage}`,
+        errorStack,
       );
       throw error;
     }
