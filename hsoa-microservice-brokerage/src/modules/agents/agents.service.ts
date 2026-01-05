@@ -1,12 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import {
+  CreateAgentRequest,
+  CreateAgentResponse,
+  GetAgentResponse,
+} from '@hsoa/hsoa-api-brokerage';
 import { AgentEntity } from './entities/agent.entity';
 import { AgentLicenseEntity } from './entities/agent-license.entity';
-import { CompanyEntity } from '../companies/entities/company.entity';
-import { CreateAgentRequest } from './dto/create-agent.request';
-import { CreateAgentResponse } from './dto/create-agent.response';
-import { GetAgentResponse } from './dto/get-agent.response';
 
 @Injectable()
 export class AgentsService {
@@ -15,8 +16,6 @@ export class AgentsService {
     private agentRepository: Repository<AgentEntity>,
     @InjectRepository(AgentLicenseEntity)
     private agentLicenseRepository: Repository<AgentLicenseEntity>,
-    @InjectRepository(CompanyEntity)
-    private companyRepository: Repository<CompanyEntity>,
   ) {}
 
   async create(request: CreateAgentRequest): Promise<CreateAgentResponse> {
@@ -26,17 +25,6 @@ export class AgentsService {
     });
 
     if (existing) {
-      const company = await this.companyRepository.findOne({
-        where: { id: request.companyId },
-      });
-
-      if (!company) {
-        throw new NotFoundException(
-          `Company with ID ${request.companyId} not found`,
-        );
-      }
-
-      existing.company = company;
       existing.commissionPercentage = request.commissionPercentage;
 
       await this.agentRepository.save(existing);
@@ -46,14 +34,14 @@ export class AgentsService {
       });
 
       if (license) {
-        license.licenseNumber = request.licenseNumber;
-        license.licenseState = request.licenseState;
+        license.licenseNumber = request.licenseNumber ?? '';
+        license.licenseState = request.licenseState ?? '';
       } else {
         license = new AgentLicenseEntity();
         license.createdBy = 'system';
         license.agent = existing;
-        license.licenseNumber = request.licenseNumber;
-        license.licenseState = request.licenseState;
+        license.licenseNumber = request.licenseNumber ?? '';
+        license.licenseState = request.licenseState ?? '';
       }
 
       await this.agentLicenseRepository.save(license);
@@ -61,26 +49,14 @@ export class AgentsService {
       const response = new CreateAgentResponse();
       response.id = existing.id;
       response.userId = existing.userId;
-      response.companyId = company.id;
-      response.commissionPercentage = existing.commissionPercentage;
+      response.commissionPercentage = existing.commissionPercentage ?? 0;
 
       return response;
     }
 
-    const company = await this.companyRepository.findOne({
-      where: { id: request.companyId },
-    });
-
-    if (!company) {
-      throw new NotFoundException(
-        `Company with ID ${request.companyId} not found`,
-      );
-    }
-
     const agent = new AgentEntity();
-    agent.createdBy = 'system';
+    agent.createdBy = request.createdBy;
     agent.userId = request.userId;
-    agent.company = company;
     agent.commissionPercentage = request.commissionPercentage;
 
     await this.agentRepository.save(agent);
@@ -88,16 +64,16 @@ export class AgentsService {
     const license = new AgentLicenseEntity();
     license.createdBy = 'system';
     license.agent = agent;
-    license.licenseNumber = request.licenseNumber;
-    license.licenseState = request.licenseState;
+    license.licenseNumber = request.licenseNumber ?? '';
+    license.licenseState = request.licenseState ?? '';
 
     await this.agentLicenseRepository.save(license);
 
     const response = new CreateAgentResponse();
     response.id = agent.id;
     response.userId = agent.userId;
-    response.companyId = company.id;
-    response.commissionPercentage = agent.commissionPercentage;
+    // response.companyId = company.id;
+    response.commissionPercentage = agent.commissionPercentage ?? 0;
 
     return response;
   }
