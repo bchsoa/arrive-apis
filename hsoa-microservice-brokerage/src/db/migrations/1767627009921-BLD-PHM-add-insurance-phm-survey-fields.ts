@@ -1,28 +1,46 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class BLDXXXAddInsurancePhmSurveyFields1767627009921 implements MigrationInterface {
-    name = 'BLDXXXAddInsurancePhmSurveyFields1767627009921'
+export class BLDPHMAddInsurancePhmSurveyFields1767627009921 implements MigrationInterface {
+    name = 'BLDPHMAddInsurancePhmSurveyFields1767627009921'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP INDEX "brokerage"."IDX_transaction_mortgage_addendum"`);
-        await queryRunner.query(`DROP INDEX "brokerage"."IDX_transaction_title_addendum"`);
-        await queryRunner.query(`DROP INDEX "brokerage"."IDX_transaction_insurance_addendum"`);
-        await queryRunner.query(`DROP INDEX "brokerage"."IDX_transaction_phm_survey"`);
-        await queryRunner.query(`ALTER TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_e" RENAME TO "brokerage_transaction_agreements_transaction_agreement_status_e_old"`);
-        await queryRunner.query(`CREATE TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum" AS ENUM('PENDING', 'ACTIVE', 'UNDER_CONTRACT', 'CLOSED', 'CANCELLED', 'EXPIRED')`);
-        await queryRunner.query(`ALTER TABLE "brokerage_transaction_agreements" ALTER COLUMN "transaction_agreement_status" TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum" USING "transaction_agreement_status"::"text"::"brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum"`);
-        await queryRunner.query(`DROP TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_e_old"`);
+        // Add insurance_addendum column if it doesn't exist
+        await queryRunner.query(`
+            DO $$ 
+            BEGIN 
+                IF NOT EXISTS (
+                    SELECT 1 FROM information_schema.columns 
+                    WHERE table_schema = 'brokerage' 
+                    AND table_name = 'brokerage_transactions' 
+                    AND column_name = 'insurance_addendum'
+                ) THEN
+                    ALTER TABLE "brokerage"."brokerage_transactions" ADD "insurance_addendum" jsonb;
+                END IF;
+            END $$;
+        `);
+        
+        // Add phm_survey column if it doesn't exist
+        await queryRunner.query(`
+            DO $$ 
+            BEGIN 
+                IF NOT EXISTS (
+                    SELECT 1 FROM information_schema.columns 
+                    WHERE table_schema = 'brokerage' 
+                    AND table_name = 'brokerage_transactions' 
+                    AND column_name = 'phm_survey'
+                ) THEN
+                    ALTER TABLE "brokerage"."brokerage_transactions" ADD "phm_survey" jsonb;
+                END IF;
+            END $$;
+        `);
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`CREATE TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_e_old" AS ENUM('PENDING', 'ACTIVE', 'UNDER_CONTRACT', 'CLOSED', 'CANCELLED', 'EXPIRED')`);
-        await queryRunner.query(`ALTER TABLE "brokerage_transaction_agreements" ALTER COLUMN "transaction_agreement_status" TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_e_old" USING "transaction_agreement_status"::"text"::"brokerage"."brokerage_transaction_agreements_transaction_agreement_status_e_old"`);
-        await queryRunner.query(`DROP TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum"`);
-        await queryRunner.query(`ALTER TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_e_old" RENAME TO "brokerage_transaction_agreements_transaction_agreement_status_e"`);
-        await queryRunner.query(`CREATE INDEX "IDX_transaction_phm_survey" ON "brokerage_transactions" ("phm_survey") `);
-        await queryRunner.query(`CREATE INDEX "IDX_transaction_insurance_addendum" ON "brokerage_transactions" ("insurance_addendum") `);
-        await queryRunner.query(`CREATE INDEX "IDX_transaction_title_addendum" ON "brokerage_transactions" ("title_addendum") `);
-        await queryRunner.query(`CREATE INDEX "IDX_transaction_mortgage_addendum" ON "brokerage_transactions" ("mortgage_addendum") `);
+        // Remove phm_survey column
+        await queryRunner.query(`ALTER TABLE "brokerage"."brokerage_transactions" DROP COLUMN IF EXISTS "phm_survey"`);
+        
+        // Remove insurance_addendum column
+        await queryRunner.query(`ALTER TABLE "brokerage"."brokerage_transactions" DROP COLUMN IF EXISTS "insurance_addendum"`);
     }
 
 }
