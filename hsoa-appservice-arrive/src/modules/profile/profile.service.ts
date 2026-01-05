@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { UserClient } from '@hsoa/hsoa-api-auth';
+import { handleMicroserviceError } from '@hsoa/hsoa-library-commons';
+import { UserClient, GetUserResponse, User } from '@hsoa/hsoa-api-auth';
 import { AgentClient, CreateAgentRequest } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
@@ -50,98 +49,111 @@ export class ProfileService {
     }
   }
 
-  async createOrUpdateProfile(
+  async completeUserProfile(
     request: CompleteProfileRequest,
   ): Promise<CompleteProfileResponse> {
+    const existingUser = await this.findAndValidateUser(request.userId);
+    await this.updateUserInformation(existingUser.user, request);
+    const agentId = await this.createOrUpdateAgentProfile(existingUser.user.id);
+
+    return {
+      userId: request.userId,
+      agentId,
+      message: 'Profile completed successfully',
+    };
+  }
+
+  private async findAndValidateUser(userId: string): Promise<GetUserResponse> {
+    let user: GetUserResponse;
+
     try {
-      // Always create/update user data (create method now acts as upsert)
-      try {
-        await this.userClient.findBySub(request.userId);
-        // User exists, continue
-      } catch {
-        try {
-          await this.userClient.create({
-            provider: 'cognito',
-            username: request.email,
-            password: 'temp',
-            firstName: request.firstName,
-            lastName: request.lastName,
-            email: request.email,
-            phone: request.phone,
-            address1: request.address1,
-            address2: request.address2,
-            city: request.city,
-            state: request.state,
-            postalCode: request.postalCode,
-            sourceSystem: 'ARRIVE',
-            sub: request.userId,
-            verified: false,
-            enabled: true,
-          });
-        } catch (createError: unknown) {
-          const errorMessage =
-            createError instanceof Error
-              ? createError.message
-              : String(createError);
-          this.logger.error(
-            `User creation failed, possibly duplicate: ${errorMessage}`,
-            createError instanceof Error ? createError.stack : undefined,
-            // eslint-disable-next-line prettier/prettier
-            ProfileService.name
-          );
-        }
-      }
-
-      // Only create/update agent record if agent-specific data is provided
-      let agentId: string | undefined;
-      if (
-        request.companyId ||
-        request.licenseNumber ||
-        request.licenseState ||
-        request.commissionPercentage
-      ) {
-        const agentRequest: CreateAgentRequest = {
-          userId: request.userId,
-        };
-
-        if (request.companyId) agentRequest.companyId = request.companyId;
-        if (request.commissionPercentage !== undefined)
-          agentRequest.commissionPercentage = request.commissionPercentage;
-        if (request.licenseNumber)
-          agentRequest.licenseNumber = request.licenseNumber;
-        if (request.licenseState)
-          agentRequest.licenseState = request.licenseState;
-
-        const agentResponse =
-          await this.agentClient.createOrUpdate(agentRequest);
-        agentId = agentResponse.id;
-      }
-
-      return {
-        userId: request.userId,
-        agentId,
-        message: 'Profile completed successfully',
-      };
+      user = await this.userClient.findBySub(userId);
     } catch (error: unknown) {
-      const err = error as any;
-      const errorMessage =
-        err && typeof err.message === 'string' ? err.message : String(error);
-      this.logger.error(
-        `Profile creation error: ${errorMessage}`,
-        err?.stack,
-        // eslint-disable-next-line prettier/prettier
-        ProfileService.name
-      );
-      throw new HttpException(
-        error instanceof Error && 'response' in error
-          ? (error as any).response?.data?.message || error.message
-          : error instanceof Error
-            ? error.message
-            : 'Failed to complete profile',
-        error instanceof Error && 'response' in error
-          ? (error as any).response?.status || 500
-          : 500,
-      );
+      handleMicroserviceError(error, {
+        operation: 'User lookup',
+        resourceId: userId,
+        userMessage: 'Failed to retrieve user information',
+        logger: this.logger,
+        logContext: ProfileService.name,
+        handleNotFound: () => {
+          this.logger.warn(
+            `User not found with sub: ${userId}`,
+            ProfileService.name,
+          );
+          throw new NotFoundException(
+            'User not found. Please ensure you have completed authentication.',
+          );
+        },
+      });
+    }
+
+    if (!user?.user) {
+      throw new NotFoundException('User data is incomplete');
+    }
+
+    return user;
+  }
+
+  private async updateUserInformation(
+    user: User,
+    request: CompleteProfileRequest,
+  ): Promise<void> {
+    user.firstName = request.firstName;
+    user.lastName = request.lastName;
+    user.phone = request.phone;
+
+    try {
+      await this.userClient.update(user.id, user);
+    } catch (error: unknown) {
+      handleMicroserviceError(error, {
+        operation: 'User update',
+        resourceId: user.id,
+        userMessage: 'Failed to update user information. Please try again.',
+        logger: this.logger,
+        logContext: ProfileService.name,
+      });
+    }
+  }
+
+  private async createOrUpdateAgentProfile(userId: string): Promise<string> {
+    const agentRequest: CreateAgentRequest = {
+      userId,
+      createdBy: 'system-jit',
+    };
+
+    try {
+      const agentResponse = await this.agentClient.createOrUpdate(agentRequest);
+      return agentResponse.id;
+    } catch (error: unknown) {
+      handleMicroserviceError(error, {
+        operation: 'Agent creation',
+        resourceId: userId,
+        userMessage: 'Failed to complete agent profile',
+        logger: this.logger,
+        logContext: ProfileService.name,
+        handleBadRequest: () => {
+          const errorMessage =
+            error &&
+            typeof error === 'object' &&
+            'response' in error &&
+            error.response &&
+            typeof error.response === 'object' &&
+            'data' in error.response &&
+            error.response.data &&
+            typeof error.response.data === 'object' &&
+            'message' in error.response.data
+              ? String(error.response.data.message)
+              : 'Invalid profile data';
+          this.logger.warn(
+            `Invalid agent data for user ${userId}: ${errorMessage}`,
+            ProfileService.name,
+          );
+          throw new HttpException(
+            `Profile validation failed: ${errorMessage}`,
+            400,
+          );
+        },
+      });
     }
   }
 }

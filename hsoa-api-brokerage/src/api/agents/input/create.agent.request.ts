@@ -29,4 +29,10 @@ export class CreateAgentRequest {
   })
   @IsOptional()
   licenseState?: string;
+
+  @ApiProperty({
+    description: 'Who or what created the data',
+  })
+  @IsNotEmpty()
+  createdBy: string;
 }

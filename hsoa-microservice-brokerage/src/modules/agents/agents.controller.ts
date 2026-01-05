@@ -11,9 +11,11 @@ import {
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { AgentsService } from './agents.service';
-import { CreateAgentRequest } from './dto/create-agent.request';
-import { CreateAgentResponse } from './dto/create-agent.response';
-import { GetAgentResponse } from './dto/get-agent.response';
+import {
+  CreateAgentRequest,
+  CreateAgentResponse,
+  GetAgentResponse,
+} from '@hsoa/hsoa-api-brokerage';
 
 @ApiTags('Agents')
 @Controller('/api/v1/brokerages/agents')

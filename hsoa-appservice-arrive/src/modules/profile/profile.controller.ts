@@ -57,9 +57,9 @@ export class ProfileController {
     description: 'Profile completed successfully',
     type: CompleteProfileResponse,
   })
-  async completeProfile(
+  async completeUserProfile(
     @Body() request: CompleteProfileRequest,
   ): Promise<CompleteProfileResponse> {
-    return this.profileService.createOrUpdateProfile(request);
+    return this.profileService.completeUserProfile(request);
   }
 }
