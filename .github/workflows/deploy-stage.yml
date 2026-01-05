@@ -540,6 +540,7 @@ jobs:
             --set externalSecrets.secrets.DATABASE_USER.key="arrive/stage/rds" \
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/stage/rds" \
             --set configMapValues.ENV="stage" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
