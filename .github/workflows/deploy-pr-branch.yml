@@ -509,6 +509,7 @@ jobs:
             --set configMapValues.DATABASE_USER="admin" \
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
             --timeout 300s
 
           kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s
