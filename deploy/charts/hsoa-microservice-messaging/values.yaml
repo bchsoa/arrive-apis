@@ -58,7 +58,7 @@ configMapValues:
   EPHEMERAL: "false"
   # Application configuration
   PORT: "3004"
-  NODE_ENV: "production"
+  NODE_ENV: "dev"
   # No database configuration needed - messaging uses SendGrid/Twilio APIs only
   # SENDGRID_* and TWILIO_* credentials are provided via External Secrets
 

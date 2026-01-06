@@ -8,6 +8,7 @@
     "test:all": "turbo run test",
     "lint:all": "turbo run lint",
     "lint:all:quiet": "turbo run lint:quiet",
+    "verify": "pnpm install && pnpm build:all && pnpm lint:all:quiet && pnpm test:all",
     "format:all": "turbo run format",
     "build:appservices": "turbo run build --filter='hsoa-appservice-*'",
     "build:microservices": "turbo run build --filter='hsoa-microservice-*'",

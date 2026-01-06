@@ -82,7 +82,7 @@ configMapValues:
   EPHEMERAL: "false"
   # Application configuration
   PORT: "3000"
-  NODE_ENV: "production"
+  NODE_ENV: "dev"
   # Service discovery - set by workflow for cross-namespace communication
   BROKERAGE_SERVICE_URL: "http://brokerage:3100"
   CONSUMER_SERVICE_URL: "http://consumer:3003"
