@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 import { AgreementService } from './agreement.service';
@@ -29,6 +30,7 @@ import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
 import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
+import { PhmLambdaClient } from './clients/phm-lambda.client';
 
 describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;
@@ -45,7 +47,7 @@ describe('AgreementService Integration Tests', () => {
   let mockDocumentClient: jest.Mocked<DocumentClient>;
   let mockEsignDocumentClient: jest.Mocked<EsignDocumentClient>;
   let mockDocumentSignerClient: jest.Mocked<DocumentSignerClient>;
-  //let mockLoggerService: jest.Mocked<LoggerService>;
+  let mockPhmLambdaClient: jest.Mocked<PhmLambdaClient>;
   let module: TestingModule;
 
   // Increase timeout for integration tests
@@ -120,6 +122,7 @@ describe('AgreementService Integration Tests', () => {
         redirectUri: 'http://localhost:3000',
         privateKeyBase64: 'test-private-key',
         baaTemplateId: 'test-template-id',
+        phmLambdaUrl: 'https://test-lambda-url.com',
       }),
     } as any;
 
@@ -164,13 +167,9 @@ describe('AgreementService Integration Tests', () => {
       remove: jest.fn(),
     } as any;
 
-    // mockLoggerService = {
-    //   log: jest.fn(),
-    //   error: jest.fn(),
-    //   warn: jest.fn(),
-    //   debug: jest.fn(),
-    //   verbose: jest.fn(),
-    // } as any;
+    mockPhmLambdaClient = {
+      sendMortgageQuestionnaire: jest.fn(),
+    } as any;
 
     // Create NestJS Testing Module
     module = await Test.createTestingModule({
@@ -187,6 +186,15 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: UserClient,
           useValue: mockUserClient,
+        },
+        {
+          provide: HttpService,
+          useValue: {
+            get: jest.fn(),
+            post: jest.fn(),
+            put: jest.fn(),
+            delete: jest.fn(),
+          },
         },
         {
           provide: EmailClient,
@@ -227,6 +235,10 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: DocumentSignerClient,
           useValue: mockDocumentSignerClient,
+        },
+        {
+          provide: PhmLambdaClient,
+          useValue: mockPhmLambdaClient,
         },
         {
           provide: 'LOGGER',

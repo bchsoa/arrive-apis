@@ -272,6 +272,8 @@ export class TransactionsService {
       transaction.titleAddendum = request.titleAddendum;
     if (request.insuranceAddendum !== undefined)
       transaction.insuranceAddendum = request.insuranceAddendum;
+    if (request.phmSurvey !== undefined)
+      transaction.phmSurvey = request.phmSurvey;
 
     await this.brokerageTransactionRepository.save(transaction);
   }

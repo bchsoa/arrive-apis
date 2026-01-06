@@ -234,4 +234,11 @@ export class UpdateBrokerageTransactionRequest {
   })
   @IsOptional()
   insuranceAddendum?: Record<string, any>;
+
+  @ApiProperty({
+    description: 'PHM Survey data (JSON)',
+    required: false,
+  })
+  @IsOptional()
+  phmSurvey?: Record<string, any>;
 }

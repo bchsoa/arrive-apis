@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AgreementService } from './agreement.service';
@@ -15,10 +16,14 @@ import {
   AuthContextInterceptor,
   AuthModule,
 } from '@hsoa/hsoa-library-auth';
+import { LoggingModule } from '@hsoa/hsoa-library-logging';
+import { PhmLambdaClient } from './clients/phm-lambda.client';
 
 @Module({
   imports: [
+    HttpModule,
     ConfigModule,
+    LoggingModule,
     BrokerageApiModule,
     AuthApiModule,
     AuthModule,
@@ -30,6 +35,7 @@ import {
     AgreementService,
     DocusignService,
     DocusignTemplateService,
+    PhmLambdaClient,
     OptionalJwtAuthGuard,
     AuthContextService,
     {
