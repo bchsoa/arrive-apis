@@ -62,6 +62,9 @@ configMapValues:
   # Application configuration
   PORT: "3004"
   NODE_ENV: "development"
+  # Provider configuration (required by EmailFactory and SmsFactory)
+  EMAIL_PROVIDER: "Sendgrid"
+  SMS_PROVIDER: "Twilio"
   # No database configuration needed - messaging uses SendGrid/Twilio APIs only
   # SENDGRID_* and TWILIO_* credentials are provided via External Secrets
 
