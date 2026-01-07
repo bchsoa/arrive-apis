@@ -789,6 +789,7 @@ jobs:
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/dev/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_EMAIL_TEMPLATE_ID.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.TWILIO_ACCOUNT_SID.key="arrive/dev/twilio" \
             --set externalSecrets.secrets.TWILIO_AUTH_TOKEN.key="arrive/dev/twilio" \
             --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/dev/twilio" \
