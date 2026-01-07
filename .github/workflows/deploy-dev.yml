@@ -293,6 +293,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/dev/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/dev/docusign" \
             --set configMapValues.ENV="dev" \
+            --set configMapValues.NODE_ENV="development" \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
@@ -426,6 +427,7 @@ jobs:
             --set externalSecrets.secrets.DATABASE_USER.key="arrive/dev/rds" \
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/dev/rds" \
             --set configMapValues.ENV="dev" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -546,6 +548,7 @@ jobs:
             --set externalSecrets.secrets.DATABASE_USER.key="arrive/dev/rds" \
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/dev/rds" \
             --set configMapValues.ENV="dev" \
+            --set configMapValues.NODE_ENV="development" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --timeout 600s
 
@@ -669,6 +672,7 @@ jobs:
             --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/dev/cognito" \
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/dev/cognito" \
             --set configMapValues.ENV="dev" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -789,6 +793,7 @@ jobs:
             --set externalSecrets.secrets.TWILIO_AUTH_TOKEN.key="arrive/dev/twilio" \
             --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/dev/twilio" \
             --set configMapValues.ENV="dev" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -928,6 +933,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/dev/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set configMapValues.ENV="dev" \
+            --set configMapValues.NODE_ENV="development" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \

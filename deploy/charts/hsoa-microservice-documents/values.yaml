@@ -91,7 +91,7 @@ configMapValues:
   EPHEMERAL: "false"
   # Application configuration
   PORT: "3005"
-  NODE_ENV: "dev"
+  NODE_ENV: "development"
   # Database - service-specific configuration only
   DATABASE_SCHEMA: "documents"
   DATABASE_SSL: "true"  # Production default (RDS requires SSL)

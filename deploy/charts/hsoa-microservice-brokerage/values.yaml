@@ -68,7 +68,7 @@ configMapValues:
   EPHEMERAL: "false"
   # Application configuration
   PORT: "3100"
-  NODE_ENV: "dev"
+  NODE_ENV: "development"
   # Database - service-specific configuration only
   DATABASE_SCHEMA: "brokerage"
   DATABASE_SSL: "true"  # Production default (RDS requires SSL)

@@ -237,6 +237,8 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname="api.sandbox.arrivehome.net" \
             --set externalSecrets.enabled=true \
+            --set configMapValues.ENV="sandbox" \
+            --set configMapValues.NODE_ENV="development" \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
@@ -328,6 +330,8 @@ jobs:
             --set image.tag=$TAG \
             --set ingress.enabled=false \
             --set externalSecrets.enabled=true \
+            --set configMapValues.ENV="sandbox" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -409,6 +413,8 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
+            --set configMapValues.ENV="sandbox" \
+            --set configMapValues.NODE_ENV="development" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --timeout 600s
 
@@ -491,6 +497,8 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
+            --set configMapValues.ENV="sandbox" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -572,6 +580,8 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set externalSecrets.enabled=true \
+            --set configMapValues.ENV="sandbox" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -683,6 +693,8 @@ jobs:
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
+            --set configMapValues.ENV="sandbox" \
+            --set configMapValues.NODE_ENV="development" \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s

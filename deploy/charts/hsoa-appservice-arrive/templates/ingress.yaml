@@ -52,6 +52,17 @@ spec:
                 port:
                   number: {{ $.Values.service.port }}
     {{- end }}
+    # Catch-all rule for health checks without Host header (from ingress ALB in ingress VPC/Account)
+    # This prevents the default 404 response when no Host header is present
+    - http:
+        paths:
+          - path: {{ .Values.ingress.path | default "/" }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "hsoa-appservice-arrive.fullname" . }}
+                port:
+                  number: {{ .Values.service.port }}
 {{- end }}
 
 
