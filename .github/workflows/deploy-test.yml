@@ -785,8 +785,11 @@ jobs:
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_EMAIL_TEMPLATE_ID.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_FIRSTNAME.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_LASTNAME.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.TWILIO_ACCOUNT_SID.key="arrive/test/twilio" \
             --set externalSecrets.secrets.TWILIO_AUTH_TOKEN.key="arrive/test/twilio" \
             --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/test/twilio" \
