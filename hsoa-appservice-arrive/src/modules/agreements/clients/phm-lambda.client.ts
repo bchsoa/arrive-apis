@@ -29,9 +29,11 @@ export class PhmLambdaClient {
     try {
       this.logger.log(
         `[SendToPhmLambda] Calling PHM Lambda for transaction ${transactionId} at ${this.lambdaUrl}`,
+        PhmLambdaClient.name,
       );
       this.logger.log(
         `[SendToPhmLambda] Payload: ${JSON.stringify(phmSurveyData)}`,
+        PhmLambdaClient.name,
       );
 
       const response = await firstValueFrom(
@@ -45,9 +47,11 @@ export class PhmLambdaClient {
 
       this.logger.log(
         `[SendToPhmLambda] Lambda response status: ${response.status}`,
+        PhmLambdaClient.name,
       );
       this.logger.log(
         `[SendToPhmLambda] Lambda response body: ${JSON.stringify(response.data)}`,
+        PhmLambdaClient.name,
       );
     } catch (error) {
       const errorMessage =
@@ -56,6 +60,7 @@ export class PhmLambdaClient {
       this.logger.error(
         `[SendToPhmLambda] Lambda call failed: ${errorMessage}`,
         errorStack,
+        PhmLambdaClient.name,
       );
       throw error;
     }

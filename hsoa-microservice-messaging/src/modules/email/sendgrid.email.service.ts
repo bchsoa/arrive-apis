@@ -7,10 +7,12 @@ import {
   SendEmailRequest,
   SendEmailResponse,
   SendEmailTemplateRequest,
+  EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
 import { SendGridAttachment } from '../../models/send-grid-attachment.model';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 // file-type is ESM-only, use dynamic import
 async function getFileType(filePath: string) {
@@ -21,7 +23,10 @@ async function getFileType(filePath: string) {
 @Injectable()
 export class SendgridEmailService {
   private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Real Estate Brokerage Services are offered through the network member franchisees of BHH Affiliates, LLC. Most franchisees are independently owned and operated. Berkshire Hathaway HomeServices and the Berkshire Hathaway HomeServices symbol are registered service marks of Columbia Insurance Company, a Berkshire Hathaway affiliate. Information not verified or guaranteed. If your property is currently listed with a Broker, this is not intended as a solicitation. Equal Housing Opportunity.`;
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly logger: LoggerService,
+  ) {}
 
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
@@ -97,10 +102,23 @@ export class SendgridEmailService {
         response.status = 200;
       });
     } catch (error) {
-      console.error(error.response?.body || error.message);
-      response.status = error.status;
-      response.message = error.message;
-      response.errorCode = error.errorCode;
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+      const errorResponse = error as {
+        response?: { body: unknown };
+        status?: number;
+        message?: string;
+        errorCode?: string;
+      };
+
+      this.logger.error(
+        `Sendgrid send returned ${errorResponse.status ?? 500} message: ${errorResponse.message ?? errorMessage}`,
+        errorResponse.errorCode ?? '',
+        SendgridEmailService.name,
+      );
+      response.status = errorResponse.status ?? 500;
+      response.message = errorResponse.message ?? errorMessage;
+      response.errorCode = errorResponse.errorCode ?? '';
     }
     return response;
   }
@@ -115,10 +133,24 @@ export class SendgridEmailService {
     let sendGridCategories: string[] = [];
 
     switch (payload.template) {
-      case 'BUYER_ARRIVE_APP_LINK':
+      case EmailTemplate.BUYER_ARRIVE_APP_LINK:
         sendGridTemplateId =
           this.configService.getSendGridConfig('arrive').baaEmailTemplateId;
         sendGridCategories = ['Buyer', 'ArriveAppLink'];
+        break;
+      case EmailTemplate.BAA_COMPLETED_AGENT_EMAIL:
+        sendGridTemplateId =
+          this.configService.getSendGridConfig(
+            'arrive',
+          ).baaCompletedAgentEmailTemplateId;
+        sendGridCategories = ['Buyer', 'BAACompletedAgentEmail'];
+        break;
+      case EmailTemplate.BAA_COMPLETED_BUYER_EMAIL:
+        sendGridTemplateId =
+          this.configService.getSendGridConfig(
+            'arrive',
+          ).baaCompletedBuyerEmailTemplateId;
+        sendGridCategories = ['Buyer', 'BAACompletedBuyerEmail'];
         break;
       default:
         throw new BadRequestException(
@@ -146,10 +178,14 @@ export class SendgridEmailService {
       dynamicTemplateData: {
         recipient_first_name: payload.recipient.firstName ?? '',
         recipient_last_name: payload.recipient.lastName ?? '',
-        agent_first_name: payload.sender?.firstName ?? '',
-        agent_last_name: payload.sender?.lastName ?? '',
+        sender_first_name: payload.sender?.firstName ?? '',
+        sender_last_name: payload.sender?.lastName ?? '',
+        agent_first_name: payload.data?.['agentFirstName'] ?? '',
+        agent_last_name: payload.data?.['agentLastName'] ?? '',
         agent_email: payload.data?.['agentEmail'] ?? '',
         agent_phone: payload.data?.['agentPhoneNumber'] ?? '',
+        buyer_first_name: payload.data?.['buyerFirstName'] ?? '',
+        buyer_last_name: payload.data?.['buyerLastName'] ?? '',
         footer_disclosure: this.footerDisclosure,
         arrive_url: payload.data?.['url'] ?? '',
       },
@@ -174,10 +210,23 @@ export class SendgridEmailService {
         response.status = 200;
       });
     } catch (error) {
-      console.error(error.response?.body || error.message);
-      response.status = error.status;
-      response.message = error.message;
-      response.errorCode = error.errorCode;
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+      const errorResponse = error as {
+        response?: { body: unknown };
+        status?: number;
+        message?: string;
+        errorCode?: string;
+      };
+
+      this.logger.error(
+        `Sendgrid send returned ${errorResponse.status ?? 500} message: ${errorResponse.message ?? errorMessage}`,
+        errorResponse.errorCode ?? '',
+        SendgridEmailService.name,
+      );
+      response.status = errorResponse.status ?? 500;
+      response.message = errorResponse.message ?? errorMessage;
+      response.errorCode = errorResponse.errorCode ?? '';
     }
     return response;
   }

@@ -59,8 +59,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     this.logger.debug(
       `ID Token validation: sub=${payload.sub}, email=${payload.email}, aud=${payload.aud}`,
-      // eslint-disable-next-line prettier/prettier
-      JwtStrategy.name
+      JwtStrategy.name,
     );
 
     // Verify the ID Token's audience matches our app client ID
@@ -68,8 +67,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       this.logger.error(
         `Invalid audience: expected=${expectedClientId}, got aud=${payload.aud}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        JwtStrategy.name
+        JwtStrategy.name,
       );
       throw new UnauthorizedException('Invalid token audience');
     }
@@ -79,8 +77,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     try {
       this.logger.log(
         `Calling findOrProvisionBySub: sub=${payload.sub}, email=${payload.email}`,
-        // eslint-disable-next-line prettier/prettier
-        JwtStrategy.name
+        JwtStrategy.name,
       );
       const userResponse = await this.userClient.findOrProvisionBySub(
         payload.sub,
@@ -89,8 +86,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
       this.logger.log(
         `findOrProvisionBySub succeeded: userId=${userResponse.user?.id}`,
-        // eslint-disable-next-line prettier/prettier
-        JwtStrategy.name
+        JwtStrategy.name,
       );
 
       return {
@@ -103,8 +99,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       this.logger.error(
         `findOrProvisionBySub failed: sub=${payload.sub}, email=${payload.email}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        JwtStrategy.name
+        JwtStrategy.name,
       );
       throw new UnauthorizedException('User provisioning failed');
     }

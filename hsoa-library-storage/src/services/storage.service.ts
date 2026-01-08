@@ -31,8 +31,7 @@ export class StorageService extends StorageProvider {
 
     this.logger.log(
       `Initializing storage service with provider: ${config.provider}`,
-      // eslint-disable-next-line prettier/prettier
-      StorageService.name
+      StorageService.name,
     );
 
     // Factory: Create the appropriate provider based on configuration
@@ -58,8 +57,7 @@ export class StorageService extends StorageProvider {
 
     this.logger.log(
       'Storage service initialized successfully',
-      // eslint-disable-next-line prettier/prettier
-      StorageService.name
+      StorageService.name,
     );
   }
 

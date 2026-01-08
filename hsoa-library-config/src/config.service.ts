@@ -248,7 +248,15 @@ export class ConfigService {
       // required
       apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
       senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
+      senderFirstName: EnvLoader.getString('SENDGRID_SENDER_FIRSTNAME'),
+      senderLastName: EnvLoader.getString('SENDGRID_SENDER_LASTNAME'),
       baaEmailTemplateId: EnvLoader.getString('SENDGRID_BAA_EMAIL_TEMPLATE_ID'),
+      baaCompletedAgentEmailTemplateId: EnvLoader.getString(
+        'SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID',
+      ),
+      baaCompletedBuyerEmailTemplateId: EnvLoader.getString(
+        'SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID',
+      ),
     };
 
     return ConfigValidator.validateOrExit(

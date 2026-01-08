@@ -16,8 +16,7 @@ export class WebhookValidatorService {
     if (!tempWebhookSecret) {
       this.logger.warn(
         'ESIGN_WEBHOOK_SECRET is not configured. Webhook signature validation will fail.',
-        // eslint-disable-next-line prettier/prettier
-        WebhookValidatorService.name
+        WebhookValidatorService.name,
       );
       this.webhookSecret = '';
     } else {
@@ -36,8 +35,7 @@ export class WebhookValidatorService {
       this.logger.error(
         'Webhook received without signature header',
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        WebhookValidatorService.name
+        WebhookValidatorService.name,
       );
       throw new UnauthorizedException('Missing signature header');
     }
@@ -47,33 +45,27 @@ export class WebhookValidatorService {
     // Debug logging
     this.logger.debug(
       `Received signature: ${signature}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `Expected signature: ${expectedSignature}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `Received signature length: ${signature.length}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `Expected signature length: ${expectedSignature.length}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `Payload length: ${payload.length}`,
-      // eslint-disable-next-line prettier/prettier
-        WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `Payload preview: ${payload.substring(0, 100)}...`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     try {
       // Use timing-safe comparison to prevent timing attacks
@@ -86,16 +78,14 @@ export class WebhookValidatorService {
         this.logger.error(
           'Webhook signature validation failed: Signatures do not match',
           undefined,
-          // eslint-disable-next-line prettier/prettier
-          WebhookValidatorService.name
+          WebhookValidatorService.name,
         );
         throw new UnauthorizedException('Invalid webhook signature');
       }
 
       this.logger.log(
         'Webhook signature validated successfully',
-        // eslint-disable-next-line prettier/prettier
-        WebhookValidatorService.name
+        WebhookValidatorService.name,
       );
     } catch (error) {
       if (error instanceof UnauthorizedException) {
@@ -107,8 +97,7 @@ export class WebhookValidatorService {
         this.logger.error(
           `Webhook signature validation error: ${error instanceof Error ? error.message : String(error)}`,
           error instanceof Error ? error.stack : String(error),
-          // eslint-disable-next-line prettier/prettier
-          WebhookValidatorService.name
+          WebhookValidatorService.name,
         );
       }
       throw new UnauthorizedException('Invalid webhook signature');
@@ -123,23 +112,19 @@ export class WebhookValidatorService {
   private computeSignature(payload: string): string {
     this.logger.debug(
       `### Payload length: ${payload.length}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `### First 100: ${payload.substring(0, 100)}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `### Last 100: ${payload.substring(payload.length - 100)}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
     this.logger.debug(
       `### Ends with newline: ${payload.endsWith('\n')}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookValidatorService.name
+      WebhookValidatorService.name,
     );
 
     return crypto

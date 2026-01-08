@@ -87,14 +87,12 @@ export class AgreementController {
   async sendLink(@Body() request: SendLinkRequest): Promise<void> {
     this.logger.log(
       `[SendLink Controller] Received send-link request: ${JSON.stringify(request)}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
     await this.agreementsService.sendLink(request.id);
     this.logger.log(
       `[SendLink Controller] Send-link completed successfully`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
   }
 
@@ -123,14 +121,12 @@ export class AgreementController {
   ): Promise<void> {
     this.logger.log(
       `[SendLinks Controller] Received send-links request for transaction ${transactionId}: ${JSON.stringify(request)}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
     await this.agreementsService.sendLinks(transactionId, request.deliveries);
     this.logger.log(
       `[SendLinks Controller] Send-links completed successfully for transaction ${transactionId}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
   }
 

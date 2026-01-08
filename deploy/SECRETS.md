@@ -78,6 +78,8 @@ This document explains how secrets are managed across environments for the Arriv
 |---------------------|-----------------|----------|-------------|
 | `SENDGRID_API_KEY` | `arrive/{env}/sendgrid` | `apiKey` | SendGrid API key |
 | `SENDGRID_SENDER_EMAIL` | `arrive/{env}/sendgrid` | `senderEmail` | From email address |
+| `SENDGRID_SENDER_FIRSTNAME` | `arrive/{env}/sendgrid` | `senderFirstName` | From first name |
+| `SENDGRID_SENDER_LASTNAME` | `arrive/{env}/sendgrid` | `senderLastName` | From last name |
 | `TWILIO_ACCOUNT_SID` | `arrive/{env}/twilio` | `accountSid` | Twilio Account SID |
 | `TWILIO_AUTH_TOKEN` | `arrive/{env}/twilio` | `authToken` | Twilio Auth Token |
 | `TWILIO_SMS_FROM` | `arrive/{env}/twilio` | `phoneNumber` | Twilio phone number |
@@ -117,7 +119,9 @@ This document explains how secrets are managed across environments for the Arriv
 ```json
 {
   "apiKey": "SG.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "senderEmail": "noreply@arrivehome.net"
+  "senderEmail": "no-reply@arrivehome.net",
+  "senderFirstName": "Arrive",
+  "senderLastName": "App"
 }
 ```
 

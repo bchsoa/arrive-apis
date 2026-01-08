@@ -43,30 +43,19 @@ export class WebhookController {
     @Body() payload: ProcessDocusignWebhookRequest,
     @Headers('x-docusign-signature-1') signature: string,
   ) {
-    this.logger.log(
-      '📨 Webhook Received',
-      // eslint-disable-next-line prettier/prettier
-      WebhookController.name
-    );
-    this.logger.log(
-      `Event: ${payload.event}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookController.name
-    );
+    this.logger.log('📨 Webhook Received', WebhookController.name);
+    this.logger.log(`Event: ${payload.event}`, WebhookController.name);
     this.logger.log(
       `Envelope ID: ${payload.data?.envelopeSummary?.envelopeId}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookController.name
+      WebhookController.name,
     );
     this.logger.log(
       `Status: ${payload.data?.envelopeSummary?.status}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookController.name
+      WebhookController.name,
     );
     this.logger.log(
       `Retry Count: ${payload.retryCount}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhookController.name
+      WebhookController.name,
     );
 
     // Validate HMAC signature using raw body
@@ -84,8 +73,7 @@ export class WebhookController {
         this.logger.error(
           `Microservice returned ${status}: ${message}`,
           error instanceof Error ? error.stack : String(error),
-          // eslint-disable-next-line prettier/prettier
-          WebhookController.name
+          WebhookController.name,
         );
         throw new HttpException(message, status);
       }

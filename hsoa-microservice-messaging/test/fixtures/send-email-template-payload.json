@@ -8,10 +8,18 @@
   },
   "sender": {
     "emailAddress": "jschearer@bhhsne.com",
-    "firstName": "Buyer",
+    "firstName": "Secret",
     "lastName": "Agent"
   },
   "data": {
-    "url": "https://app.arrive.local/auth/login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+    "url": "https://app.arrive.local/auth/login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+    "agentFirstName": "Secret",
+    "agentLastName": "Agent",
+    "agentPhoneNumber": "555-123-4567",
+    "agentEmail": "jschearer@bhhsne.com"
+  },
+  "//usage": {
+    "//startingDirectory": "hsoa-microservice-messaging",
+    "//terminalCommand": "http POST :3102/api/v1/messaging/email-template <test/fixtures/send-email-template-payload.json"
   }
 }
