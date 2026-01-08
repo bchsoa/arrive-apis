@@ -161,7 +161,11 @@ export class ConfigService {
       baaTemplateId: EnvLoader.getString('DOCUSIGN_BAA_TEMPLATE_ID'),
       phmLambdaUrl: EnvLoader.getString(
         'PHM_LAMBDA_URL',
-        'https://5kmzqz3qugv7uudn2setju6ft40fdhma.lambda-url.us-east-1.on.aws/',
+        'https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/',
+      ),
+      phmLambdaApiKey: EnvLoader.getString(
+        'PHM_LAMBDA_API_KEY',
+        '1ecD8hMyEYOc1ThHTCHn1NIJYShvQtc68ZTWBsi1',
       ),
     };
 

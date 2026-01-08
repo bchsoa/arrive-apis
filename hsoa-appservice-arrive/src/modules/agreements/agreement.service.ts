@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { PhmLambdaClient } from './clients/phm-lambda.client';
+import { PhmPayloadData } from './types/phm-payload.types';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -29,6 +30,7 @@ import {
   hash,
 } from '@hsoa/hsoa-library-commons';
 import {
+  AgentClient,
   BrokerageTransaction,
   BrokerageTransactionClient,
   CreatePartyRequest,
@@ -78,6 +80,7 @@ export class AgreementService {
   constructor(
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
+    private readonly agentClient: AgentClient,
     private readonly userClient: UserClient,
     private readonly http: HttpService,
     private readonly docusignService: DocusignService,
@@ -1699,15 +1702,17 @@ export class AgreementService {
       this.logger.log(
         `[SubmitMortgageQuestionnaire] Transaction is COMPLETE. Sending to PHM Lambda...`,
       );
-      this.sendToPhmLambda(updatedPhmSurvey, transactionId).catch((error) => {
-        const errorMessage =
-          error instanceof Error ? error.message : String(error);
-        const errorStack = error instanceof Error ? error.stack : undefined;
-        this.logger.error(
-          `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${errorMessage}`,
-          errorStack,
-        );
-      });
+      this.sendToPhmLambda(transaction, buyers, updatedPhmSurvey).catch(
+        (error) => {
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
+          const errorStack = error instanceof Error ? error.stack : undefined;
+          this.logger.error(
+            `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${errorMessage}`,
+            errorStack,
+          );
+        },
+      );
     } else {
       this.logger.log(
         `[SubmitMortgageQuestionnaire] Transaction not yet COMPLETE. PHM survey data stored but not sent to Lambda.`,
@@ -1725,20 +1730,187 @@ export class AgreementService {
     };
   }
 
-  /**
-   * Send mortgage questionnaire data to PHM Lambda (fire-and-forget)
-   */
   private async sendToPhmLambda(
+    transaction: BrokerageTransaction,
+    buyers: Party[],
     phmSurveyData: Record<string, any>,
-    transactionId: string,
   ): Promise<void> {
-    await withMicroserviceErrorHandling(
-      () =>
-        this.phmLambdaClient.sendMortgageQuestionnaire(
-          phmSurveyData,
-          transactionId,
-        ),
-      `Failed to send PHM survey data to Lambda for transaction ${transactionId}`,
-    );
+    try {
+      this.logger.log(
+        `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
+      );
+
+      let agentEmail = '';
+      let agentUserId = '';
+
+      if (transaction.envelopeId) {
+        try {
+          this.logger.log(
+            `[SendToPhmLambda] Fetching DocuSign recipients to get agent info from envelope ${transaction.envelopeId}`,
+          );
+          const envelopeStatus = await this.docusignService.getEnvelopeStatus(
+            transaction.envelopeId,
+          );
+          const recipients = envelopeStatus.recipients?.signers || [];
+
+          const agentRecipient = recipients.find((r: any) =>
+            r.clientUserId?.startsWith('agent-'),
+          );
+
+          if (agentRecipient) {
+            agentEmail = agentRecipient.email || '';
+            agentUserId =
+              agentRecipient.clientUserId?.replace('agent-', '') || '';
+            this.logger.log(
+              `[SendToPhmLambda] Found agent email from DocuSign: ${agentEmail}, userId: ${agentUserId}`,
+            );
+          }
+        } catch (error) {
+          this.logger.warn(
+            `[SendToPhmLambda] Failed to fetch agent from DocuSign envelope: ${error}`,
+          );
+        }
+      }
+
+      if (!agentEmail || !agentUserId) {
+        this.logger.log(
+          `[SendToPhmLambda] Agent not found in DocuSign, fetching from parties...`,
+        );
+        const partiesResponse =
+          await withMicroserviceErrorHandling<GetPartiesResponse>(
+            () => this.partyClient.findByTransactionId(transaction.id),
+            `Failed to retrieve parties for transaction ${transaction.id}`,
+          );
+
+        const agentParty = partiesResponse.parties.find(
+          (p) => p.partyType === PartyType.BUYER_AGENT,
+        );
+
+        if (agentParty?.userId) {
+          agentUserId = agentParty.userId;
+          this.logger.log(
+            `[SendToPhmLambda] Found agent party with userId: ${agentUserId}`,
+          );
+        }
+      }
+
+      if (!agentUserId) {
+        this.logger.error(
+          `[SendToPhmLambda] Could not determine agent userId for transaction ${transaction.id}`,
+        );
+        throw new Error('Agent email is required for PHM Lambda submission');
+      }
+
+      const agentUserResponse = await withMicroserviceErrorHandling(
+        () => this.userClient.findOne(agentUserId),
+        `Failed to fetch agent user profile ${agentUserId}`,
+      );
+      const agentUser = agentUserResponse.user;
+
+      this.logger.log(
+        `[SendToPhmLambda] Fetching buyer user profiles for ${buyers.length} buyers`,
+      );
+
+      const buyerUsers = await Promise.all(
+        buyers.map(async (buyer) => {
+          if (!buyer.userId) {
+            throw new Error(`Buyer ${buyer.id} has no userId assigned`);
+          }
+          const userResponse = await withMicroserviceErrorHandling(
+            () => this.userClient.findOne(buyer.userId!),
+            `Failed to fetch buyer user profile ${buyer.userId}`,
+          );
+          return userResponse.user;
+        }),
+      );
+
+      this.logger.log(
+        `[SendToPhmLambda] Fetching transaction agreements for transaction ${transaction.id}`,
+      );
+      const transactionWithAgreements =
+        await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+          () => this.transactionClient.findOne(transaction.id),
+          `Failed to fetch transaction agreements ${transaction.id}`,
+        );
+
+      const agreements =
+        transactionWithAgreements.transaction.brokerageTransactionAgreements ||
+        [];
+      const primaryAgreement = agreements.length > 0 ? agreements[0] : null;
+
+      let recipientExecutionDates: Map<string, string | null> = new Map();
+      if (transaction.envelopeId) {
+        try {
+          this.logger.log(
+            `[SendToPhmLambda] Fetching DocuSign recipients for envelope ${transaction.envelopeId}`,
+          );
+          const envelopeStatus = await this.docusignService.getEnvelopeStatus(
+            transaction.envelopeId,
+          );
+          const recipients = envelopeStatus.recipients?.signers || [];
+
+          buyers.forEach((buyer) => {
+            if (buyer.userId) {
+              const clientUserId = `buyer-${buyer.userId}`;
+              const recipient = recipients.find(
+                (r: any) => r.clientUserId === clientUserId,
+              );
+              recipientExecutionDates.set(
+                buyer.userId,
+                recipient?.signedDateTime || null,
+              );
+            }
+          });
+        } catch (error) {
+          this.logger.warn(
+            `[SendToPhmLambda] Failed to fetch DocuSign recipients, execution dates will be null: ${error}`,
+          );
+        }
+      }
+
+      const payloadData: PhmPayloadData = {
+        transactionId: transaction.id,
+        envelopeId: transaction.envelopeId || '',
+        agentId: transaction.buyerAgentId || '',
+        agentEmail: agentEmail,
+        agentFirstName: agentUser.firstName || null,
+        agentLastName: agentUser.lastName || null,
+        agentPhone: agentUser.phone || null,
+        agentCommissionPercentage: null,
+        contractStartDate: primaryAgreement?.startDate || null,
+        contractEndDate: primaryAgreement?.endDate || null,
+        contractSignedDate:
+          primaryAgreement?.signedAt || transaction.contractDate || null,
+        buyers: buyers.map((buyer, index) => {
+          const buyerUser = buyerUsers[index];
+          const buyerSurvey = phmSurveyData[buyer.userId || ''];
+          const buyerUserId = buyer.userId || '';
+          return {
+            buyerId: buyer.id,
+            firstName: buyerUser.firstName || null,
+            lastName: buyerUser.lastName || null,
+            email: buyerUser.email || null,
+            phone: buyerUser.phone || null,
+            address1: buyerUser.profile?.address1 || null,
+            address2: buyerUser.profile?.address2 || null,
+            city: buyerUser.profile?.city || null,
+            state: buyerUser.profile?.state || null,
+            postalCode: buyerUser.profile?.postalCode || null,
+            executionDate: recipientExecutionDates.get(buyerUserId) || null,
+            phmSurvey: buyerSurvey,
+          };
+        }),
+      };
+
+      await withMicroserviceErrorHandling(
+        () => this.phmLambdaClient.sendMortgageQuestionnaire(payloadData),
+        `Failed to send PHM survey data to Lambda for transaction ${transaction.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `[SendToPhmLambda] Error preparing PHM payload: ${error}`,
+      );
+      throw error;
+    }
   }
 }
