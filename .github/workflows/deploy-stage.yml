@@ -299,7 +299,7 @@ jobs:
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.stage.arrivehome.net" \
-            --set configMapValues.AGENT_APP_URL="https://agent-new.stage.arrivehome.net" \
+            --set configMapValues.AGENT_APP_URL="https://agent.stage.arrivehome.net" \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
