@@ -35,8 +35,15 @@ export const CognitoSchema = z.object({
   authority: z.string().url(),
 });
 
+// Apps URL schema (for frontend apps)
+export const AppsUrlSchema = z.object({
+  agent: z.string().url(),
+  buyer: z.string().url(),
+});
+
 export type CognitoConfig = z.infer<typeof CognitoSchema>;
 export type AppConfig = z.infer<typeof AppConfigSchema>;
+export type AppsUrlConfig = z.infer<typeof AppsUrlSchema>;
 
 // Global configuration schema
 export const GlobalConfigSchema = z.object({

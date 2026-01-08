@@ -11,6 +11,7 @@ import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import { CreateCoBuyerRequest } from './models/input/create-cobuyer.request';
+import { BuyerDeliveryPreference } from './models/input/send-links.request';
 import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
 import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
 import {
@@ -387,7 +388,7 @@ export class AgreementService {
       emailAddress: agreement.agent.email,
     };
 
-    const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
+    const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
     this.logger.log(
       `[SendLink] Buyer app URL: ${buyerAppUrl}`,
       AgreementService.name,
@@ -438,11 +439,7 @@ export class AgreementService {
 
   async sendLinks(
     transactionId: string,
-    deliveries: Array<{
-      partyId: string;
-      sendEmail: boolean;
-      sendSms: boolean;
-    }>,
+    deliveries: Array<BuyerDeliveryPreference>,
   ): Promise<void> {
     this.logger.log(
       `[SendLinks] Starting sendLinks for transaction ${transactionId} with ${deliveries.length} delivery preferences`,
@@ -521,7 +518,7 @@ export class AgreementService {
         `buyerId:${buyerParty.userId}+transactionId:${transactionId}`,
       );
 
-      const buyerAppUrl = `http://localhost:59335/#/${hashedId}`;
+      const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
       this.logger.log(
         `[SendLinks] Buyer ${buyerUser.user.firstName} ${buyerUser.user.lastName} app URL: ${buyerAppUrl}`,
         AgreementService.name,

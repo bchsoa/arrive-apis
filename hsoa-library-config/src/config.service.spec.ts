@@ -144,6 +144,77 @@ describe('ConfigService', () => {
     });
   });
 
+  describe('getAppUrl', () => {
+    it('should return agent app URL from environment variable', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+      const url = service.getAppUrl('agent');
+
+      expect(url).toBe('http://agent.example.com');
+    });
+
+    it('should return buyer app URL from environment variable', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+      const url = service.getAppUrl('buyer');
+
+      expect(url).toBe('http://buyer.example.com');
+    });
+
+    it('should not throw error when app URL variables are missing (lazy-loading)', () => {
+      const service = new ConfigService();
+
+      // Constructor should not throw - Apps are lazy-loaded
+      expect(service).toBeDefined();
+    });
+
+    it('should throw error when AGENT_APP_URL is missing', () => {
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+
+      expect(() => service.getAppUrl('agent')).toThrow(
+        'Environment variable AGENT_APP_URL is required',
+      );
+    });
+
+    it('should throw error when BUYER_APP_URL is missing', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      const service = new ConfigService();
+
+      expect(() => service.getAppUrl('buyer')).toThrow(
+        'Environment variable BUYER_APP_URL is required',
+      );
+    });
+
+    it('should validate URL format for agent app', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+
+      const url = service.getAppUrl('agent');
+      expect(url).toBe('http://agent.example.com');
+    });
+
+    it('should cache app URL configuration after first load', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+
+      // First call
+      const agentUrl1 = service.getAppUrl('agent');
+      expect(agentUrl1).toBe('http://agent.example.com');
+
+      // Change environment variable
+      process.env.AGENT_APP_URL = 'http://agent2.example.com';
+
+      // Second call should return cached value
+      const agentUrl2 = service.getAppUrl('agent');
+      expect(agentUrl2).toBe('http://agent.example.com');
+    });
+  });
+
   describe('getAppServicePort', () => {
     it('should return app service port with default value', () => {
       const service = new ConfigService();

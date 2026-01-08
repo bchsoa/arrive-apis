@@ -4,6 +4,8 @@ import {
   GlobalConfig,
   CognitoConfig,
   CognitoSchema,
+  AppsUrlConfig,
+  AppsUrlSchema,
 } from './schemas/global.schema';
 import {
   DatabaseConfig,
@@ -30,6 +32,7 @@ import { ConfigValidator } from './validation/config-validator';
 export class ConfigService {
   private readonly globalConfig: GlobalConfig;
   private cognitoConfig?: CognitoConfig;
+  private appsUrlConfig?: AppsUrlConfig;
 
   constructor() {
     this.globalConfig = ConfigLoader.loadGlobalConfig();
@@ -68,6 +71,32 @@ export class ConfigService {
    */
   getAppServicePort(name: keyof GlobalConfig['appServices']): number {
     return this.globalConfig.appServices[name].port;
+  }
+
+  /**
+   * Get app URL by name (lazy-loaded)
+   * Only validates app URL env vars when this method is called
+   */
+  getAppUrl(name: 'agent' | 'buyer'): string {
+    // Return cached config if already loaded
+    if (this.appsUrlConfig) {
+      return this.appsUrlConfig[name];
+    }
+
+    // Lazy load apps URL configuration
+    const rawConfig = {
+      agent: EnvLoader.getString('AGENT_APP_URL'),
+      buyer: EnvLoader.getString('BUYER_APP_URL'),
+    };
+
+    // Validate and cache the result
+    this.appsUrlConfig = ConfigValidator.validateOrExit(
+      AppsUrlSchema,
+      rawConfig as unknown,
+      'Apps',
+    );
+
+    return this.appsUrlConfig[name];
   }
 
   /**

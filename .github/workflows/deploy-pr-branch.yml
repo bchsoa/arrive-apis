@@ -415,6 +415,7 @@ jobs:
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
+            --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --timeout 300s
 
           kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s

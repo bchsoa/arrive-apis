@@ -112,6 +112,8 @@ describe('AgreementService Integration Tests', () => {
     } as any;
 
     mockConfigService = {
+      getAppServiceUrl: jest.fn(),
+      getAppUrl: jest.fn(),
       getDocuSignConfig: jest.fn().mockReturnValue({
         integrationKey: 'test-integration-key',
         userId: 'test-user-id',
@@ -1470,6 +1472,8 @@ describe('AgreementService Integration Tests', () => {
         lastName: 'Smith',
         email: 'agent@example.com',
       });
+
+      mockConfigService.getAppUrl.mockReturnValue('http://buyer.example.com');
 
       mockTransactionClient.findOne.mockResolvedValue({
         transaction: createTestTransaction({ id: transactionId }),

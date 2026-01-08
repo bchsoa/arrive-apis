@@ -96,6 +96,7 @@ configMapValues:
   DOCUSIGN_API_VERSION: "v2/"
   DOCUSIGN_REDIRECT_URI: "http://localhost:3000"
   DOCUSIGN_SCOPES: "signature impersonation"
+  BUYER_APP_URL: "https://app.sandbox.arrivehome.net"
 
 resources:
   requests:
