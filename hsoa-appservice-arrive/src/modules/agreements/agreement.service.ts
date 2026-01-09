@@ -1721,6 +1721,12 @@ export class AgreementService {
       `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
     );
 
+    if (!transaction.envelopeId) {
+      throw new Error(
+        `Transaction ${transaction.id} has no envelopeId - cannot fetch agent info`,
+      );
+    }
+
     let agentEmail = '';
     let agentUserId = '';
 
