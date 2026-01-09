@@ -391,7 +391,7 @@ export class AgreementService {
       emailAddress: agreement.agent.email,
     };
 
-    const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
+    const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
     this.logger.log(
       `[SendLink] Buyer app URL: ${buyerAppUrl}`,
       AgreementService.name,
