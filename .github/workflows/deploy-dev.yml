@@ -1,9 +1,10 @@
 name: "CI/CD: Deploy to Dev"
 
-# Triggered on merge to develop branch
+# PILOT FREEZE: Auto-deploy disabled - use workflow_dispatch for manual deploys only
+# To re-enable after pilot: uncomment push trigger below
 on:
-  push:
-    branches: [develop]
+  # push:
+  #   branches: [develop]
   workflow_dispatch:
     inputs:
       service:
@@ -237,7 +238,7 @@ jobs:
       contents: read
     environment:
       name: dev
-      url: https://api.dev.arrivehome.net
+      url: https://api-new.dev.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 
@@ -309,7 +310,11 @@ jobs:
           echo "Deployment status:"
           kubectl get pods -n arrive-apis
           kubectl get ingress -n arrive-apis
-          echo "Deployment successful: https://api.dev.arrivehome.net"
+          
+          # Add to GitHub Step Summary for visibility
+          echo "### arrive-api Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "- **Primary:** https://api.dev.arrivehome.net" >> $GITHUB_STEP_SUMMARY
+          echo "- **Alternate:** https://api-new.dev.arrivehome.net (temporary)" >> $GITHUB_STEP_SUMMARY
 
   # ============================================================================
   # BUILD & DEPLOY: appservice-auth
@@ -964,6 +969,9 @@ jobs:
     name: Deployment Summary
     runs-on: arrive-apps-linux-large
     if: always()
+    environment:
+      name: dev
+      url: https://api-new.dev.arrivehome.net
     needs:
       - deploy-appservice-arrive
       - deploy-appservice-auth
@@ -976,6 +984,11 @@ jobs:
         run: |
           echo "## Dev Deployment Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### API Endpoints" >> $GITHUB_STEP_SUMMARY
+          echo "- **Primary:** https://api.dev.arrivehome.net" >> $GITHUB_STEP_SUMMARY
+          echo "- **Alternate:** https://api-new.dev.arrivehome.net (temporary)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Services Deployed" >> $GITHUB_STEP_SUMMARY
           echo "| Service | Namespace | Database | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-----------|----------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| appservice-arrive | arrive-apis | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY
