@@ -4,7 +4,9 @@ import {
   SendEmailRequest,
   SendEmailResponse,
   SendEmailTemplateRequest,
+  EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
+// import request from 'twilio/lib/http/request';
 
 @Injectable()
 export class EmailService {
@@ -25,34 +27,118 @@ export class EmailService {
   async sendEmailTemplate(
     request: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {
-    switch (request.template) {
-      case 'BUYER_ARRIVE_APP_LINK':
-        if (!request.data) {
+    this.validateTemplatePayload(request.template, request.data);
+    const sendPayload: SendEmailTemplateRequest = {
+      template: request.template,
+      recipient: request.recipient,
+      sender: request.sender ?? {
+        firstName: process.env.SENDGRID_SENDER_FIRSTNAME ?? 'Arrive',
+        lastName: process.env.SENDGRID_SENDER_LASTNAME ?? 'App',
+        emailAddress: process.env.SENDGRID_SENDER_EMAIL ?? '',
+      },
+      data: request.data,
+    };
+    return await this.sendTemplatedEmail(sendPayload);
+  }
+
+  validateTemplatePayload(
+    template: EmailTemplate,
+    data: Record<string, string> | undefined,
+  ): void {
+    switch (template) {
+      case EmailTemplate.BUYER_ARRIVE_APP_LINK:
+        if (!data) {
           throw new BadRequestException({
             statusCode: 400,
             message: `Payload data not provided`,
           });
         }
-        if (!request.data['url']) {
+        if (!data['url']) {
           throw new BadRequestException({
             statusCode: 400,
             message: `Url missing from payload data`,
           });
         }
+        if (!data['agentFirstName']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent first name missing from payload data`,
+          });
+        }
+        if (!data['agentLastName']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent last name missing from payload data`,
+          });
+        }
+        if (!data['agentPhoneNumber']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent phone missing from payload data`,
+          });
+        }
+        if (!data['agentEmail']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent email missing from payload data`,
+          });
+        }
+        break;
+      case EmailTemplate.BAA_COMPLETED_AGENT_EMAIL:
+        if (!data) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Payload data not provided`,
+          });
+        }
+        if (!data['buyerFirstName']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Buyer first name missing from payload data`,
+          });
+        }
+        if (!data['buyerLastName']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Buyer last name missing from payload data`,
+          });
+        }
+        break;
+      case EmailTemplate.BAA_COMPLETED_BUYER_EMAIL:
+        if (!data) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Payload data not provided`,
+          });
+        }
+        if (!data['agentFirstName']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent first name missing from payload data`,
+          });
+        }
+        if (!data['agentLastName']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent last name missing from payload data`,
+          });
+        }
+        if (!data['agentPhoneNumber']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent phone missing from payload data`,
+          });
+        }
+        if (!data['agentEmail']) {
+          throw new BadRequestException({
+            statusCode: 400,
+            message: `Agent email missing from payload data`,
+          });
+        }
         break;
       default:
-        throw new BadRequestException(
-          `Unsupported message type: ${request.template}`,
-        );
+        throw new BadRequestException(`Unsupported message type: ${template}`);
     }
-
-    const sendPayload: SendEmailTemplateRequest = {
-      template: request.template,
-      recipient: request.recipient,
-      sender: request.sender,
-      data: request.data,
-    };
-    return await this.sendTemplatedEmail(sendPayload);
   }
 
   async sendEmailNoTemplate(

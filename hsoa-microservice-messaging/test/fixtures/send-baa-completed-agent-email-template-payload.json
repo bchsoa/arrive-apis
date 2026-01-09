@@ -1,0 +1,17 @@
+{
+  "template": "BAA_COMPLETED_AGENT_EMAIL",
+  "recipient": {
+    "emailAddress": "johnschearer@homeservices.com",
+    "firstName": "John",
+    "lastName": "Schearer",
+    "partyId": "party-123"
+  },
+  "data": {
+    "buyerFirstName": "Joe",
+    "buyerLastName": "Smith"
+  },
+  "//usage": {
+    "//startingDirectory": "hsoa-microservice-messaging",
+    "//terminalCommand": "http POST :3102/api/v1/messaging/email-template <test/fixtures/send-baa-completed-agent-email-template-payload.json"
+  }
+}

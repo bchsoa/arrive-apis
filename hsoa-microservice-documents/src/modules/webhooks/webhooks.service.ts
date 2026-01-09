@@ -33,8 +33,7 @@ export class WebhooksService {
 
     this.logger.log(
       `Processing ${event} for envelope ${envelopeId}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhooksService.name
+      WebhooksService.name,
     );
 
     // Find the esign document by provider envelope ID
@@ -47,8 +46,7 @@ export class WebhooksService {
       this.logger.error(
         `ESign document not found for envelope ${envelopeId}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        WebhooksService.name
+        WebhooksService.name,
       );
 
       // Try to create audit log, but don't let it block the 404 response
@@ -63,8 +61,7 @@ export class WebhooksService {
       } catch (auditError: unknown) {
         this.logger.warn(
           `Failed to create audit log for unknown envelope: ${getErrorMessage(auditError)}`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
       }
 
@@ -82,8 +79,7 @@ export class WebhooksService {
 
     this.logger.log(
       `Updated esign document ${esignDocument.id}: ${previousStatus} -> ${envelopeSummary.status}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhooksService.name
+      WebhooksService.name,
     );
 
     // Create audit log for the status change
@@ -108,8 +104,7 @@ export class WebhooksService {
       case 'envelope-sent':
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} has been sent to recipients`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
         await this.createAuditLog(
           esignDocument.document.id,
@@ -127,8 +122,7 @@ export class WebhooksService {
       case 'envelope-delivered':
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} has been delivered`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
 
         await this.createAuditLog(
@@ -144,25 +138,23 @@ export class WebhooksService {
 
         break;
 
-      case 'envelope-completed':
+      case 'envelope-completed': {
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} has been completed`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
         await this.documentService.completeDocument(envelopeSummary.envelopeId);
 
         esignDocument.status = 'COMPLETED';
         await this.esignDocumentRepository.save(esignDocument);
-
         break;
+      }
 
       case 'envelope-declined':
         // we don't track declined envelopes at the moment, so this is just logged for now
         this.logger.warn(
           `Envelope ${envelopeSummary.envelopeId} was declined`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
         await this.createAuditLog(
           esignDocument.document.id,
@@ -181,8 +173,7 @@ export class WebhooksService {
         // we don't track voided envelopes at the moment, so this is just logged for now
         this.logger.log(
           `Envelope ${envelopeSummary.envelopeId} was voided`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
         await this.createAuditLog(
           esignDocument.document.id,
@@ -200,8 +191,7 @@ export class WebhooksService {
       case 'recipient-completed':
         this.logger.log(
           `Recipient completed signing for envelope ${envelopeSummary.envelopeId}`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
+          WebhooksService.name,
         );
 
         await this.createAuditLog(
@@ -219,11 +209,7 @@ export class WebhooksService {
         break;
 
       default:
-        this.logger.log(
-          `Unhandled event type: ${event}`,
-          // eslint-disable-next-line prettier/prettier
-          WebhooksService.name
-        );
+        this.logger.log(`Unhandled event type: ${event}`, WebhooksService.name);
     }
   }
 

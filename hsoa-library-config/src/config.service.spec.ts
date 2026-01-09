@@ -144,6 +144,77 @@ describe('ConfigService', () => {
     });
   });
 
+  describe('getAppUrl', () => {
+    it('should return agent app URL from environment variable', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+      const url = service.getAppUrl('agent');
+
+      expect(url).toBe('http://agent.example.com');
+    });
+
+    it('should return buyer app URL from environment variable', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+      const url = service.getAppUrl('buyer');
+
+      expect(url).toBe('http://buyer.example.com');
+    });
+
+    it('should not throw error when app URL variables are missing (lazy-loading)', () => {
+      const service = new ConfigService();
+
+      // Constructor should not throw - Apps are lazy-loaded
+      expect(service).toBeDefined();
+    });
+
+    it('should throw error when AGENT_APP_URL is missing', () => {
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+
+      expect(() => service.getAppUrl('agent')).toThrow(
+        'Environment variable AGENT_APP_URL is required',
+      );
+    });
+
+    it('should throw error when BUYER_APP_URL is missing', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      const service = new ConfigService();
+
+      expect(() => service.getAppUrl('buyer')).toThrow(
+        'Environment variable BUYER_APP_URL is required',
+      );
+    });
+
+    it('should validate URL format for agent app', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+
+      const url = service.getAppUrl('agent');
+      expect(url).toBe('http://agent.example.com');
+    });
+
+    it('should cache app URL configuration after first load', () => {
+      process.env.AGENT_APP_URL = 'http://agent.example.com';
+      process.env.BUYER_APP_URL = 'http://buyer.example.com';
+      const service = new ConfigService();
+
+      // First call
+      const agentUrl1 = service.getAppUrl('agent');
+      expect(agentUrl1).toBe('http://agent.example.com');
+
+      // Change environment variable
+      process.env.AGENT_APP_URL = 'http://agent2.example.com';
+
+      // Second call should return cached value
+      const agentUrl2 = service.getAppUrl('agent');
+      expect(agentUrl2).toBe('http://agent.example.com');
+    });
+  });
+
   describe('getAppServicePort', () => {
     it('should return app service port with default value', () => {
       const service = new ConfigService();
@@ -399,8 +470,14 @@ describe('ConfigService', () => {
     beforeEach(() => {
       process.env.SENDGRID_API_KEY = 'test-api-key';
       process.env.SENDGRID_SENDER_EMAIL = 'sender@example.com';
+      process.env.SENDGRID_SENDER_FIRSTNAME = 'John';
+      process.env.SENDGRID_SENDER_LASTNAME = 'Doe';
       process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID =
         'd-2e1f4226368846ff81494877730479ae';
+      process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID =
+        'd-abc123def456abc123def456abc123de';
+      process.env.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID =
+        'd-xyz789ghi012xyz789ghi012xyz789gh';
     });
 
     it('should return validated SendGrid configuration', () => {
@@ -409,8 +486,16 @@ describe('ConfigService', () => {
 
       expect(sendgridConfig.apiKey).toBe('test-api-key');
       expect(sendgridConfig.senderEmail).toBe('sender@example.com');
+      expect(sendgridConfig.senderFirstName).toBe('John');
+      expect(sendgridConfig.senderLastName).toBe('Doe');
       expect(sendgridConfig.baaEmailTemplateId).toBe(
         'd-2e1f4226368846ff81494877730479ae',
+      );
+      expect(sendgridConfig.baaCompletedAgentEmailTemplateId).toBe(
+        'd-abc123def456abc123def456abc123de',
+      );
+      expect(sendgridConfig.baaCompletedBuyerEmailTemplateId).toBe(
+        'd-xyz789ghi012xyz789ghi012xyz789gh',
       );
     });
 
@@ -444,12 +529,48 @@ describe('ConfigService', () => {
       );
     });
 
+    it('should throw error when sender first name is missing', () => {
+      delete process.env.SENDGRID_SENDER_FIRSTNAME;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_SENDER_FIRSTNAME is required',
+      );
+    });
+
+    it('should throw error when sender last name is missing', () => {
+      delete process.env.SENDGRID_SENDER_LASTNAME;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_SENDER_LASTNAME is required',
+      );
+    });
+
     it('should throw error when BAA email template ID is missing', () => {
       delete process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID;
       const service = new ConfigService();
 
       expect(() => service.getSendGridConfig('messaging')).toThrow(
         'Environment variable SENDGRID_BAA_EMAIL_TEMPLATE_ID is required',
+      );
+    });
+
+    it('should throw error when BAA completed agent email template ID is missing', () => {
+      delete process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID is required',
+      );
+    });
+
+    it('should throw error when BAA completed buyer email template ID is missing', () => {
+      delete process.env.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID is required',
       );
     });
 
@@ -475,6 +596,46 @@ describe('ConfigService', () => {
 
     it('should exit process for invalid template ID format', () => {
       process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID = 'invalid-template-id';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleError.mockRestore();
+    });
+
+    it('should exit process for invalid BAA completed agent template ID format', () => {
+      process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID = 'invalid-id';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleError.mockRestore();
+    });
+
+    it('should exit process for invalid BAA completed buyer template ID format', () => {
+      process.env.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID = 'invalid-id';
       const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
         throw new Error('process.exit called');
       });

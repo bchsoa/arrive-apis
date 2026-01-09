@@ -201,18 +201,15 @@ export class DocusignService {
 
         this.logger.log(
           `[DocuSign] Environment: ${isDemo ? 'demo' : 'production'}`,
-          // eslint-disable-next-line prettier/prettier
-            DocusignService.name
+          DocusignService.name,
         );
         this.logger.log(
           `[DocuSign] Setting frameAncestors: [${options.origin}, ${docusignAppsDomain}]`,
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
         this.logger.log(
           `[DocuSign] Setting messageOrigins: [${docusignAppsDomain}]`,
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
 
         viewRequest.frameAncestors = [options.origin, docusignAppsDomain];
@@ -245,8 +242,7 @@ export class DocusignService {
       this.logger.error(
         `DocuSign API Error: ${errorMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`,
         error instanceof Error ? error.stack : undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       throw new Error(
         `Failed to create DocuSign signing session: ${errorMessage}`,
@@ -316,8 +312,7 @@ export class DocusignService {
               (signer.tabs.companyTabs?.length || 0);
             this.logger.log(
               `[DocuSign] Adding ${tabCount} pre-filled tab(s) for ${signer.roleName}: ${JSON.stringify(tabs, null, 2)}`,
-              // eslint-disable-next-line prettier/prettier
-              DocusignService.name
+              DocusignService.name,
             );
           }
         }
@@ -329,8 +324,7 @@ export class DocusignService {
 
       this.logger.log(
         `[DocuSign] Creating draft envelope with ${templateRoles.length} signer(s): ${templateRoles.map((r) => `${r.roleName}: ${r.email}`).join(', ')}`,
-        // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+        DocusignService.name,
       );
 
       const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
@@ -355,8 +349,7 @@ export class DocusignService {
         );
         this.logger.log(
           `[DocuSign] DEBUG - Recipients after creation: ${logJson}`,
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
 
         // List tabs for all recipients with FULL details
@@ -368,15 +361,13 @@ export class DocusignService {
           );
           this.logger.log(
             `[DocuSign] DEBUG - ${recipient.roleName} (recipientId: ${recipient.recipientId}) textTabs:`,
-            // eslint-disable-next-line prettier/prettier
-            DocusignService.name
+            DocusignService.name,
           );
           // Log full tab details including position
           for (const tab of recipientTabs.textTabs || []) {
             this.logger.log(
               `    ${tab.tabLabel}: value="${tab.value}" locked=${tab.locked} page=${tab.pageNumber} x=${tab.xPosition} y=${tab.yPosition} tabId=${tab.tabId}`,
-              // eslint-disable-next-line prettier/prettier
-              DocusignService.name
+              DocusignService.name,
             );
           }
         }
@@ -384,8 +375,7 @@ export class DocusignService {
         this.logger.error(
           '[DocuSign] DEBUG - Failed to list tabs:',
           debugError instanceof Error ? debugError.stack : String(debugError),
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
       }
 
@@ -427,8 +417,7 @@ export class DocusignService {
 
       this.logger.log(
         `[DocuSign] Existing prefill tabs: ${JSON.stringify(existingTabs.prefillTabs, null, 2)}`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
 
       // Build updated prefill tabs with values
@@ -444,8 +433,7 @@ export class DocusignService {
           });
           this.logger.log(
             `[DocuSign] Setting prefill tab "${existingTab.tabLabel}" = "${matchingValue.value}"`,
-            // eslint-disable-next-line prettier/prettier
-            DocusignService.name
+            DocusignService.name,
           );
         }
       }
@@ -465,8 +453,7 @@ export class DocusignService {
         );
         this.logger.log(
           `[DocuSign] Updated ${updatedTextTabs.length} prefill tabs`,
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
       }
     } catch (error: unknown) {
@@ -475,8 +462,7 @@ export class DocusignService {
       this.logger.error(
         `[DocuSign] Failed to set prefill tabs: ${errorMessage}`,
         error instanceof Error ? error.stack : undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       throw new Error(`Failed to set prefill tabs: ${errorMessage}`);
     }
@@ -639,13 +625,11 @@ export class DocusignService {
       );
       this.logger.log(
         `[DocuSign] Envelope recipients: ${JSON.stringify(recipients.signers, null, 2)}`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       this.logger.log(
         `[DocuSign] Looking for signer with clientUserId: ${options.signerClientUserId}`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
 
       // Find the recipient by clientUserId to get their exact name/email as stored in DocuSign
@@ -661,8 +645,7 @@ export class DocusignService {
 
       this.logger.log(
         `[DocuSign] Found matching recipient: ${matchingRecipient.name} (${matchingRecipient.email}), clientUserId: ${matchingRecipient.clientUserId}`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
 
       // Delete any recipients with empty emails (unfilled template roles)
@@ -674,8 +657,7 @@ export class DocusignService {
       for (const emptyRecipient of emptyRecipients) {
         this.logger.log(
           `[DocuSign] Removing unfilled recipient: ${emptyRecipient.roleName} (recipientId: ${emptyRecipient.recipientId})`,
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
         await envelopesApi.deleteRecipient(
           accountId,
@@ -687,8 +669,7 @@ export class DocusignService {
       if (envelope.status === 'created') {
         this.logger.log(
           '[DocuSign] Updating envelope status to sent...',
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
         try {
           await envelopesApi.update(accountId, options.envelopeId, {
@@ -696,8 +677,7 @@ export class DocusignService {
           });
           this.logger.log(
             '[DocuSign] Envelope status updated to sent',
-            // eslint-disable-next-line prettier/prettier
-            DocusignService.name
+            DocusignService.name,
           );
         } catch (updateError: unknown) {
           const errorDetails =
@@ -708,23 +688,20 @@ export class DocusignService {
           this.logger.error(
             `[DocuSign] Failed to update envelope status: ${JSON.stringify(errorDetails)}`,
             updateError instanceof Error ? updateError.stack : undefined,
-            // eslint-disable-next-line prettier/prettier
-            DocusignService.name
+            DocusignService.name,
           );
           throw updateError;
         }
       } else {
         this.logger.log(
           `[DocuSign] Envelope already in '${envelope.status}' status`,
-          // eslint-disable-next-line prettier/prettier
-          DocusignService.name
+          DocusignService.name,
         );
       }
 
       this.logger.log(
         '[DocuSign] Creating recipient view...',
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       const viewRequest = new docusign.RecipientViewRequest();
       viewRequest.returnUrl = options.returnUrl;
@@ -771,8 +748,7 @@ export class DocusignService {
       this.logger.error(
         `DocuSign createSigningSessionForEnvelope Error: ${errorMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`,
         error instanceof Error ? error.stack : undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       throw new Error(
         `Failed to create signing session for envelope: ${errorMessage}`,
@@ -799,8 +775,7 @@ export class DocusignService {
       const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
       this.logger.log(
         `[DocuSign] listDocuments: Fetching for envelope ${envelopeId}`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       const documentsResponse = await envelopesApi.listDocuments(
         accountId,
@@ -809,8 +784,7 @@ export class DocusignService {
 
       this.logger.log(
         `[DocuSign] listDocuments: Raw response: ${JSON.stringify(documentsResponse, null, 2)}`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
 
       const docs = (documentsResponse.envelopeDocuments || [])
@@ -824,8 +798,7 @@ export class DocusignService {
 
       this.logger.log(
         `[DocuSign] listDocuments: Returning ${docs.length} document(s)`,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       return docs;
     } catch (error) {
@@ -834,8 +807,7 @@ export class DocusignService {
       this.logger.error(
         `[DocuSign] listDocuments: Error - ${errorMessage}`,
         error instanceof Error ? error.stack : undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocusignService.name
+        DocusignService.name,
       );
       throw new Error(`Failed to list documents: ${errorMessage}`);
     }

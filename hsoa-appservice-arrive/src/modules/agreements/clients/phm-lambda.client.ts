@@ -27,7 +27,8 @@ export class PhmLambdaClient {
   async sendMortgageQuestionnaire(payloadData: PhmPayloadData): Promise<void> {
     try {
       this.logger.log(
-        `[SendToPhmLambda] Input data - agentEmail: "${payloadData.agentEmail}", buyers count: ${payloadData.buyers.length}`,
+        `[SendToPhmLambda] Calling PHM Lambda for transaction ${transactionId} at ${this.lambdaUrl}`,
+        PhmLambdaClient.name,
       );
 
       if (payloadData.buyers.length > 0) {
@@ -39,7 +40,8 @@ export class PhmLambdaClient {
       const payload = this.buildPhmPayload(payloadData);
 
       this.logger.log(
-        `[SendToPhmLambda] Calling PHM Lambda for transaction ${payloadData.transactionId} at ${this.lambdaUrl}`,
+        `[SendToPhmLambda] Payload: ${JSON.stringify(phmSurveyData)}`,
+        PhmLambdaClient.name,
       );
       this.logger.log(
         `[SendToPhmLambda] Built payload - agent_email: "${payload.agent_email}", buyer_email: "${payload.buyer_email}"`,
@@ -65,9 +67,11 @@ export class PhmLambdaClient {
 
       this.logger.log(
         `[SendToPhmLambda] Lambda response status: ${response.status}`,
+        PhmLambdaClient.name,
       );
       this.logger.log(
         `[SendToPhmLambda] Lambda response body: ${JSON.stringify(response.data)}`,
+        PhmLambdaClient.name,
       );
     } catch (error) {
       const errorMessage =
@@ -84,6 +88,7 @@ export class PhmLambdaClient {
       this.logger.error(
         `[SendToPhmLambda] Lambda call failed: ${errorMessage}`,
         errorStack,
+        PhmLambdaClient.name,
       );
       throw error;
     }

@@ -290,6 +290,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/test/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/test/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/test/docusign" \
+            --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/test/docusign" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
@@ -297,6 +298,8 @@ jobs:
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.BUYER_APP_URL="https://app.test.arrivehome.net" \
+            --set configMapValues.AGENT_APP_URL="https://agent.test.arrivehome.net" \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -784,6 +787,10 @@ jobs:
             --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_BAA_EMAIL_TEMPLATE_ID.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_SENDER_FIRSTNAME.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_SENDER_LASTNAME.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID.key="arrive/test/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID.key="arrive/test/sendgrid" \
             --set externalSecrets.secrets.TWILIO_ACCOUNT_SID.key="arrive/test/twilio" \
             --set externalSecrets.secrets.TWILIO_AUTH_TOKEN.key="arrive/test/twilio" \
             --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/test/twilio" \
@@ -933,6 +940,9 @@ jobs:
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s

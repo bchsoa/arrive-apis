@@ -276,6 +276,17 @@ export class TransactionsService {
       transaction.phmSurvey = request.phmSurvey;
 
     await this.brokerageTransactionRepository.save(transaction);
+
+    // When transaction status becomes COMPLETED, also update associated agreements
+    if (request.status === TransactionStatus.COMPLETED) {
+      await this.agreementRepository.update(
+        { transaction: { id } },
+        {
+          transactionAgreementStatus: TransactionAgreementStatus.COMPLETED,
+          signedAt: new Date(),
+        },
+      );
+    }
   }
 
   async remove(id: string): Promise<void> {

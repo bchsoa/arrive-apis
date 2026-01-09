@@ -39,6 +39,18 @@ externalSecrets:
     SENDGRID_BAA_EMAIL_TEMPLATE_ID:
       key: arrive/sandbox/sendgrid
       property: baaEmailTemplateId
+    SENDGRID_SENDER_FIRSTNAME:
+      key: arrive/sandbox/sendgrid
+      property: senderFirstName
+    SENDGRID_SENDER_LASTNAME:
+      key: arrive/sandbox/sendgrid
+      property: senderLastName
+    SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID:
+      key: arrive/sandbox/sendgrid
+      property: baaCompletedAgentEmailTemplateId
+    SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID:
+      key: arrive/sandbox/sendgrid
+      property: baaCompletedBuyerEmailTemplateId
     TWILIO_ACCOUNT_SID:
       key: arrive/sandbox/twilio
       property: accountSid

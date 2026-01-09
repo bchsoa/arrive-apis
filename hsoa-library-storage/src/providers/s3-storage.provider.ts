@@ -84,14 +84,12 @@ export class S3StorageProvider extends StorageProvider {
       };
       this.logger.log(
         'Using explicit AWS credentials from config',
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
     } else {
       this.logger.log(
         'Using AWS default credential provider chain (IAM role or environment)',
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
     }
 
@@ -100,8 +98,7 @@ export class S3StorageProvider extends StorageProvider {
 
     this.logger.log(
       `S3StorageProvider initialized for region: ${config.region}, bucket: ${config.defaultBucket}`,
-      // eslint-disable-next-line prettier/prettier
-      S3StorageProvider.name
+      S3StorageProvider.name,
     );
   }
 
@@ -114,8 +111,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Uploading file: ${options.key} to bucket: ${bucket} (${buffer.length} bytes)`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new PutObjectCommand({
@@ -133,8 +129,7 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully uploaded file: ${options.key}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       return {
@@ -149,8 +144,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Failed to upload file: ${options.key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new UploadError(options.key, error as Error);
     }
@@ -165,8 +159,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Downloading file: ${key} from bucket: ${targetBucket}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new GetObjectCommand({
@@ -186,8 +179,7 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully downloaded file: ${key} (${buffer.length} bytes)`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       return buffer;
@@ -201,8 +193,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Failed to download file: ${key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new DownloadError(key, error as Error);
     }
@@ -219,8 +210,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Generating signed URL for: ${options.key}, operation: ${operation}, expires in: ${expiresIn}s`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       let command: GetObjectCommand | PutObjectCommand | DeleteObjectCommand;
@@ -264,8 +254,7 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully generated signed URL for: ${options.key}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       return signedUrl;
@@ -273,8 +262,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Failed to generate signed URL for: ${options.key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new SignedUrlError(options.key, error as Error);
     }
@@ -289,8 +277,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Deleting file: ${options.key} from bucket: ${bucket}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new DeleteObjectCommand({
@@ -302,15 +289,13 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully deleted file: ${options.key}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
     } catch (error) {
       this.logger.error(
         `Failed to delete file: ${options.key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new DeleteError(options.key, error as Error);
     }
@@ -325,8 +310,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Checking existence of file: ${key} in bucket: ${targetBucket}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new HeadObjectCommand({
@@ -336,11 +320,7 @@ export class S3StorageProvider extends StorageProvider {
 
       await this.s3Client.send(command);
 
-      this.logger.debug(
-        `File exists: ${key}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
-      );
+      this.logger.debug(`File exists: ${key}`, S3StorageProvider.name);
       return true;
     } catch (error) {
       if (
@@ -350,8 +330,7 @@ export class S3StorageProvider extends StorageProvider {
       ) {
         this.logger.debug(
           `File does not exist: ${key}`,
-          // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+          S3StorageProvider.name,
         );
         return false;
       }
@@ -359,8 +338,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Error checking file existence: ${key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw error;
     }
@@ -375,8 +353,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Getting metadata for file: ${key} from bucket: ${targetBucket}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new HeadObjectCommand({
@@ -398,8 +375,7 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully retrieved metadata for: ${key}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       return metadata;
@@ -413,8 +389,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Failed to get metadata for: ${key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new MetadataError(key, error as Error);
     }
@@ -429,8 +404,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Listing files in bucket: ${bucket}, prefix: ${options.prefix || 'none'}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new ListObjectsV2Command({
@@ -462,8 +436,7 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully listed ${files.length} files from bucket: ${bucket}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       return result;
@@ -471,8 +444,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Failed to list files in bucket: ${bucket}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new ListError(bucket, error as Error);
     }
@@ -493,8 +465,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Copying file from ${srcBucket}/${sourceKey} to ${dstBucket}/${destinationKey}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       const command = new CopyObjectCommand({
@@ -507,8 +478,7 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully copied file from ${sourceKey} to ${destinationKey}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       // Get metadata of the copied file
@@ -517,8 +487,7 @@ export class S3StorageProvider extends StorageProvider {
       this.logger.error(
         `Failed to copy file from ${sourceKey} to ${destinationKey}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new CopyError(sourceKey, destinationKey, error as Error);
     }
@@ -537,8 +506,7 @@ export class S3StorageProvider extends StorageProvider {
     try {
       this.logger.debug(
         `Updating metadata for file: ${key} in bucket: ${targetBucket}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
 
       // S3 requires copying the object to itself to update metadata
@@ -554,15 +522,13 @@ export class S3StorageProvider extends StorageProvider {
 
       this.logger.log(
         `Successfully updated metadata for: ${key}`,
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
     } catch (error) {
       this.logger.error(
         `Failed to update metadata for: ${key}`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        S3StorageProvider.name
+        S3StorageProvider.name,
       );
       throw new MetadataError(key, error as Error);
     }

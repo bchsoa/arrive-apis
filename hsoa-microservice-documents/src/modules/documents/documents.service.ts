@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
+  BaseRepository,
   getErrorMessage,
   withMicroserviceErrorHandling,
 } from '@hsoa/hsoa-library-commons';
@@ -28,14 +29,23 @@ import {
   BrokerageTransactionClient,
   GetBrokerageTransactionResponse,
   TransactionStatus,
+  PartyType,
+  PartyClient,
+  Party,
 } from '@hsoa/hsoa-api-brokerage';
 import { EsignDocumentsService } from '../esign-documents/esign-documents.service';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
 import { DocumentStorageEntity } from '../document-storage/entities/document-storage.entity';
 import { DocumentTypesService } from '../document-types/document-types.service';
 import { DocumentTemplatesService } from '../document-templates/document-templates.service';
-import { BaseRepository } from '@hsoa/hsoa-library-commons';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import {
+  EmailClient,
+  EmailRecipientModel,
+  EmailTemplate,
+  SendEmailResponse,
+} from '@hsoa/hsoa-api-messaging';
+import { UserClient, GetUserResponse } from '@hsoa/hsoa-api-auth';
 
 @Injectable()
 export class DocumentsService {
@@ -51,6 +61,9 @@ export class DocumentsService {
     private readonly esignDocumentsService: EsignDocumentsService,
     private readonly documentStorageService: DocumentStorageService,
     private readonly dataSource: DataSource,
+    private readonly emailClient: EmailClient,
+    private readonly partyClient: PartyClient,
+    private readonly userClient: UserClient,
   ) {
     this.documentsRepo = new BaseRepository(documentRepository);
   }
@@ -66,8 +79,7 @@ export class DocumentsService {
       this.logger.error(
         `Document type ${request.documentTypeId} not found`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new NotFoundException(
         `Document type ${request.documentTypeId} not found`,
@@ -82,8 +94,7 @@ export class DocumentsService {
       this.logger.error(
         `Document template ${request.documentTemplateId} not found`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new NotFoundException(
         `Document template ${request.documentTemplateId} not found`,
@@ -121,8 +132,7 @@ export class DocumentsService {
 
       this.logger.log(
         `Created Esign Document ${JSON.stringify(createEsignDocumentResponse)}`,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
     }
 
@@ -145,8 +155,7 @@ export class DocumentsService {
       this.logger.error(
         `Document with ID ${id} not found`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
@@ -163,8 +172,7 @@ export class DocumentsService {
       this.logger.error(
         `Document with ID ${id} not found`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
@@ -191,11 +199,10 @@ export class DocumentsService {
     });
   }
 
-  async completeDocument(envelopeId: string): Promise<void> {
+  async completeDocument(envelopeId: string): Promise<string | undefined> {
     this.logger.log(
-      `Starting document completion for envelope: ${envelopeId}`,
-      // eslint-disable-next-line prettier/prettier
-      DocumentsService.name
+      `[DOCUMENTS_SERVICE] - Starting document completion for envelope: ${envelopeId}`,
+      DocumentsService.name,
     );
 
     // Step 1: Find the document that is NOT already complete
@@ -213,15 +220,22 @@ export class DocumentsService {
 
     if (!document) {
       this.logger.error(
-        `Document with envelopeId ${envelopeId} not found or already complete`,
+        `[DOCUMENTS_SERVICE] - Document with envelopeId ${envelopeId} not found or already complete`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new NotFoundException(
-        `Document with envelopeId ${envelopeId} not found or already complete`,
+        `[DOCUMENTS_SERVICE] - Document with envelopeId ${envelopeId} not found or already complete`,
       );
     }
+
+    this.logger.log(
+      `[DOCUMENTS_SERVICE] - Found document wit id ${document.id} for envelopeId: ${envelopeId}`,
+    );
+
+    this.logger.log(
+      `[DOCUMENTS_SERVICE] - Transaction ID for found document with id ${document.id} is: ${document.businessTransactionId}`,
+    );
 
     // Step 2: Fetch brokerage transaction (external service call)
     const transaction: GetBrokerageTransactionResponse =
@@ -231,11 +245,13 @@ export class DocumentsService {
       );
 
     // Step 3: Check if transaction is already closed
-    if (transaction.transaction.status === TransactionStatus.CLOSED) {
+    if (
+      transaction.transaction.status === TransactionStatus.CLOSED ||
+      transaction.transaction.status === TransactionStatus.COMPLETED
+    ) {
       this.logger.log(
-        'Transaction is already closed. No document upload necessary',
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        '[DOCUMENTS_SERVICE] - Transaction is already closed or completed. No document upload necessary',
+        DocumentsService.name,
       );
       return;
     }
@@ -246,25 +262,23 @@ export class DocumentsService {
       await withMicroserviceErrorHandling<void>(
         () =>
           this.transactionClient.update(transaction.transaction.id, {
-            status: TransactionStatus.CLOSED,
+            status: TransactionStatus.COMPLETED,
           }),
-        `Failed to update brokerage transaction ${transaction.transaction.id}`,
+        `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction ${transaction.transaction.id}`,
       );
       this.logger.log(
-        'Updated Brokerage Transaction status to CLOSED',
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        '[DOCUMENTS_SERVICE] - Updated Brokerage Transaction status to COMPLETED',
+        DocumentsService.name,
       );
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error);
       this.logger.error(
-        `Failed to update brokerage transaction status: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction status: ${errorMessage}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new Error(
-        `Failed to update brokerage transaction: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction: ${errorMessage}`,
       );
     }
 
@@ -276,17 +290,15 @@ export class DocumentsService {
         envelopeId: envelopeId,
       });
       this.logger.log(
-        `Downloaded document from DocuSign: ${downloadResponse.fileName}`,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        `[DOCUMENTS_SERVICE] - Downloaded document from DocuSign: ${downloadResponse.fileName}`,
+        DocumentsService.name,
       );
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error);
       this.logger.error(
-        `Failed to download document from DocuSign: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Failed to download document from DocuSign: ${errorMessage}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       // Critical failure - need to compensate by reverting brokerage status
       try {
@@ -295,24 +307,22 @@ export class DocumentsService {
             this.transactionClient.update(transaction.transaction.id, {
               status: transaction.transaction.status, // Revert to original status
             }),
-          `Failed to revert brokerage transaction ${transaction.transaction.id}`,
+          `[DOCUMENTS_SERVICE] - Failed to revert brokerage transaction ${transaction.transaction.id}`,
         );
         this.logger.log(
-          'Reverted brokerage transaction status',
-          // eslint-disable-next-line prettier/prettier
-          DocumentsService.name
+          '[DOCUMENTS_SERVICE] - Reverted brokerage transaction status',
+          DocumentsService.name,
         );
       } catch (revertError: unknown) {
         const revertErrorMessage = getErrorMessage(revertError);
         this.logger.error(
-          `Failed to revert brokerage transaction status: ${revertErrorMessage}`,
+          `[DOCUMENTS_SERVICE] - Failed to revert brokerage transaction status: ${revertErrorMessage}`,
           undefined,
-          // eslint-disable-next-line prettier/prettier
-          DocumentsService.name
+          DocumentsService.name,
         );
       }
       throw new Error(
-        `Failed to download document from DocuSign: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Failed to download document from DocuSign: ${errorMessage}`,
       );
     }
 
@@ -332,19 +342,19 @@ export class DocumentsService {
         size: uploadResponse.size,
       };
       this.logger.log(
-        `Document uploaded to S3 ${JSON.stringify(loggedUploadResponse)}`,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        `[DOCUMENTS_SERVICE] - Document uploaded to S3 ${JSON.stringify(loggedUploadResponse)}`,
+        DocumentsService.name,
       );
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error);
       this.logger.error(
-        `Failed to upload to S3: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Failed to upload to S3: ${errorMessage}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
-      throw new Error(`Failed to upload document to S3: ${errorMessage}`);
+      throw new Error(
+        `[DOCUMENTS_SERVICE] - Failed to upload document to S3: ${errorMessage}`,
+      );
     }
 
     // Step 7: Create document storage record and update document status (TRANSACTIONAL)
@@ -355,9 +365,8 @@ export class DocumentsService {
 
     try {
       this.logger.log(
-        'Starting database transaction for document storage',
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        '[DOCUMENTS_SERVICE] - Starting database transaction for document storage',
+        DocumentsService.name,
       );
 
       // Create document storage record within transaction
@@ -388,37 +397,197 @@ export class DocumentsService {
       // Commit transaction
       await queryRunner.commitTransaction();
       this.logger.log(
-        'Database transaction committed successfully',
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        '[DOCUMENTS_SERVICE] - Database transaction committed successfully',
+        DocumentsService.name,
       );
       this.logger.log(
-        `Document completion successful for envelope: ${envelopeId}`,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        `[DOCUMENTS_SERVICE] - Document completion successful for envelope: ${envelopeId}`,
+        DocumentsService.name,
       );
     } catch (error: unknown) {
       // Rollback transaction on error
       await queryRunner.rollbackTransaction();
       const errorMessage = getErrorMessage(error);
       this.logger.error(
-        `Database transaction failed, rolled back: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Database transaction failed, rolled back: ${errorMessage}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       this.logger.error(
-        `CRITICAL: Document uploaded to S3 but DB record creation failed. Manual cleanup may be needed for S3 key: ${uploadResponse.key}`,
+        `[DOCUMENTS_SERVICE] - CRITICAL: Document uploaded to S3 but DB record creation failed. Manual cleanup may be needed for S3 key: ${uploadResponse.key}`,
         undefined,
-        // eslint-disable-next-line prettier/prettier
-        DocumentsService.name
+        DocumentsService.name,
       );
       throw new Error(
-        `Failed to create document storage record: ${errorMessage}`,
+        `[DOCUMENTS_SERVICE] - Failed to create document storage record: ${errorMessage}`,
       );
     } finally {
       // Release query runner
       await queryRunner.release();
+    }
+
+    // Step 8: Send courtesy notification emails (non-transactional)
+    this.sendCompletedBAANotificationEmails(transaction.transaction.id).catch(
+      (error) => {
+        this.logger.error(
+          `[DOCUMENTS_SERVICE] - Failed to send BAA notification emails: ${getErrorMessage(error)}`,
+          error instanceof Error ? error.stack : undefined,
+          DocumentsService.name,
+        );
+      },
+    );
+  }
+
+  private async sendCompletedBAANotificationEmails(
+    transactionId: string,
+  ): Promise<void> {
+    this.logger.log(
+      `[DOCUMENTS_SERVICE] - Getting parties for transaction Id ${transactionId}`,
+      DocumentsService.name,
+    );
+
+    const buyerAgentUsers: Array<GetUserResponse> = [];
+    const partiesResponse =
+      await this.partyClient.findByTransactionId(transactionId);
+    const buyerAgentParties = partiesResponse.parties.filter(
+      (p) => p.partyType === PartyType.BUYER_AGENT,
+    );
+    const primaryBuyerParty = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+    const buyerParties = partiesResponse.parties.filter(
+      (p) =>
+        p.partyType === PartyType.BUYER || p.partyType === PartyType.COBUYER,
+    );
+
+    /* These error checks are insurance against unlikely bad data. */
+    if (buyerAgentParties.length === 0) {
+      this.logger.warn(
+        `[DOCUMENTS_SERVICE] - No buyer agent parties found for transaction Id ${transactionId}`,
+        DocumentsService.name,
+      );
+    }
+    if (!primaryBuyerParty || primaryBuyerParty === undefined) {
+      this.logger.warn(
+        `[DOCUMENTS_SERVICE] - No primary buyer party found for transaction Id ${transactionId}`,
+        DocumentsService.name,
+      );
+      return;
+    }
+    const primaryBuyerUser =
+      await withMicroserviceErrorHandling<GetUserResponse>(
+        () => this.userClient.findOne(primaryBuyerParty.userId!),
+        `[DOCUMENTS_SERVICE] - User with ID ${primaryBuyerParty.userId} not found`,
+      );
+
+    for (const buyerAgentParty of buyerAgentParties) {
+      const buyerAgentUserId = buyerAgentParty.userId;
+      buyerAgentUsers.push(
+        await withMicroserviceErrorHandling<GetUserResponse>(
+          () => this.userClient.findOne(buyerAgentUserId!),
+          `[DOCUMENTS_SERVICE] - User with ID ${buyerAgentUserId} not found`,
+        ),
+      );
+    }
+
+    //Send to all buyers individually
+    if (buyerAgentUsers[0]) {
+      for (const buyerParty of buyerParties) {
+        this.sendCompletedBAABuyerNotificationEmail(
+          buyerParty,
+          buyerAgentUsers[0],
+        ).catch((error) => {
+          this.logger.error(
+            `[DOCUMENTS_SERVICE] - Failed to send BAA notification email to ${buyerParty.id}: ${getErrorMessage(error)}`,
+            error instanceof Error ? error.stack : undefined,
+            DocumentsService.name,
+          );
+        });
+      }
+    }
+
+    // Send to buyer agent(s)
+    for (const buyerAgentUser of buyerAgentUsers) {
+      if (buyerAgentUser.user.email) {
+        const recipientBuyerAgent: EmailRecipientModel = {
+          firstName: buyerAgentUser.user.firstName || '',
+          lastName: buyerAgentUser.user.lastName || '',
+          emailAddress: buyerAgentUser.user.email || '',
+        };
+
+        try {
+          const res: SendEmailResponse =
+            await this.emailClient.sendEmailTemplate({
+              recipient: recipientBuyerAgent,
+              template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
+              data: {
+                buyerFirstName: primaryBuyerUser.user.firstName ?? '',
+                buyerLastName: primaryBuyerUser.user.lastName ?? '',
+              },
+            });
+          this.logger.log(
+            `[DOCUMENTS_SERVICE] -  sent successfully to buyer agent! Response: ${JSON.stringify(res)}`,
+            DocumentsService.name,
+          );
+        } catch (error) {
+          //Warning only - email failure shouldn't block document completion
+          this.logger.warn(
+            `[DOCUMENTS_SERVICE] -  Failed to send email to buyer agent: ${error instanceof Error ? error.message : String(error)}`,
+            DocumentsService.name,
+          );
+        }
+      }
+    }
+  }
+
+  private async sendCompletedBAABuyerNotificationEmail(
+    buyerParty: Party,
+    primaryBuyerAgent: GetUserResponse,
+  ): Promise<void> {
+    const buyerUserId = buyerParty.userId;
+    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(buyerUserId!),
+      `[DOCUMENTS_SERVICE] - User with ID ${buyerUserId} not found`,
+    );
+
+    const recipientBuyer: EmailRecipientModel = {
+      firstName: buyerUser.user.firstName || '',
+      lastName: buyerUser.user.lastName || '',
+      emailAddress: buyerUser.user.email,
+      partyId: buyerParty.id || '',
+    };
+
+    if (primaryBuyerAgent.user.email) {
+      const recipientBuyerAgent: EmailRecipientModel = {
+        firstName: primaryBuyerAgent.user.firstName || '',
+        lastName: primaryBuyerAgent.user.lastName || '',
+        emailAddress: primaryBuyerAgent.user.email,
+      };
+      try {
+        const res: SendEmailResponse = await this.emailClient.sendEmailTemplate(
+          {
+            recipient: recipientBuyer,
+            sender: recipientBuyerAgent,
+            template: EmailTemplate.BAA_COMPLETED_BUYER_EMAIL,
+            data: {
+              agentFirstName: primaryBuyerAgent.user.firstName || '',
+              agentLastName: primaryBuyerAgent.user.lastName || '',
+              agentPhoneNumber: primaryBuyerAgent.user.phone || '',
+              agentEmail: primaryBuyerAgent.user.email || '',
+            },
+          },
+        );
+        this.logger.log(
+          `[DOCUMENTS_SERVICE] -  sent to ${recipientBuyer.emailAddress} successfully! Response: ${JSON.stringify(res)}`,
+          DocumentsService.name,
+        );
+      } catch (error) {
+        this.logger.error(
+          `[DOCUMENTS_SERVICE] -  Failed to send email to ${recipientBuyer.emailAddress} : ${error instanceof Error ? error.message : String(error)}`,
+          error instanceof Error ? error.stack : String(error),
+          DocumentsService.name,
+        );
+      }
     }
   }
 }

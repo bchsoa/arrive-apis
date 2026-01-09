@@ -17,14 +17,12 @@ export class WebhooksController {
   ): Promise<void> {
     this.logger.log(
       `Processing DocuSign webhook: ${request.event}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhooksController.name
+      WebhooksController.name,
     );
     await this.webhooksService.processDocusignWebhook(request);
     this.logger.log(
       `Successfully processed webhook: ${request.event}`,
-      // eslint-disable-next-line prettier/prettier
-      WebhooksController.name
+      WebhooksController.name,
     );
   }
 }

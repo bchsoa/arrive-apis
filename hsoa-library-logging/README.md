@@ -80,8 +80,7 @@ export class UserService {
   async createUser(userData: any) {
     this.logger.log(
       `Creating user ${userData}`,
-      // eslint-disable-next-line prettier/prettier
-      UserService.name
+      UserService.name,
     );
     
     try {
@@ -91,8 +90,7 @@ export class UserService {
       this.logger.error(
         `Failed to create user ${userData}`, 
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        UserService.name
+        UserService.name,
       );
       throw error;
     }
@@ -476,32 +474,28 @@ export class ExampleService {
   async performOperation(data: any) {
     this.logger.log(
       'Starting operation',
-      // eslint-disable-next-line prettier/prettier
-      ExampleService.name
+      ExampleService.name,
     );
     
     try {
       // Your business logic
       this.logger.debug(
         'Processing data',
-        // eslint-disable-next-line prettier/prettier
-        ExampleService.name
+        ExampleService.name,
       );
       
       const result = await this.doSomething(data);
       
       this.logger.log(
         'Operation completed successfully',
-        // eslint-disable-next-line prettier/prettier
-        ExampleService.name
+        ExampleService.name,
       );
       return result;
     } catch (error) {
       this.logger.error(
         'Operation failed',
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        ExampleService.name
+        ExampleService.name,
       );
       throw error;
     }
@@ -589,16 +583,14 @@ export class AgreementController {
   async create(@Body() createDto: CreateAgreementDto) {
     this.logger.log(
       'Creating agreement',
-      // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
     
     const result = await this.agreementService.create(createDto);
     
     this.logger.log(
       `Agreement created: ${result.id}`,
-      // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
     
     return result;
@@ -638,8 +630,7 @@ export class ConfigValidator implements OnModuleInit {
     if (!process.env.REQUIRED_CONFIG) {
       this.logger.warn(
         'Missing required configuration',
-        // eslint-disable-next-line prettier/prettier
-        ConfigValidator.name
+        ConfigValidator.name,
       );
     }
   }
@@ -651,8 +642,7 @@ export class ConfigValidator implements OnModuleInit {
 ```typescript
 this.logger.log(
   'User login attempt',
-  // eslint-disable-next-line prettier/prettier
-  AuthService.name
+  AuthService.name,
 );
 // Metadata is automatically added by middleware (correlationId, etc.)
 ```
@@ -666,8 +656,7 @@ try {
   this.logger.error(
     `Operation failed: ${error instanceof Error ? error.message : String(error)}`,
     error instanceof Error ? error.stack : String(error),
-    // eslint-disable-next-line prettier/prettier
-    MyService.name
+    MyService.name,
   );
   throw error;
 }
@@ -688,15 +677,13 @@ export class PaymentService {
       // Payment processing logic
       this.logger.log(
         `Payment processed: ${ transactionId: paymentData.id }`,
-        // eslint-disable-next-line prettier/prettier
-        PaymentService.name
+        PaymentService.name,
       );
     } catch (error) {
       this.logger.error(
         `Payment processing failed: ${ transactionId: paymentData.id }`,
         error instanceof Error ? error.stack : String(error),
-        // eslint-disable-next-line prettier/prettier
-        PaymentService.name
+        PaymentService.name,
       );
       throw error;
     }
