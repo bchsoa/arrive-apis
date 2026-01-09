@@ -391,7 +391,7 @@ export class AgreementService {
       emailAddress: agreement.agent.email,
     };
 
-    const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
+    const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
     this.logger.log(
       `[SendLink] Buyer app URL: ${buyerAppUrl}`,
       AgreementService.name,
@@ -521,7 +521,7 @@ export class AgreementService {
         `buyerId:${buyerParty.userId}+transactionId:${transactionId}`,
       );
 
-      const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
+      const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
       this.logger.log(
         `[SendLinks] Buyer ${buyerUser.user.firstName} ${buyerUser.user.lastName} app URL: ${buyerAppUrl}`,
         AgreementService.name,
@@ -1615,7 +1615,7 @@ export class AgreementService {
     const allBuyersSubmitted =
       Object.keys(updatedPhmSurvey).length >= buyers.length;
     const isTransactionComplete =
-      allBuyersSubmitted && transaction.status === TransactionStatus.COMPLETED;
+      allBuyersSubmitted && transaction.status === TransactionStatus.COMPLETE;
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Buyers submitted: ${Object.keys(updatedPhmSurvey).length}/${buyers.length}, Transaction status: ${transaction.status}, Will send to PHM: ${isTransactionComplete}`,
@@ -1628,7 +1628,7 @@ export class AgreementService {
           mortgageAddendum,
           phmSurvey: updatedPhmSurvey,
           status: allBuyersSubmitted
-            ? TransactionStatus.COMPLETED
+            ? TransactionStatus.COMPLETE
             : transaction.status || undefined,
         }),
       `Failed to update transaction ${transactionId}`,

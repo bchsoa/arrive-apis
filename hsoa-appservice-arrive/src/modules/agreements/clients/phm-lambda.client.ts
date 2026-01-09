@@ -27,7 +27,7 @@ export class PhmLambdaClient {
   async sendMortgageQuestionnaire(payloadData: PhmPayloadData): Promise<void> {
     try {
       this.logger.log(
-        `[SendToPhmLambda] Calling PHM Lambda for transaction ${transactionId} at ${this.lambdaUrl}`,
+        `[SendToPhmLambda] Calling PHM Lambda for transaction ${payloadData.transactionId} at ${this.lambdaUrl}`,
         PhmLambdaClient.name,
       );
 
@@ -40,7 +40,7 @@ export class PhmLambdaClient {
       const payload = this.buildPhmPayload(payloadData);
 
       this.logger.log(
-        `[SendToPhmLambda] Payload: ${JSON.stringify(phmSurveyData)}`,
+        `[SendToPhmLambda] Payload: ${JSON.stringify(payload)}`,
         PhmLambdaClient.name,
       );
       this.logger.log(
