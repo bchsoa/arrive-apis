@@ -12,6 +12,7 @@ import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import {
   BrokerageTransactionClient,
   PartyClient,
+  AgentClient,
   PartyType,
   TransactionStatus,
   BrokerageTransaction,
@@ -184,6 +185,12 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: PartyClient,
           useValue: mockPartyClient,
+        },
+        {
+          provide: AgentClient,
+          useValue: {
+            findByUserId: jest.fn(),
+          },
         },
         {
           provide: UserClient,
