@@ -1615,7 +1615,7 @@ export class AgreementService {
     const allBuyersSubmitted =
       Object.keys(updatedPhmSurvey).length >= buyers.length;
     const isTransactionComplete =
-      allBuyersSubmitted && transaction.status === TransactionStatus.COMPLETE;
+      allBuyersSubmitted && transaction.status === TransactionStatus.COMPLETED;
 
     this.logger.log(
       `[SubmitMortgageQuestionnaire] Buyers submitted: ${Object.keys(updatedPhmSurvey).length}/${buyers.length}, Transaction status: ${transaction.status}, Will send to PHM: ${isTransactionComplete}`,
@@ -1628,7 +1628,7 @@ export class AgreementService {
           mortgageAddendum,
           phmSurvey: updatedPhmSurvey,
           status: allBuyersSubmitted
-            ? TransactionStatus.COMPLETE
+            ? TransactionStatus.COMPLETED
             : transaction.status || undefined,
         }),
       `Failed to update transaction ${transactionId}`,
