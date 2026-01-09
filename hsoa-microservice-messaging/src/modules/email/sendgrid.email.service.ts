@@ -10,7 +10,7 @@ import {
   EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
-import { SendGridAttachment } from '../../models/send-grid-attachment.model';
+import { SendGridAttachment } from 'src/models/send-grid-attachment.model';
 import { SendGridTemplateParameters } from 'src/models/send-grid-template-parameters.model';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
@@ -183,7 +183,7 @@ export class SendgridEmailService {
       asm: {
         groupId: sendGridTemplateParameters.sendGridAsmGroupId ?? 0,
         groupsToDisplay:
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay ?? 0,
+          sendGridTemplateParameters.sendGridAsmGroupsToDisplay ?? [],
       },
     };
 
@@ -216,23 +216,27 @@ export class SendgridEmailService {
   getSendGridTemplateParameters(
     template: EmailTemplate,
   ): SendGridTemplateParameters {
-    const sendGridTemplateParameters = new SendGridTemplateParameters('');
+    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridTemplateParameters = new SendGridTemplateParameters();
     switch (template) {
       case EmailTemplate.BUYER_ARRIVE_APP_LINK:
         sendGridTemplateParameters.sendGridTemplateId =
-          this.configService.getSendGridConfig('arrive').baaEmailTemplateId;
+          sendGridConfig.baaEmailTemplateId;
         sendGridTemplateParameters.sendGridCategories = [
           'Buyer',
           'ArriveAppLink',
         ];
-        sendGridTemplateParameters.sendGridAsmGroupId = 29577;
-        sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [29577];
+        sendGridTemplateParameters.sendGridAsmGroupId =
+          sendGridConfig.arriveUnsubscribeGroupId as number | undefined;
+        if (sendGridTemplateParameters.sendGridAsmGroupId !== undefined) {
+          sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
+            sendGridTemplateParameters.sendGridAsmGroupId,
+          ];
+        }
         break;
       case EmailTemplate.BAA_COMPLETED_AGENT_EMAIL:
         sendGridTemplateParameters.sendGridTemplateId =
-          this.configService.getSendGridConfig(
-            'arrive',
-          ).baaCompletedAgentEmailTemplateId;
+          sendGridConfig.baaCompletedAgentEmailTemplateId;
         sendGridTemplateParameters.sendGridCategories = [
           'Buyer',
           'BAACompletedAgentEmail',
@@ -240,15 +244,18 @@ export class SendgridEmailService {
         break;
       case EmailTemplate.BAA_COMPLETED_BUYER_EMAIL:
         sendGridTemplateParameters.sendGridTemplateId =
-          this.configService.getSendGridConfig(
-            'arrive',
-          ).baaCompletedBuyerEmailTemplateId;
+          sendGridConfig.baaCompletedBuyerEmailTemplateId;
         sendGridTemplateParameters.sendGridCategories = [
           'Buyer',
           'BAACompletedBuyerEmail',
         ];
-        sendGridTemplateParameters.sendGridAsmGroupId = 29577;
-        sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [29577];
+        sendGridTemplateParameters.sendGridAsmGroupId =
+          sendGridConfig.arriveUnsubscribeGroupId as number | undefined;
+        if (sendGridTemplateParameters.sendGridAsmGroupId !== undefined) {
+          sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
+            sendGridTemplateParameters.sendGridAsmGroupId,
+          ];
+        }
         break;
       default:
         throw new BadRequestException(`Unsupported message type: ${template}`);
