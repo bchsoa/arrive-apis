@@ -798,6 +798,7 @@ jobs:
             --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_BAA_EMAIL_TEMPLATE_ID.key="arrive/dev/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_FIRSTNAME.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_LASTNAME.key="arrive/dev/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID.key="arrive/dev/sendgrid" \
