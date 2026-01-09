@@ -1604,10 +1604,13 @@ export class AgreementService {
     );
 
     const decoded = unhash(hash);
+    this.logger.log(
+      `[SubmitMortgageQuestionnaire] Decoded hash: "${decoded}" (length: ${decoded.length})`,
+    );
     const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
 
     this.logger.log(
-      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
+      `[SubmitMortgageQuestionnaire] Extracted buyerId: "${buyerId}" (length: ${buyerId.length}), transactionId: "${transactionId}" (length: ${transactionId.length})`,
     );
     const transactionResponse =
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
@@ -1736,171 +1739,25 @@ export class AgreementService {
     phmSurveyData: Record<string, any>,
   ): Promise<void> {
     try {
-      this.logger.log(
-        `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
+      const { agentEmail, agentUser } = await this.fetchAgentInfo(
+        transaction,
+      );
+      const buyerUsers = await this.fetchBuyerProfiles(buyers);
+      const agreements = await this.fetchTransactionAgreements(transaction);
+      const executionDates = await this.fetchRecipientExecutionDates(
+        transaction.envelopeId,
+        buyers,
       );
 
-      let agentEmail = '';
-      let agentUserId = '';
-
-      if (transaction.envelopeId) {
-        try {
-          this.logger.log(
-            `[SendToPhmLambda] Fetching DocuSign recipients to get agent info from envelope ${transaction.envelopeId}`,
-          );
-          const envelopeStatus = await this.docusignService.getEnvelopeStatus(
-            transaction.envelopeId,
-          );
-          const recipients = envelopeStatus.recipients?.signers || [];
-
-          const agentRecipient = recipients.find((r: any) =>
-            r.clientUserId?.startsWith('agent-'),
-          );
-
-          if (agentRecipient) {
-            agentEmail = agentRecipient.email || '';
-            agentUserId =
-              agentRecipient.clientUserId?.replace('agent-', '') || '';
-            this.logger.log(
-              `[SendToPhmLambda] Found agent email from DocuSign: ${agentEmail}, userId: ${agentUserId}`,
-            );
-          }
-        } catch (error) {
-          this.logger.warn(
-            `[SendToPhmLambda] Failed to fetch agent from DocuSign envelope: ${error}`,
-          );
-        }
-      }
-
-      if (!agentEmail || !agentUserId) {
-        this.logger.log(
-          `[SendToPhmLambda] Agent not found in DocuSign, fetching from parties...`,
-        );
-        const partiesResponse =
-          await withMicroserviceErrorHandling<GetPartiesResponse>(
-            () => this.partyClient.findByTransactionId(transaction.id),
-            `Failed to retrieve parties for transaction ${transaction.id}`,
-          );
-
-        const agentParty = partiesResponse.parties.find(
-          (p) => p.partyType === PartyType.BUYER_AGENT,
-        );
-
-        if (agentParty?.userId) {
-          agentUserId = agentParty.userId;
-          this.logger.log(
-            `[SendToPhmLambda] Found agent party with userId: ${agentUserId}`,
-          );
-        }
-      }
-
-      if (!agentUserId) {
-        this.logger.error(
-          `[SendToPhmLambda] Could not determine agent userId for transaction ${transaction.id}`,
-        );
-        throw new Error('Agent email is required for PHM Lambda submission');
-      }
-
-      const agentUserResponse = await withMicroserviceErrorHandling(
-        () => this.userClient.findOne(agentUserId),
-        `Failed to fetch agent user profile ${agentUserId}`,
+      const payloadData = this.buildPhmPayloadData(
+        transaction,
+        { agentEmail, agentUser },
+        buyers,
+        buyerUsers,
+        executionDates,
+        agreements,
+        phmSurveyData,
       );
-      const agentUser = agentUserResponse.user;
-
-      this.logger.log(
-        `[SendToPhmLambda] Fetching buyer user profiles for ${buyers.length} buyers`,
-      );
-
-      const buyerUsers = await Promise.all(
-        buyers.map(async (buyer) => {
-          if (!buyer.userId) {
-            throw new Error(`Buyer ${buyer.id} has no userId assigned`);
-          }
-          const userResponse = await withMicroserviceErrorHandling(
-            () => this.userClient.findOne(buyer.userId!),
-            `Failed to fetch buyer user profile ${buyer.userId}`,
-          );
-          return userResponse.user;
-        }),
-      );
-
-      this.logger.log(
-        `[SendToPhmLambda] Fetching transaction agreements for transaction ${transaction.id}`,
-      );
-      const transactionWithAgreements =
-        await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
-          () => this.transactionClient.findOne(transaction.id),
-          `Failed to fetch transaction agreements ${transaction.id}`,
-        );
-
-      const agreements =
-        transactionWithAgreements.transaction.brokerageTransactionAgreements ||
-        [];
-      const primaryAgreement = agreements.length > 0 ? agreements[0] : null;
-
-      let recipientExecutionDates: Map<string, string | null> = new Map();
-      if (transaction.envelopeId) {
-        try {
-          this.logger.log(
-            `[SendToPhmLambda] Fetching DocuSign recipients for envelope ${transaction.envelopeId}`,
-          );
-          const envelopeStatus = await this.docusignService.getEnvelopeStatus(
-            transaction.envelopeId,
-          );
-          const recipients = envelopeStatus.recipients?.signers || [];
-
-          buyers.forEach((buyer) => {
-            if (buyer.userId) {
-              const clientUserId = `buyer-${buyer.userId}`;
-              const recipient = recipients.find(
-                (r: any) => r.clientUserId === clientUserId,
-              );
-              recipientExecutionDates.set(
-                buyer.userId,
-                recipient?.signedDateTime || null,
-              );
-            }
-          });
-        } catch (error) {
-          this.logger.warn(
-            `[SendToPhmLambda] Failed to fetch DocuSign recipients, execution dates will be null: ${error}`,
-          );
-        }
-      }
-
-      const payloadData: PhmPayloadData = {
-        transactionId: transaction.id,
-        envelopeId: transaction.envelopeId || '',
-        agentId: transaction.buyerAgentId || '',
-        agentEmail: agentEmail,
-        agentFirstName: agentUser.firstName || null,
-        agentLastName: agentUser.lastName || null,
-        agentPhone: agentUser.phone || null,
-        agentCommissionPercentage: null,
-        contractStartDate: primaryAgreement?.startDate || null,
-        contractEndDate: primaryAgreement?.endDate || null,
-        contractSignedDate:
-          primaryAgreement?.signedAt || transaction.contractDate || null,
-        buyers: buyers.map((buyer, index) => {
-          const buyerUser = buyerUsers[index];
-          const buyerSurvey = phmSurveyData[buyer.userId || ''];
-          const buyerUserId = buyer.userId || '';
-          return {
-            buyerId: buyer.id,
-            firstName: buyerUser.firstName || null,
-            lastName: buyerUser.lastName || null,
-            email: buyerUser.email || null,
-            phone: buyerUser.phone || null,
-            address1: buyerUser.profile?.address1 || null,
-            address2: buyerUser.profile?.address2 || null,
-            city: buyerUser.profile?.city || null,
-            state: buyerUser.profile?.state || null,
-            postalCode: buyerUser.profile?.postalCode || null,
-            executionDate: recipientExecutionDates.get(buyerUserId) || null,
-            phmSurvey: buyerSurvey,
-          };
-        }),
-      };
 
       await withMicroserviceErrorHandling(
         () => this.phmLambdaClient.sendMortgageQuestionnaire(payloadData),
@@ -1912,5 +1769,219 @@ export class AgreementService {
       );
       throw error;
     }
+  }
+
+  private async fetchAgentInfo(transaction: BrokerageTransaction): Promise<{
+    agentEmail: string;
+    agentUser: User;
+  }> {
+    this.logger.log(
+      `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
+    );
+
+    let agentEmail = '';
+    let agentUserId = '';
+
+    if (transaction.envelopeId) {
+      this.logger.log(
+        `[SendToPhmLambda] Fetching DocuSign recipients to get agent info from envelope ${transaction.envelopeId}`,
+      );
+      const envelopeStatus = await this.docusignService.getEnvelopeStatus(
+        transaction.envelopeId,
+      );
+      const recipients = envelopeStatus.recipients?.signers || [];
+
+      const agentRecipient = recipients.find((r: any) =>
+        r.clientUserId?.startsWith('agent-'),
+      );
+
+      if (agentRecipient) {
+        agentEmail = agentRecipient.email || '';
+        agentUserId =
+          agentRecipient.clientUserId?.replace('agent-', '') || '';
+        this.logger.log(
+          `[SendToPhmLambda] Found agent email from DocuSign: ${agentEmail}, userId: ${agentUserId}`,
+        );
+      }
+    }
+
+    if (!agentEmail || !agentUserId) {
+      this.logger.log(
+        `[SendToPhmLambda] Agent not found in DocuSign, fetching from parties...`,
+      );
+      const partiesResponse =
+        await withMicroserviceErrorHandling<GetPartiesResponse>(
+          () => this.partyClient.findByTransactionId(transaction.id),
+          `Failed to retrieve parties for transaction ${transaction.id}`,
+        );
+
+      const agentParty = partiesResponse.parties.find(
+        (p) => p.partyType === PartyType.BUYER_AGENT,
+      );
+
+      if (agentParty?.userId) {
+        agentUserId = agentParty.userId;
+        this.logger.log(
+          `[SendToPhmLambda] Found agent party with userId: ${agentUserId}`,
+        );
+      }
+    }
+
+    if (!agentUserId) {
+      this.logger.error(
+        `[SendToPhmLambda] Could not determine agent userId for transaction ${transaction.id}`,
+      );
+      throw new Error('Agent email is required for PHM Lambda submission');
+    }
+
+    const agentUserResponse = await withMicroserviceErrorHandling(
+      () => this.userClient.findOne(agentUserId),
+      `Failed to fetch agent user profile ${agentUserId}`,
+    );
+
+    const agentUser = agentUserResponse.user;
+    
+    if (!agentEmail && agentUser.email) {
+      agentEmail = agentUser.email;
+      this.logger.log(
+        `[SendToPhmLambda] Using agent email from user profile: ${agentEmail}`,
+      );
+    }
+
+    return {
+      agentEmail,
+      agentUser,
+    };
+  }
+
+  private async fetchBuyerProfiles(buyers: Party[]): Promise<User[]> {
+    this.logger.log(
+      `[SendToPhmLambda] Fetching buyer user profiles for ${buyers.length} buyers`,
+    );
+
+    return Promise.all(
+      buyers.map(async (buyer) => {
+        if (!buyer.userId) {
+          throw new Error(`Buyer ${buyer.id} has no userId assigned`);
+        }
+        const userResponse = await withMicroserviceErrorHandling(
+          () => this.userClient.findOne(buyer.userId!),
+          `Failed to fetch buyer user profile ${buyer.userId}`,
+        );
+        return userResponse.user;
+      }),
+    );
+  }
+
+  private async fetchTransactionAgreements(
+    transaction: BrokerageTransaction,
+  ): Promise<any[]> {
+    this.logger.log(
+      `[SendToPhmLambda] Fetching transaction agreements for transaction ${transaction.id}`,
+    );
+
+    const transactionWithAgreements =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(transaction.id),
+        `Failed to fetch transaction agreements ${transaction.id}`,
+      );
+
+    return (
+      transactionWithAgreements.transaction.brokerageTransactionAgreements || []
+    );
+  }
+
+  private async fetchRecipientExecutionDates(
+    envelopeId: string | undefined | null,
+    buyers: Party[],
+  ): Promise<Map<string, string | null>> {
+    const executionDates: Map<string, string | null> = new Map();
+
+    if (!envelopeId) {
+      return executionDates;
+    }
+
+    this.logger.log(
+      `[SendToPhmLambda] Fetching DocuSign recipients for envelope ${envelopeId}`,
+    );
+
+    const envelopeStatus =
+      await this.docusignService.getEnvelopeStatus(envelopeId);
+    const recipients = envelopeStatus.recipients?.signers || [];
+
+    buyers.forEach((buyer) => {
+      if (buyer.userId) {
+        const clientUserId = `buyer-${buyer.userId}`;
+        const recipient = recipients.find(
+          (r: any) => r.clientUserId === clientUserId,
+        );
+        executionDates.set(
+          buyer.userId,
+          recipient?.signedDateTime || null,
+        );
+      }
+    });
+
+    return executionDates;
+  }
+
+  private buildPhmPayloadData(
+    transaction: BrokerageTransaction,
+    agentInfo: { agentEmail: string; agentUser: User },
+    buyers: Party[],
+    buyerUsers: User[],
+    executionDates: Map<string, string | null>,
+    agreements: any[],
+    phmSurveyData: Record<string, any>,
+  ): PhmPayloadData {
+    const primaryAgreement = agreements.length > 0 ? agreements[0] : null;
+
+    this.logger.log(
+      `[BuildPhmPayloadData] Agent info - email: "${agentInfo.agentEmail}", firstName: "${agentInfo.agentUser.firstName}", phone: "${agentInfo.agentUser.phone}"`,
+    );
+    this.logger.log(
+      `[BuildPhmPayloadData] Building payload for ${buyers.length} buyer(s) and ${buyerUsers.length} buyer user(s)`,
+    );
+    
+    buyers.forEach((buyer, index) => {
+      const buyerUser = buyerUsers[index];
+      this.logger.log(
+        `[BuildPhmPayloadData] Buyer ${index}: party.userId="${buyer.userId}", user.email="${buyerUser?.email}", user.firstName="${buyerUser?.firstName}"`,
+      );
+    });
+
+    return {
+      transactionId: transaction.id,
+      envelopeId: transaction.envelopeId || '',
+      agentId: transaction.buyerAgentId || '',
+      agentEmail: agentInfo.agentEmail,
+      agentFirstName: agentInfo.agentUser.firstName || null,
+      agentLastName: agentInfo.agentUser.lastName || null,
+      agentPhone: agentInfo.agentUser.phone || null,
+      agentCommissionPercentage: null,
+      contractStartDate: primaryAgreement?.startDate || null,
+      contractEndDate: primaryAgreement?.endDate || null,
+      contractSignedDate:
+        primaryAgreement?.signedAt || transaction.contractDate || null,
+      buyers: buyers.map((buyer, index) => {
+        const buyerUser = buyerUsers[index];
+        const buyerSurvey = phmSurveyData[buyer.userId || ''];
+        const buyerUserId = buyer.userId || '';
+        return {
+          buyerId: buyer.id,
+          firstName: buyerUser.firstName || null,
+          lastName: buyerUser.lastName || null,
+          email: buyerUser.email || null,
+          phone: buyerUser.phone || null,
+          address1: buyerUser.profile?.address1 || null,
+          address2: buyerUser.profile?.address2 || null,
+          city: buyerUser.profile?.city || null,
+          state: buyerUser.profile?.state || null,
+          postalCode: buyerUser.profile?.postalCode || null,
+          executionDate: executionDates.get(buyerUserId) || null,
+          phmSurvey: buyerSurvey,
+        };
+      }),
+    };
   }
 }

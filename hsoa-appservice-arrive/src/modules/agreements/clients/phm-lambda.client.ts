@@ -28,13 +28,26 @@ export class PhmLambdaClient {
     payloadData: PhmPayloadData,
   ): Promise<void> {
     try {
+      this.logger.log(
+        `[SendToPhmLambda] Input data - agentEmail: "${payloadData.agentEmail}", buyers count: ${payloadData.buyers.length}`,
+      );
+      
+      if (payloadData.buyers.length > 0) {
+        this.logger.log(
+          `[SendToPhmLambda] First buyer - email: "${payloadData.buyers[0].email}", firstName: "${payloadData.buyers[0].firstName}"`,
+        );
+      }
+      
       const payload = this.buildPhmPayload(payloadData);
 
       this.logger.log(
         `[SendToPhmLambda] Calling PHM Lambda for transaction ${payloadData.transactionId} at ${this.lambdaUrl}`,
       );
       this.logger.log(
-        `[SendToPhmLambda] Payload: ${JSON.stringify(payload)}`,
+        `[SendToPhmLambda] Built payload - agent_email: "${payload.agent_email}", buyer_email: "${payload.buyer_email}"`,
+      );
+      this.logger.log(
+        `[SendToPhmLambda] Full Payload: ${JSON.stringify(payload)}`,
       );
 
       const headers: Record<string, string> = {
