@@ -42,6 +42,7 @@ jobs:
       microservice-consumer: ${{ steps.changes.outputs.microservice-consumer }}
       microservice-messaging: ${{ steps.changes.outputs.microservice-messaging }}
       microservice-documents: ${{ steps.changes.outputs.microservice-documents }}
+      workflow-changed: ${{ steps.set-flag.outputs.workflow-changed }}
       any-changed: ${{ steps.set-flag.outputs.any-changed }}
       ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
     steps:
@@ -93,19 +94,27 @@ jobs:
               - 'hsoa-library-commons/**'
               - 'hsoa-library-storage/**'
               - 'deploy/charts/hsoa-microservice-documents/**'
+            workflow:
+              - '.github/workflows/deploy-sandbox.yml'
 
       - name: Set any-changed flag
         id: set-flag
         run: |
-          if [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
+          # If workflow file changed, trigger all services
+          if [[ "${{ steps.changes.outputs.workflow }}" == "true" ]]; then
+            echo "any-changed=true" >> $GITHUB_OUTPUT
+            echo "workflow-changed=true" >> $GITHUB_OUTPUT
+          elif [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
              [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
             echo "any-changed=true" >> $GITHUB_OUTPUT
+            echo "workflow-changed=false" >> $GITHUB_OUTPUT
           else
             echo "any-changed=false" >> $GITHUB_OUTPUT
+            echo "workflow-changed=false" >> $GITHUB_OUTPUT
           fi
 
   # ============================================================================
@@ -162,6 +171,7 @@ jobs:
     needs: [detect-changes, lint, test, security]
     if: |
       needs.detect-changes.outputs.appservice-arrive == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
       github.event.inputs.service == 'appservice-arrive' ||
       github.event.inputs.service == 'all'
     permissions:
@@ -262,6 +272,7 @@ jobs:
     needs: [detect-changes, lint, test, security]
     if: |
       needs.detect-changes.outputs.appservice-auth == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
       github.event.inputs.service == 'appservice-auth' ||
       github.event.inputs.service == 'all'
     permissions:
@@ -349,6 +360,7 @@ jobs:
     needs: [detect-changes, lint, test, security]
     if: |
       needs.detect-changes.outputs.microservice-brokerage == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
       github.event.inputs.service == 'microservice-brokerage' ||
       github.event.inputs.service == 'all'
     permissions:
@@ -433,6 +445,7 @@ jobs:
     needs: [detect-changes, lint, test, security]
     if: |
       needs.detect-changes.outputs.microservice-consumer == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
       github.event.inputs.service == 'microservice-consumer' ||
       github.event.inputs.service == 'all'
     permissions:
@@ -516,6 +529,7 @@ jobs:
     needs: [detect-changes, lint, test, security]
     if: |
       needs.detect-changes.outputs.microservice-messaging == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
       github.event.inputs.service == 'microservice-messaging' ||
       github.event.inputs.service == 'all'
     permissions:
@@ -599,6 +613,7 @@ jobs:
     needs: [detect-changes, lint, test, security]
     if: |
       needs.detect-changes.outputs.microservice-documents == 'true' ||
+      needs.detect-changes.outputs.workflow-changed == 'true' ||
       github.event.inputs.service == 'microservice-documents' ||
       github.event.inputs.service == 'all'
     permissions:
@@ -711,6 +726,9 @@ jobs:
     name: Deployment Summary
     runs-on: arrive-apps-linux-large
     if: always()
+    environment:
+      name: sandbox
+      url: https://api.sandbox.arrivehome.net
     needs:
       - deploy-appservice-arrive
       - deploy-appservice-auth
@@ -723,6 +741,10 @@ jobs:
         run: |
           echo "## Sandbox Deployment Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 API Endpoint" >> $GITHUB_STEP_SUMMARY
+          echo "- **Sandbox:** https://api.sandbox.arrivehome.net" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📦 Services Deployed" >> $GITHUB_STEP_SUMMARY
           echo "| Service | Namespace | Database | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-----------|----------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| appservice-arrive | arrive-apis | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY
