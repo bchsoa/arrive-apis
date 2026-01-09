@@ -20,7 +20,7 @@ export class BLD3621767930612292 implements MigrationInterface {
       `CREATE TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum" AS ENUM('PENDING', 'ACTIVE', 'UNDER_CONTRACT', 'CLOSED', 'CANCELLED', 'EXPIRED', 'COMPLETED')`,
     );
     await queryRunner.query(
-      `ALTER TABLE "brokerage_transaction_agreements" ALTER COLUMN "transaction_agreement_status" TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum" USING "transaction_agreement_status"::"text"::"brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum"`,
+      `ALTER TABLE "brokerage"."brokerage_transaction_agreements" ALTER COLUMN "transaction_agreement_status" TYPE "brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum" USING "transaction_agreement_status"::"text"::"brokerage"."brokerage_transaction_agreements_transaction_agreement_status_enum"`,
     );
     await queryRunner.query(
       `DROP TYPE "brokerage"."transaction_agreement_status_e_old"`,
@@ -32,7 +32,7 @@ export class BLD3621767930612292 implements MigrationInterface {
       `CREATE TYPE "brokerage"."brokerage_transactions_status_enum" AS ENUM('PENDING', 'ACTIVE', 'UNDER_CONTRACT', 'CLOSED', 'CANCELLED', 'EXPIRED', 'COMPLETED')`,
     );
     await queryRunner.query(
-      `ALTER TABLE "brokerage_transactions" ALTER COLUMN "status" TYPE "brokerage"."brokerage_transactions_status_enum" USING "status"::"text"::"brokerage"."brokerage_transactions_status_enum"`,
+      `ALTER TABLE "brokerage"."brokerage_transactions" ALTER COLUMN "status" TYPE "brokerage"."brokerage_transactions_status_enum" USING "status"::"text"::"brokerage"."brokerage_transactions_status_enum"`,
     );
     await queryRunner.query(
       `DROP TYPE "brokerage"."brokerage_transactions_status_enum_old"`,
