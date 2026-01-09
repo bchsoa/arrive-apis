@@ -24,20 +24,18 @@ export class PhmLambdaClient {
    * Send mortgage questionnaire data to PHM Lambda
    * @param payloadData - Complete data needed to build PHM payload
    */
-  async sendMortgageQuestionnaire(
-    payloadData: PhmPayloadData,
-  ): Promise<void> {
+  async sendMortgageQuestionnaire(payloadData: PhmPayloadData): Promise<void> {
     try {
       this.logger.log(
         `[SendToPhmLambda] Input data - agentEmail: "${payloadData.agentEmail}", buyers count: ${payloadData.buyers.length}`,
       );
-      
+
       if (payloadData.buyers.length > 0) {
         this.logger.log(
           `[SendToPhmLambda] First buyer - email: "${payloadData.buyers[0].email}", firstName: "${payloadData.buyers[0].firstName}"`,
         );
       }
-      
+
       const payload = this.buildPhmPayload(payloadData);
 
       this.logger.log(
@@ -75,14 +73,14 @@ export class PhmLambdaClient {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       const errorStack = error instanceof Error ? error.stack : undefined;
-      
-      if ((error as any).response) {
-        const axiosError = error as any;
+
+      if (error.response) {
+        const axiosError = error;
         this.logger.error(
           `[SendToPhmLambda] HTTP Error - Status: ${axiosError.response?.status}, Data: ${JSON.stringify(axiosError.response?.data)}`,
         );
       }
-      
+
       this.logger.error(
         `[SendToPhmLambda] Lambda call failed: ${errorMessage}`,
         errorStack,

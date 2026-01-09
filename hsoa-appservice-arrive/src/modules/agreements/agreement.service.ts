@@ -1739,9 +1739,7 @@ export class AgreementService {
     phmSurveyData: Record<string, any>,
   ): Promise<void> {
     try {
-      const { agentEmail, agentUser } = await this.fetchAgentInfo(
-        transaction,
-      );
+      const { agentEmail, agentUser } = await this.fetchAgentInfo(transaction);
       const buyerUsers = await this.fetchBuyerProfiles(buyers);
       const agreements = await this.fetchTransactionAgreements(transaction);
       const executionDates = await this.fetchRecipientExecutionDates(
@@ -1797,8 +1795,7 @@ export class AgreementService {
 
       if (agentRecipient) {
         agentEmail = agentRecipient.email || '';
-        agentUserId =
-          agentRecipient.clientUserId?.replace('agent-', '') || '';
+        agentUserId = agentRecipient.clientUserId?.replace('agent-', '') || '';
         this.logger.log(
           `[SendToPhmLambda] Found agent email from DocuSign: ${agentEmail}, userId: ${agentUserId}`,
         );
@@ -1840,7 +1837,7 @@ export class AgreementService {
     );
 
     const agentUser = agentUserResponse.user;
-    
+
     if (!agentEmail && agentUser.email) {
       agentEmail = agentUser.email;
       this.logger.log(
@@ -1915,10 +1912,7 @@ export class AgreementService {
         const recipient = recipients.find(
           (r: any) => r.clientUserId === clientUserId,
         );
-        executionDates.set(
-          buyer.userId,
-          recipient?.signedDateTime || null,
-        );
+        executionDates.set(buyer.userId, recipient?.signedDateTime || null);
       }
     });
 
@@ -1942,7 +1936,7 @@ export class AgreementService {
     this.logger.log(
       `[BuildPhmPayloadData] Building payload for ${buyers.length} buyer(s) and ${buyerUsers.length} buyer user(s)`,
     );
-    
+
     buyers.forEach((buyer, index) => {
       const buyerUser = buyerUsers[index];
       this.logger.log(
