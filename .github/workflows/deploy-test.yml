@@ -940,6 +940,9 @@ jobs:
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s

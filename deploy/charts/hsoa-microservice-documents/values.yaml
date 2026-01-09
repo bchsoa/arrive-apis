@@ -106,6 +106,10 @@ configMapValues:
   # Storage configuration
   STORAGE_PROVIDER: "s3"
   AWS_REGION: "us-east-1"
+  # Inter-service communication
+  BROKERAGE_SERVICE_URL: "http://brokerage.brokerage.svc.cluster.local:3100"
+  AUTH_SERVICE_URL: "http://auth.authservice.svc.cluster.local:3001"
+  MESSAGING_SERVICE_URL: "http://messaging.messaging.svc.cluster.local:3004"
   # DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD
   # are NOT set here to avoid confusion. They come from:
   #   - PR builds: workflow --set commands → ConfigMap
