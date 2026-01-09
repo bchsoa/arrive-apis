@@ -7,11 +7,18 @@ import { BrokerageTransactionAgreementEntity } from './entities/transaction-agre
 import { PartyEntity } from '../parties/entities/party.entity';
 import { AgentEntity } from '../agents/entities/agent.entity';
 import { UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  TransactionStatus,
+  TransactionAgreementStatus,
+} from '@hsoa/hsoa-api-brokerage';
 
 describe('TransactionsService', () => {
   let service: TransactionsService;
   let transactionRepository: jest.Mocked<
     Repository<BrokerageTransactionEntity>
+  >;
+  let agreementRepository: jest.Mocked<
+    Repository<BrokerageTransactionAgreementEntity>
   >;
 
   const mockQueryBuilder = {
@@ -49,6 +56,7 @@ describe('TransactionsService', () => {
           provide: getRepositoryToken(BrokerageTransactionAgreementEntity),
           useValue: {
             save: jest.fn(),
+            update: jest.fn(),
           },
         },
         {
@@ -70,6 +78,9 @@ describe('TransactionsService', () => {
     service = module.get<TransactionsService>(TransactionsService);
     transactionRepository = module.get(
       getRepositoryToken(BrokerageTransactionEntity),
+    );
+    agreementRepository = module.get(
+      getRepositoryToken(BrokerageTransactionAgreementEntity),
     );
   });
 
@@ -131,6 +142,61 @@ describe('TransactionsService', () => {
         { agentUserId },
       );
       expect(result.transactions).toHaveLength(0);
+    });
+  });
+
+  describe('update', () => {
+    const transactionId = 'tx-123';
+    const mockTransaction: Partial<BrokerageTransactionEntity> = {
+      id: transactionId,
+      title: 'Test Transaction',
+      status: TransactionStatus.ACTIVE,
+    };
+
+    beforeEach(() => {
+      transactionRepository.findOne.mockResolvedValue(
+        mockTransaction as BrokerageTransactionEntity,
+      );
+      transactionRepository.save.mockResolvedValue(
+        mockTransaction as BrokerageTransactionEntity,
+      );
+      agreementRepository.update.mockResolvedValue({ affected: 1 } as any);
+    });
+
+    it('should update agreement status to COMPLETED when transaction status becomes COMPLETED', async () => {
+      await service.update(transactionId, {
+        status: TransactionStatus.COMPLETED,
+      });
+
+      expect(transactionRepository.findOne).toHaveBeenCalledWith({
+        where: { id: transactionId },
+      });
+      expect(transactionRepository.save).toHaveBeenCalled();
+      expect(agreementRepository.update).toHaveBeenCalledWith(
+        { transaction: { id: transactionId } },
+        {
+          transactionAgreementStatus: TransactionAgreementStatus.COMPLETED,
+          signedAt: expect.any(Date),
+        },
+      );
+    });
+
+    it('should NOT update agreement status when transaction status is not COMPLETED', async () => {
+      await service.update(transactionId, {
+        status: TransactionStatus.ACTIVE,
+      });
+
+      expect(transactionRepository.save).toHaveBeenCalled();
+      expect(agreementRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('should NOT update agreement status when updating non-status fields', async () => {
+      await service.update(transactionId, {
+        title: 'New Title',
+      });
+
+      expect(transactionRepository.save).toHaveBeenCalled();
+      expect(agreementRepository.update).not.toHaveBeenCalled();
     });
   });
 });
