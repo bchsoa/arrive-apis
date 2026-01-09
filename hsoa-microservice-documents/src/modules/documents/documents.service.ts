@@ -267,7 +267,7 @@ export class DocumentsService {
         `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction ${transaction.transaction.id}`,
       );
       this.logger.log(
-        '[DOCUMENTS_SERVICE] - Updated Brokerage Transaction status to CLOSED',
+        '[DOCUMENTS_SERVICE] - Updated Brokerage Transaction status to COMPLETED',
         DocumentsService.name,
       );
     } catch (error: unknown) {
