@@ -524,7 +524,7 @@ describe('DocumentsService', () => {
         'transaction-1',
       );
       expect(mockTransactionClient.update).toHaveBeenCalledWith('trans-1', {
-        status: TransactionStatus.CLOSED,
+        status: TransactionStatus.COMPLETED,
       });
       expect(mockDocumentStorageService.getDocument).toHaveBeenCalledWith({
         documentId: 'doc-1',

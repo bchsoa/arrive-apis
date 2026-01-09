@@ -247,7 +247,7 @@ export class DocumentsService {
     // Step 3: Check if transaction is already closed
     if (
       transaction.transaction.status === TransactionStatus.CLOSED ||
-      transaction.transaction.status === TransactionStatus.COMPLETE
+      transaction.transaction.status === TransactionStatus.COMPLETED
     ) {
       this.logger.log(
         '[DOCUMENTS_SERVICE] - Transaction is already closed or completed. No document upload necessary',
@@ -262,7 +262,7 @@ export class DocumentsService {
       await withMicroserviceErrorHandling<void>(
         () =>
           this.transactionClient.update(transaction.transaction.id, {
-            status: TransactionStatus.COMPLETE,
+            status: TransactionStatus.COMPLETED,
           }),
         `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction ${transaction.transaction.id}`,
       );
