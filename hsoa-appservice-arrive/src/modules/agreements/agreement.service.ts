@@ -521,7 +521,7 @@ export class AgreementService {
         `buyerId:${buyerParty.userId}+transactionId:${transactionId}`,
       );
 
-      const buyerAppUrl = `${this.configService.getAppServiceUrl('buyer')}/#/${hashedId}`;
+      const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
       this.logger.log(
         `[SendLinks] Buyer ${buyerUser.user.firstName} ${buyerUser.user.lastName} app URL: ${buyerAppUrl}`,
         AgreementService.name,

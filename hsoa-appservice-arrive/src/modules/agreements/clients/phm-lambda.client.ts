@@ -78,7 +78,9 @@ export class PhmLambdaClient {
         error instanceof Error ? error.message : String(error);
       const errorStack = error instanceof Error ? error.stack : undefined;
 
-      const httpError = error as { response?: { status?: number; data?: unknown } };
+      const httpError = error as {
+        response?: { status?: number; data?: unknown };
+      };
       if (httpError.response) {
         this.logger.error(
           `[SendToPhmLambda] HTTP Error - Status: ${httpError.response.status}, Data: ${JSON.stringify(httpError.response.data)}`,

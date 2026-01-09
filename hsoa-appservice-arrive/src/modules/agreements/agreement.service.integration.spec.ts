@@ -113,7 +113,6 @@ describe('AgreementService Integration Tests', () => {
     } as any;
 
     mockConfigService = {
-      getAppServiceUrl: jest.fn(),
       getAppUrl: jest.fn(),
       getDocuSignConfig: jest.fn().mockReturnValue({
         integrationKey: 'test-integration-key',
