@@ -17,6 +17,7 @@ export interface PhmBuyer {
   buyer_country: string | null;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface PhmTcpa {}
 
 export interface PhmBaa {

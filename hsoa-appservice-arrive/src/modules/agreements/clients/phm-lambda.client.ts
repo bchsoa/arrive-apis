@@ -3,7 +3,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { PhmPayload, PhmPayloadData } from '../types/phm-payload.types';
+import { PhmPayloadData } from '../types/phm-payload.types';
 
 @Injectable()
 export class PhmLambdaClient {
@@ -78,10 +78,10 @@ export class PhmLambdaClient {
         error instanceof Error ? error.message : String(error);
       const errorStack = error instanceof Error ? error.stack : undefined;
 
-      if (error.response) {
-        const axiosError = error;
+      const httpError = error as { response?: { status?: number; data?: unknown } };
+      if (httpError.response) {
         this.logger.error(
-          `[SendToPhmLambda] HTTP Error - Status: ${axiosError.response?.status}, Data: ${JSON.stringify(axiosError.response?.data)}`,
+          `[SendToPhmLambda] HTTP Error - Status: ${httpError.response.status}, Data: ${JSON.stringify(httpError.response.data)}`,
         );
       }
 
