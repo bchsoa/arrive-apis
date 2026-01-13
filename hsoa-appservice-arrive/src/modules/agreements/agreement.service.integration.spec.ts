@@ -12,6 +12,7 @@ import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import {
   BrokerageTransactionClient,
   PartyClient,
+  AgentClient,
   PartyType,
   TransactionStatus,
   BrokerageTransaction,
@@ -112,7 +113,6 @@ describe('AgreementService Integration Tests', () => {
     } as any;
 
     mockConfigService = {
-      getAppServiceUrl: jest.fn(),
       getAppUrl: jest.fn(),
       getDocuSignConfig: jest.fn().mockReturnValue({
         integrationKey: 'test-integration-key',
@@ -184,6 +184,12 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: PartyClient,
           useValue: mockPartyClient,
+        },
+        {
+          provide: AgentClient,
+          useValue: {
+            findByUserId: jest.fn(),
+          },
         },
         {
           provide: UserClient,
