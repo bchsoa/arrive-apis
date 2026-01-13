@@ -472,6 +472,7 @@ describe('ConfigService', () => {
       process.env.SENDGRID_SENDER_EMAIL = 'sender@example.com';
       process.env.SENDGRID_SENDER_FIRSTNAME = 'John';
       process.env.SENDGRID_SENDER_LASTNAME = 'Doe';
+      process.env.SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID = '29577';
       process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID =
         'd-2e1f4226368846ff81494877730479ae';
       process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID =
@@ -544,6 +545,15 @@ describe('ConfigService', () => {
 
       expect(() => service.getSendGridConfig('messaging')).toThrow(
         'Environment variable SENDGRID_SENDER_LASTNAME is required',
+      );
+    });
+
+    it('should throw error when sender arrive unsubscribe group id is missing', () => {
+      delete process.env.SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID;
+      const service = new ConfigService();
+
+      expect(() => service.getSendGridConfig('messaging')).toThrow(
+        'Environment variable SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID is required',
       );
     });
 

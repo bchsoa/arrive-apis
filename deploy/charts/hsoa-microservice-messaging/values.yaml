@@ -45,6 +45,9 @@ externalSecrets:
     SENDGRID_SENDER_LASTNAME:
       key: arrive/sandbox/sendgrid
       property: senderLastName
+    SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID:
+      key: arrive/sandbox/sendgrid
+      property: arriveUnsubscribeGroupId
     SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID:
       key: arrive/sandbox/sendgrid
       property: baaCompletedAgentEmailTemplateId

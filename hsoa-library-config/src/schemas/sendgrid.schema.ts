@@ -5,6 +5,10 @@ export const SendGridConfigSchema = z.object({
   senderEmail: z.string().email('SendGrid Sender Email must be a valid email'),
   senderFirstName: z.string().min(1, 'SendGrid Sender First Name is required'),
   senderLastName: z.string().min(1, 'SendGrid Sender Last Name is required'),
+  arriveUnsubscribeGroupId: z
+    .number()
+    .int()
+    .nonnegative('Arrive Unsubscribe Group ID must be a non-negative integer'),
   baaEmailTemplateId: z
     .string()
     .startsWith(

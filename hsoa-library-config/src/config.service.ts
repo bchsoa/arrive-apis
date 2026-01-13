@@ -279,6 +279,9 @@ export class ConfigService {
       senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
       senderFirstName: EnvLoader.getString('SENDGRID_SENDER_FIRSTNAME'),
       senderLastName: EnvLoader.getString('SENDGRID_SENDER_LASTNAME'),
+      arriveUnsubscribeGroupId: EnvLoader.parseInt(
+        'SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID',
+      ),
       baaEmailTemplateId: EnvLoader.getString('SENDGRID_BAA_EMAIL_TEMPLATE_ID'),
       baaCompletedAgentEmailTemplateId: EnvLoader.getString(
         'SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID',

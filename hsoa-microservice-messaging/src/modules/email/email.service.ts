@@ -6,11 +6,14 @@ import {
   SendEmailTemplateRequest,
   EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
-// import request from 'twilio/lib/http/request';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 @Injectable()
 export class EmailService {
-  constructor(private readonly emailFactory: EmailFactory) {}
+  constructor(
+    private readonly emailFactory: EmailFactory,
+    private readonly configService: ConfigService,
+  ) {}
 
   async sendEmail(request: SendEmailRequest): Promise<SendEmailResponse> {
     const factoryService = this.emailFactory.getMessageService();
@@ -28,13 +31,14 @@ export class EmailService {
     request: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {
     this.validateTemplatePayload(request.template, request.data);
+    const sendGridConfig = this.configService.getSendGridConfig('arrive');
     const sendPayload: SendEmailTemplateRequest = {
       template: request.template,
       recipient: request.recipient,
       sender: request.sender ?? {
-        firstName: process.env.SENDGRID_SENDER_FIRSTNAME ?? 'Arrive',
-        lastName: process.env.SENDGRID_SENDER_LASTNAME ?? 'App',
-        emailAddress: process.env.SENDGRID_SENDER_EMAIL ?? '',
+        firstName: sendGridConfig.senderFirstName ?? 'Arrive',
+        lastName: sendGridConfig.senderLastName ?? 'App',
+        emailAddress: sendGridConfig.senderEmail ?? '',
       },
       data: request.data,
     };
@@ -147,7 +151,8 @@ export class EmailService {
     let bodyText: string = '';
     let bodyHtml: string = '';
     let subject: string = '';
-    let replyTo: string = process.env.SENDGRID_REPLYTO_EMAIL ?? '';
+    let replyTo: string =
+      this.configService.getSendGridConfig('arrive').senderEmail ?? '';
     let messageCategories = '';
 
     if (!request.data) {
