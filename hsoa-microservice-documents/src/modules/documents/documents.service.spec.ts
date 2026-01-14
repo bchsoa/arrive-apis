@@ -16,7 +16,10 @@ import {
 } from '@hsoa/hsoa-api-documents';
 import { DocumentTypesService } from '../document-types/document-types.service';
 import { DocumentTemplatesService } from '../document-templates/document-templates.service';
-import { BrokerageTransactionClient } from '@hsoa/hsoa-api-brokerage';
+import {
+  BrokerageTransactionClient,
+  BrokerageTransactionDocumentClient,
+} from '@hsoa/hsoa-api-brokerage';
 import { EsignDocumentsService } from '../esign-documents/esign-documents.service';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
 import { TransactionStatus, PartyClient } from '@hsoa/hsoa-api-brokerage';
@@ -30,6 +33,7 @@ describe('DocumentsService', () => {
   let mockDocumentTypeService: any;
   let mockDocumentTemplateService: any;
   let mockTransactionClient: any;
+  let mockTransactionDocumentClient: any;
   let mockEsignDocumentsService: any;
   let mockDocumentStorageService: any;
   let mockDataSource: any;
@@ -91,6 +95,16 @@ describe('DocumentsService', () => {
     mockTransactionClient = {
       findOne: jest.fn(),
       update: jest.fn(),
+    };
+
+    // Mock BrokerageTransactionDocumentClient
+    mockTransactionDocumentClient = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findByTransactionId: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
     };
 
     // Mock EsignDocumentsService
@@ -166,6 +180,10 @@ describe('DocumentsService', () => {
         {
           provide: BrokerageTransactionClient,
           useValue: mockTransactionClient,
+        },
+        {
+          provide: BrokerageTransactionDocumentClient,
+          useValue: mockTransactionDocumentClient,
         },
         {
           provide: EsignDocumentsService,

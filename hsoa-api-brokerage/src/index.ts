@@ -31,8 +31,17 @@ export * from './api/transactions/transaction-status.enum';
 export * from './api/transactions/transaction-agreement-status.enum';
 export * from './api/transactions/property-type.enum';
 export * from './api/transactions/brokerage-transaction-agreement.model';
-export * from './api/transactions/brokerage-transaction-document.model';
 export * from './http/brokerage-transaction.client';
+
+// Transaction Documents
+export * from './api/transaction-documents/brokerage-transaction-document.model';
+export * from './api/transaction-documents/input/create.brokerage-transaction-document.request';
+export * from './api/transaction-documents/input/update.brokerage-transaction-document.request';
+export * from './api/transaction-documents/output/create.brokerage-transaction-document.response';
+export * from './api/transaction-documents/output/get.brokerage-transaction-document.response';
+export * from './api/transaction-documents/output/get.brokerage-transaction-documents.response';
+export * from './api/transaction-documents/brokerage-transaction-document.operations';
+export * from './http/brokerage-transaction-document.client';
 
 // Parties
 export * from './api/parties/party-type.enum';

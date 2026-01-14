@@ -1604,6 +1604,9 @@ importers:
       '@hsoa/hsoa-api-brokerage':
         specifier: workspace:*
         version: link:../hsoa-api-brokerage
+      '@hsoa/hsoa-api-documents':
+        specifier: workspace:*
+        version: link:../hsoa-api-documents
       '@hsoa/hsoa-library-commons':
         specifier: workspace:*
         version: link:../hsoa-library-commons

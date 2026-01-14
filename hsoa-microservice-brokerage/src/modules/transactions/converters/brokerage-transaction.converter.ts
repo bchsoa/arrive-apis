@@ -1,10 +1,12 @@
 import { BrokerageTransaction } from '@hsoa/hsoa-api-brokerage';
 import { BrokerageTransactionEntity } from '../entities/transaction.entity';
 import { convertBrokerageTransactionAgreementEntities } from './brokerage-transaction-agreement.converter';
-import { convertBrokerageTransactionDocuments } from './brokerage-transaction-document.converter';
+import { convertBrokerageTransactionDocuments } from '../../transaction-documents/converters/brokerage-transaction-document.converter';
+import { DocumentType } from '@hsoa/hsoa-api-documents';
 
 export function convertBrokerageTransactionEntity(
   entity: BrokerageTransactionEntity,
+  documentTypeMap?: Map<string, DocumentType>,
 ): BrokerageTransaction {
   const {
     buyerAgent,
@@ -33,13 +35,19 @@ export function convertBrokerageTransactionEntity(
       ? convertBrokerageTransactionAgreementEntities(transactionAgreements)
       : [],
     brokerageTransactionDocuments: transactionDocuments
-      ? convertBrokerageTransactionDocuments(transactionDocuments)
+      ? convertBrokerageTransactionDocuments(
+          transactionDocuments,
+          documentTypeMap,
+        )
       : [],
   };
 }
 
 export function convertBrokerageTransactionEntities(
   entities: BrokerageTransactionEntity[],
+  documentTypeMap?: Map<string, DocumentType>,
 ): BrokerageTransaction[] {
-  return entities.map(convertBrokerageTransactionEntity);
+  return entities.map((entity) =>
+    convertBrokerageTransactionEntity(entity, documentTypeMap),
+  );
 }

@@ -27,6 +27,7 @@
   "dependencies": {
     "@hsoa/hsoa-api-brokerage": "workspace:*",
     "@hsoa/hsoa-api-auth": "workspace:*",
+    "@hsoa/hsoa-api-documents": "workspace:*",
     "@hsoa/hsoa-library-commons": "workspace:*",
     "@hsoa/hsoa-library-config": "workspace:*",
     "@hsoa/hsoa-library-health": "workspace:*",
@@ -93,6 +94,7 @@
     "moduleNameMapper": {
       "^@hsoa/hsoa-api-brokerage$": "<rootDir>/../../hsoa-api-brokerage/src",
       "^@hsoa/hsoa-api-auth$": "<rootDir>/../../hsoa-api-auth/src",
+      "^@hsoa/hsoa-api-documents$": "<rootDir>/../../hsoa-api-documents/src",
       "^@hsoa/hsoa-library-commons$": "<rootDir>/../../hsoa-library-commons/src"
     }
   }

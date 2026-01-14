@@ -5,6 +5,7 @@ import {
   BaseRepository,
   getErrorMessage,
   withMicroserviceErrorHandling,
+  handleMicroserviceError,
 } from '@hsoa/hsoa-library-commons';
 import {
   CreateDocumentRequest,
@@ -19,6 +20,7 @@ import {
   StorageProvider,
   UpdateDocumentRequest,
   UploadDocumentToS3Response,
+  BusinessType,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentEntity, parseDocData } from './entities/document.entity';
 import {
@@ -27,6 +29,7 @@ import {
 } from './converters/document.converter';
 import {
   BrokerageTransactionClient,
+  BrokerageTransactionDocumentClient,
   GetBrokerageTransactionResponse,
   TransactionStatus,
   PartyType,
@@ -58,6 +61,7 @@ export class DocumentsService {
     private readonly documentTypeService: DocumentTypesService,
     private readonly documentTemplateService: DocumentTemplatesService,
     private readonly transactionClient: BrokerageTransactionClient,
+    private readonly transactionDocumentClient: BrokerageTransactionDocumentClient,
     private readonly esignDocumentsService: EsignDocumentsService,
     private readonly documentStorageService: DocumentStorageService,
     private readonly dataSource: DataSource,
@@ -115,6 +119,29 @@ export class DocumentsService {
     });
 
     const saved = await this.documentsRepo.save(document);
+
+    if (saved.businessType === BusinessType.BROKERAGE) {
+      try {
+        await this.transactionDocumentClient.create({
+          transactionId: saved.businessTransactionId,
+          documentId: saved.id,
+          documentName: saved.documentName,
+          documentTypeId: saved.documentType.id,
+        });
+        this.logger.log(
+          `Created BrokerageTransactionDocument for document ${saved.id}`,
+          DocumentsService.name,
+        );
+      } catch (error: unknown) {
+        handleMicroserviceError(error, {
+          operation: 'BrokerageTransactionDocument creation',
+          resourceId: saved.id,
+          userMessage: `Failed to create transaction document linkage for document ${saved.id}`,
+          logger: this.logger,
+          logContext: DocumentsService.name,
+        });
+      }
+    }
 
     if (
       saved?.documentTemplate.templateProviderCode === ProviderCode.DOCUSIGN

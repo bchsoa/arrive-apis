@@ -7,6 +7,7 @@ import { BrokerageTransactionAgreementEntity } from './entities/transaction-agre
 import { PartyEntity } from '../parties/entities/party.entity';
 import { AgentEntity } from '../agents/entities/agent.entity';
 import { UserClient } from '@hsoa/hsoa-api-auth';
+import { DocumentTypeClient } from '@hsoa/hsoa-api-documents';
 import {
   TransactionStatus,
   TransactionAgreementStatus,
@@ -64,6 +65,19 @@ describe('TransactionsService', () => {
           useValue: {
             findByEmail: jest.fn(),
             create: jest.fn(),
+          },
+        },
+        {
+          provide: DocumentTypeClient,
+          useValue: {
+            findOne: jest.fn().mockResolvedValue({
+              documentType: {
+                id: 'type-1',
+                documentTypeCode: 'BAA',
+                documentTypeName: 'Buyer Agency Agreement',
+                documentTypeDescription: 'Agreement between buyer and agent',
+              },
+            }),
           },
         },
         {

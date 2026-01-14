@@ -4,7 +4,7 @@ import { SourceSystem } from './source-system.enum';
 import { TransactionStatus } from './transaction-status.enum';
 import { TransactionType } from './transaction-type.enum';
 import { BrokerageTransactionAgreement } from './brokerage-transaction-agreement.model';
-import { BrokerageTransactionDocument } from './brokerage-transaction-document.model';
+import { BrokerageTransactionDocument } from '../transaction-documents/brokerage-transaction-document.model';
 
 export class BrokerageTransaction {
   id!: string;

@@ -12,6 +12,7 @@ import {
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { AgentsModule } from './modules/agents/agents.module';
 import { PartiesModule } from './modules/parties/parties.module';
+import { TransactionDocumentsModule } from './modules/transaction-documents/transaction-documents.module';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 
 @Module({
@@ -57,6 +58,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
     TransactionsModule,
     AgentsModule,
     PartiesModule,
+    TransactionDocumentsModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -14,6 +14,7 @@ RUN pnpm --filter hsoa-library-config build && \
     pnpm --filter hsoa-library-logging build && \
     pnpm --filter hsoa-library-commons build && \
     pnpm --filter hsoa-library-health build && \
+    pnpm --filter hsoa-api-documents build && \
     pnpm --filter hsoa-api-brokerage build && \
     pnpm --filter hsoa-api-auth build
 
@@ -32,6 +33,7 @@ COPY --from=builder /app/hsoa-library-config ./hsoa-library-config
 COPY --from=builder /app/hsoa-library-logging ./hsoa-library-logging
 COPY --from=builder /app/hsoa-library-commons ./hsoa-library-commons
 COPY --from=builder /app/hsoa-library-health ./hsoa-library-health
+COPY --from=builder /app/hsoa-api-documents ./hsoa-api-documents
 COPY --from=builder /app/hsoa-api-brokerage ./hsoa-api-brokerage
 COPY --from=builder /app/hsoa-api-auth ./hsoa-api-auth
 COPY --from=builder /app/hsoa-microservice-brokerage ./hsoa-microservice-brokerage

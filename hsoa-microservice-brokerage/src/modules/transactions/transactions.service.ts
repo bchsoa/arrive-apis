@@ -15,6 +15,7 @@ import {
   CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { UserClient, CreateUserRequest } from '@hsoa/hsoa-api-auth';
+import { DocumentTypeClient } from '@hsoa/hsoa-api-documents';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import { PartyEntity } from '../parties/entities/party.entity';
@@ -36,6 +37,7 @@ export class TransactionsService {
     @InjectRepository(BrokerageTransactionAgreementEntity)
     private agreementRepository: Repository<BrokerageTransactionAgreementEntity>,
     private userClient: UserClient,
+    private documentTypeClient: DocumentTypeClient,
     private dataSource: DataSource,
   ) {}
 
@@ -68,23 +70,24 @@ export class TransactionsService {
         userId = existingUser.user.id;
       } catch {
         // User doesn't exist, create new user in auth.users
-        const createUserRequest = new CreateUserRequest();
-        createUserRequest.provider = 'local';
-        createUserRequest.username = party.email!.split('@')[0]; // Simple username from email
-        createUserRequest.password = 'TempPassword123!'; // TODO: Generate secure temporary password
-        createUserRequest.firstName = party.firstName!;
-        createUserRequest.middleName = party.middleName;
-        createUserRequest.lastName = party.lastName!;
-        createUserRequest.email = party.email!;
-        createUserRequest.phone = party.phone!;
-        createUserRequest.address1 = party.address1;
-        createUserRequest.address2 = party.address2;
-        createUserRequest.city = party.city;
-        createUserRequest.state = party.state;
-        createUserRequest.postalCode = party.postalCode;
-        createUserRequest.sourceSystem = 'ARRIVE';
-        createUserRequest.verified = false;
-        createUserRequest.enabled = true;
+        const createUserRequest: CreateUserRequest = {
+          provider: 'local',
+          username: party.email!.split('@')[0],
+          password: 'TempPassword123!',
+          firstName: party.firstName!,
+          middleName: party.middleName,
+          lastName: party.lastName!,
+          email: party.email!,
+          phone: party.phone!,
+          address1: party.address1,
+          address2: party.address2,
+          city: party.city,
+          state: party.state,
+          postalCode: party.postalCode,
+          sourceSystem: 'ARRIVE',
+          verified: false,
+          enabled: true,
+        };
 
         const createdUser = await this.userClient.create(createUserRequest);
         userId = createdUser.id;
@@ -189,8 +192,16 @@ export class TransactionsService {
     }
 
     const transactions = await queryBuilder.getMany();
+
+    // Fetch document types for enrichment
+    const documentTypeMap =
+      await this.fetchDocumentTypesForTransactions(transactions);
+
     const response = new GetBrokerageTransactionsResponse();
-    response.transactions = convertBrokerageTransactionEntities(transactions);
+    response.transactions = convertBrokerageTransactionEntities(
+      transactions,
+      documentTypeMap,
+    );
     return response;
   }
 
@@ -211,8 +222,16 @@ export class TransactionsService {
       );
     }
 
+    // Fetch document types for enrichment
+    const documentTypeMap = await this.fetchDocumentTypesForTransactions([
+      transaction,
+    ]);
+
     const response = new GetBrokerageTransactionResponse();
-    response.transaction = convertBrokerageTransactionEntity(transaction);
+    response.transaction = convertBrokerageTransactionEntity(
+      transaction,
+      documentTypeMap,
+    );
     return response;
   }
 
@@ -303,5 +322,50 @@ export class TransactionsService {
     transaction.deleted = true;
     transaction.deletedAt = new Date();
     await this.brokerageTransactionRepository.save(transaction);
+  }
+
+  /**
+   * Fetches document types for all documents in the given transactions
+   * and returns a Map for efficient lookup during conversion
+   */
+  private async fetchDocumentTypesForTransactions(
+    transactions: BrokerageTransactionEntity[],
+  ): Promise<Map<string, import('@hsoa/hsoa-api-documents').DocumentType>> {
+    // Collect all unique document type IDs
+    const documentTypeIds = new Set<string>();
+    for (const transaction of transactions) {
+      if (transaction.transactionDocuments) {
+        for (const doc of transaction.transactionDocuments) {
+          if (doc.documentTypeId) {
+            documentTypeIds.add(doc.documentTypeId);
+          }
+        }
+      }
+    }
+
+    // If no document type IDs, return empty map
+    if (documentTypeIds.size === 0) {
+      return new Map();
+    }
+
+    // Fetch all document types in parallel
+    const documentTypeMap = new Map<
+      string,
+      import('@hsoa/hsoa-api-documents').DocumentType
+    >();
+
+    await Promise.all(
+      Array.from(documentTypeIds).map(async (typeId) => {
+        try {
+          const response = await this.documentTypeClient.findOne(typeId);
+          documentTypeMap.set(typeId, response.documentType);
+        } catch (error) {
+          // Log error but don't fail - just skip this document type
+          console.error(`Failed to fetch document type ${typeId}:`, error);
+        }
+      }),
+    );
+
+    return documentTypeMap;
   }
 }

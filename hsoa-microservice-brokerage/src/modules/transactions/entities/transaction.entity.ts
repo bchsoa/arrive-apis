@@ -10,7 +10,7 @@ import { AgentEntity } from '../../agents/entities/agent.entity';
 import { PartyEntity } from '../../parties/entities/party.entity';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { BrokerageTransactionAgreementEntity } from './transaction-agreement.entity';
-import { BrokerageTransactionDocumentEntity } from './transaction-document.entity';
+import { BrokerageTransactionDocumentEntity } from '../../transaction-documents/entities/transaction-document.entity';
 
 /**
  * NOTE: PostgreSQL truncates enum type names to 63 characters (NAMEDATALEN limit).
