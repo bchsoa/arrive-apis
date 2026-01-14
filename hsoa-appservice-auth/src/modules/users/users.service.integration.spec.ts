@@ -7,10 +7,12 @@ import {
 } from '@testcontainers/postgresql';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import * as bcrypt from 'bcryptjs';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
+import { UserProfileEntity } from './entities/user-profile.entity';
 import {
   CreateUserRequest,
   UpdateUserRequest,
@@ -50,7 +52,7 @@ describe('UsersService Integration Tests', () => {
       password: postgresContainer.getPassword(),
       database: postgresContainer.getDatabase(),
       schema: 'auth',
-      entities: [AuthUserEntity],
+      entities: [AuthUserEntity, UserProfileEntity],
       namingStrategy: new SnakeNamingStrategy(),
       migrations: [`${__dirname}/../../db/migrations/*.{ts,js}`],
       synchronize: false,
@@ -77,14 +79,21 @@ describe('UsersService Integration Tests', () => {
           password: postgresContainer.getPassword(),
           database: postgresContainer.getDatabase(),
           schema: 'auth',
-          entities: [AuthUserEntity],
+          entities: [AuthUserEntity, UserProfileEntity],
           namingStrategy: new SnakeNamingStrategy(),
           synchronize: false,
           logging: false,
         }),
-        TypeOrmModule.forFeature([AuthUserEntity]),
+        TypeOrmModule.forFeature([AuthUserEntity, UserProfileEntity]),
       ],
-      providers: [UsersService],
+      providers: [
+        UsersService,
+        {
+          provide: 'LOGGER',
+          useValue: LoggerFactory('test-users-integration', 'debug'),
+        },
+        LoggerService,
+      ],
     }).compile();
 
     usersService = module.get<UsersService>(UsersService);
@@ -619,6 +628,51 @@ describe('UsersService Integration Tests', () => {
       expect(user.user.firstName).toBe("O'Brien");
       expect(user.user.lastName).toBe('van der Berg');
       expect(user.user.displayName).toBe('Ñoño');
+    });
+  });
+
+  // ============================================================================
+  // findOrProvisionBySub() - Disabled Users
+  // ============================================================================
+
+  describe('findOrProvisionBySub() - disabled users', () => {
+    it('should throw UnauthorizedException when user with sub is disabled', async () => {
+      // Given - Create a disabled user with a sub
+      const created = await createTestUser({
+        enabled: false,
+      });
+
+      // Update to add a sub (simulating an already-linked Cognito user)
+      await dataSource.query(
+        'UPDATE auth.auth_users SET sub = $1 WHERE id = $2',
+        ['cognito-sub-disabled', created.id],
+      );
+
+      // When & Then
+      await expect(
+        usersService.findOrProvisionBySub(
+          'cognito-sub-disabled',
+          'test@example.com',
+          'cognito',
+        ),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException when user found by email is disabled', async () => {
+      // Given - Create a disabled user without a sub (created by agent, not yet authenticated)
+      await createTestUser({
+        email: 'disabled@example.com',
+        enabled: false,
+      });
+
+      // When & Then - Try to authenticate/link identity
+      await expect(
+        usersService.findOrProvisionBySub(
+          'new-cognito-sub',
+          'disabled@example.com',
+          'cognito',
+        ),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 });

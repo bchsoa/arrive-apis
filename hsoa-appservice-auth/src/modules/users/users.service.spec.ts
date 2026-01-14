@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { UnauthorizedException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
@@ -216,6 +217,43 @@ describe('UsersService', () => {
           provider: 'cognito',
         }),
       );
+    });
+
+    it('should throw UnauthorizedException when user found by sub is disabled', async () => {
+      const disabledUser = { ...mockUser, enabled: false };
+      userRepository.findOne.mockResolvedValue(disabledUser);
+
+      await expect(
+        service.findOrProvisionBySub(
+          'cognito-sub-123',
+          'test@example.com',
+          'cognito',
+        ),
+      ).rejects.toThrow(UnauthorizedException);
+
+      await expect(
+        service.findOrProvisionBySub(
+          'cognito-sub-123',
+          'test@example.com',
+          'cognito',
+        ),
+      ).rejects.toThrow('User account with email test@example.com is disabled');
+    });
+
+    it('should throw UnauthorizedException when user found by email is disabled', async () => {
+      const disabledUser = { ...mockUser, sub: undefined, enabled: false };
+
+      userRepository.findOne
+        .mockResolvedValueOnce(null) // findOne by sub returns null
+        .mockResolvedValueOnce(disabledUser); // findOne by email returns disabled user
+
+      await expect(
+        service.findOrProvisionBySub(
+          'new-cognito-sub',
+          'test@example.com',
+          'cognito',
+        ),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 });

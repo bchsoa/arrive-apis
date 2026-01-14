@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -29,33 +33,6 @@ export class UsersService {
   ) {}
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
-    const existingUser = await this.userRepository.findOne({
-      where: { username: request.username },
-      relations: ['profile'],
-    });
-
-    if (existingUser) {
-      // Update existing user with new data
-      existingUser.firstName = request.firstName;
-      existingUser.middleName = request.middleName;
-      existingUser.lastName = request.lastName;
-      existingUser.displayName = request.displayName;
-      existingUser.phone = request.phone;
-      existingUser.email = request.email;
-
-      await this.userRepository.save(existingUser);
-
-      // Update profile if it exists and address is provided
-      if (existingUser.profile && request.address1) {
-        existingUser.profile.address1 = request.address1;
-        await this.userProfileRepository.save(existingUser.profile);
-      }
-
-      const response = new CreateUserResponse();
-      response.id = existingUser.id;
-      return response;
-    }
-
     const user = new AuthUserEntity();
     user.createdBy = 'system';
     user.provider = request.provider;
@@ -105,7 +82,7 @@ export class UsersService {
 
     if (!user) {
       this.logger.warn(
-        `findOne: User with ID ${id} not found`,
+        `[${UsersService.name}] - findOne: User with ID ${id} not found`,
         UsersService.name,
       );
       throw new NotFoundException(`User with ID ${id} not found`);
@@ -124,7 +101,7 @@ export class UsersService {
 
     if (!user) {
       this.logger.warn(
-        `findOne: User with email ${email} not found`,
+        `[${UsersService.name}] - findOne: User with email ${email} not found`,
         UsersService.name,
       );
       throw new NotFoundException(`User with email ${email} not found`);
@@ -136,7 +113,10 @@ export class UsersService {
   }
 
   async findBySub(sub: string): Promise<GetUserResponse> {
-    this.logger.log(`findBySub called: sub=${sub}`, UsersService.name);
+    this.logger.log(
+      `[${UsersService.name}] - findBySub called: sub=${sub}`,
+      UsersService.name,
+    );
 
     const user = await this.userRepository.findOne({
       where: { sub },
@@ -145,13 +125,16 @@ export class UsersService {
 
     if (!user) {
       this.logger.warn(
-        `findBySub: User with SUB ${sub} not found`,
+        `[${UsersService.name}] - findBySub: User with SUB ${sub} not found`,
         UsersService.name,
       );
       throw new NotFoundException(`User with SUB ${sub} not found`);
     }
 
-    this.logger.log(`findBySub: Found user ${user.id}`, UsersService.name);
+    this.logger.log(
+      `[${UsersService.name}] - findBySub: Found user ${user.id}`,
+      UsersService.name,
+    );
     const response = new GetUserResponse();
     response.user = convertUserEntity(user);
     return response;
@@ -171,103 +154,115 @@ export class UsersService {
     provider: string = 'cognito',
   ): Promise<GetUserResponse> {
     this.logger.log(
-      `findOrProvisionBySub called: sub=${sub}, email=${email}, provider=${provider}`,
+      `[${UsersService.name}] - findOrProvisionBySub called: sub=${sub}, email=${email}, provider=${provider}`,
       UsersService.name,
     );
 
-    try {
-      // 1. Try to find by sub (existing authenticated user)
-      let user = await this.userRepository.findOne({
-        where: { sub },
-        relations: ['profile'],
-      });
+    // 1. Try to find by sub (existing authenticated user)
+    let user = await this.userRepository.findOne({
+      where: { sub },
+      relations: ['profile'],
+    });
 
-      if (user) {
+    if (user) {
+      if (!user.enabled) {
+        this.logger.error(
+          `[${UsersService.name}] - User account with email ${user.email} is disabled`,
+        );
+        throw new UnauthorizedException(
+          `User account with email ${user.email} is disabled`,
+        );
+      }
+
+      this.logger.log(
+        `[${UsersService.name}] - Found existing user by sub: ${user.id}`,
+        UsersService.name,
+      );
+      const response = new GetUserResponse();
+      response.user = convertUserEntity(user);
+      return response;
+    }
+
+    // 2. Try to find by email (identity linking - user created by agent, now authenticating)
+    user = await this.userRepository.findOne({
+      where: { email },
+      relations: ['profile'],
+    });
+
+    if (user) {
+      if (!user.enabled) {
+        this.logger.error(
+          `[${UsersService.name}] - User account with email ${user.email} is disabled`,
+        );
+        throw new UnauthorizedException(
+          `User account with email ${user.email} is disabled`,
+        );
+      }
+
+      if (!user.sub) {
+        // Link Cognito identity to existing user record
         this.logger.log(
-          `Found existing user by sub: ${user.id}`,
+          `[${UsersService.name}] - Linking Cognito identity to existing user: ${user.id}`,
           UsersService.name,
         );
+        user.sub = sub;
+        user.provider = provider;
+        user.verified = true;
+        await this.userRepository.save(user);
+
         const response = new GetUserResponse();
         response.user = convertUserEntity(user);
         return response;
       }
-
-      // 2. Try to find by email (identity linking - user created by agent, now authenticating)
-      user = await this.userRepository.findOne({
-        where: { email },
-        relations: ['profile'],
-      });
-
-      if (user) {
-        if (!user.sub) {
-          // Link Cognito identity to existing user record
-          this.logger.log(
-            `Linking Cognito identity to existing user: ${user.id}`,
-            UsersService.name,
-          );
-          user.sub = sub;
-          user.provider = provider;
-          user.verified = true;
-          await this.userRepository.save(user);
-
-          const response = new GetUserResponse();
-          response.user = convertUserEntity(user);
-          return response;
-        }
-        // If sub exists and is different, fall through to create new user
-        this.logger.warn(
-          `Email ${email} exists with different sub (${user.sub}), creating new user`,
-          UsersService.name,
-        );
-      }
-
-      // 3. Create minimal user record (JIT provisioning)
-      this.logger.log(
-        `JIT provisioning new user: email=${email}, sub=${sub}`,
+      // If sub exists and is different, fall through to create new user
+      this.logger.warn(
+        `[${UsersService.name}] - Email ${email} exists with different sub (${user.sub}), creating new user`,
         UsersService.name,
       );
-      const newUser = new AuthUserEntity();
-      newUser.createdBy = 'system-jit';
-      newUser.provider = provider;
-      newUser.sub = sub;
-      newUser.email = email;
-      newUser.username = email;
-      newUser.password = await bcrypt.hash(crypto.randomUUID(), 10); // Placeholder, never used with Cognito
-      newUser.sourceSystem = 'arrive';
-      newUser.verified = true;
-      newUser.enabled = true;
-      // firstName, lastName, phone remain undefined (to be collected later)
-
-      await this.userRepository.save(newUser);
-      this.logger.log(`Created new user: ${newUser.id}`, UsersService.name);
-
-      // Create empty profile
-      const userProfile = new UserProfileEntity();
-      userProfile.createdBy = 'system-jit';
-      userProfile.user = newUser;
-      await this.userProfileRepository.save(userProfile);
-      this.logger.log(
-        `Created user profile for user: ${newUser.id}`,
-        UsersService.name,
-      );
-
-      // Re-fetch with relations
-      const savedUser = await this.userRepository.findOne({
-        where: { sub },
-        relations: ['profile'],
-      });
-
-      const response = new GetUserResponse();
-      response.user = convertUserEntity(savedUser!);
-      return response;
-    } catch (error) {
-      this.logger.error(
-        `findOrProvisionBySub failed: sub=${sub}, email=${email}`,
-        error instanceof Error ? error.stack : String(error),
-        UsersService.name,
-      );
-      throw error;
     }
+
+    // 3. Create minimal user record (JIT provisioning)
+    this.logger.log(
+      `[${UsersService.name}] - JIT provisioning new user: email=${email}, sub=${sub}`,
+      UsersService.name,
+    );
+    const newUser = new AuthUserEntity();
+    newUser.createdBy = 'system-jit';
+    newUser.provider = provider;
+    newUser.sub = sub;
+    newUser.email = email;
+    newUser.username = email;
+    newUser.password = await bcrypt.hash(crypto.randomUUID(), 10); // Placeholder, never used with Cognito
+    newUser.sourceSystem = 'arrive';
+    newUser.verified = true;
+    newUser.enabled = true;
+    // firstName, lastName, phone remain undefined (to be collected later)
+
+    await this.userRepository.save(newUser);
+    this.logger.log(
+      `[${UsersService.name}] - Created new user: ${newUser.id}`,
+      UsersService.name,
+    );
+
+    // Create empty profile
+    const userProfile = new UserProfileEntity();
+    userProfile.createdBy = 'system-jit';
+    userProfile.user = newUser;
+    await this.userProfileRepository.save(userProfile);
+    this.logger.log(
+      `[${UsersService.name}] - Created user profile for user: ${newUser.id}`,
+      UsersService.name,
+    );
+
+    // Re-fetch with relations
+    const savedUser = await this.userRepository.findOne({
+      where: { sub },
+      relations: ['profile'],
+    });
+
+    const response = new GetUserResponse();
+    response.user = convertUserEntity(savedUser!);
+    return response;
   }
 
   async update(id: string, request: UpdateUserRequest): Promise<void> {
@@ -275,7 +270,7 @@ export class UsersService {
 
     if (!user) {
       this.logger.error(
-        `User with ID ${id} not found`,
+        `[${UsersService.name}] - User with ID ${id} not found`,
         undefined,
         UsersService.name,
       );
@@ -307,7 +302,7 @@ export class UsersService {
 
     if (!user) {
       this.logger.error(
-        `User with ID ${id} not found`,
+        `[${UsersService.name}] - User with ID ${id} not found`,
         undefined,
         UsersService.name,
       );
