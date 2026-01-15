@@ -48,3 +48,4 @@ lerna-debug.log*
 
 # Local Loki files
 /loki-data
+.claude/settings.local.json

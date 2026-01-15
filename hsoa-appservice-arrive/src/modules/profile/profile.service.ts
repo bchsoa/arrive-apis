@@ -24,7 +24,8 @@ export class ProfileService {
       }
 
       const user = userResponse.user;
-      const agent = await this.agentClient.findByUserId(userId);
+      // Use internal user ID (not Cognito sub) to find agent
+      const agent = await this.agentClient.findByUserId(user.id);
 
       return {
         userId: user.sub || userId,

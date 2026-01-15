@@ -4,6 +4,7 @@ import {
   Logger,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { PhmLambdaClient } from './clients/phm-lambda.client';
@@ -467,6 +468,12 @@ export class AgreementService {
       );
     }
 
+    // Verify the authenticated agent owns this transaction
+    const user = this.authContextService.getUser();
+    if (!agentParty || agentParty.userId !== user?.id) {
+      throw new ForbiddenException('Not authorized to access this transaction');
+    }
+
     // Get agent user details for sender info
     const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(agentParty.userId!),
@@ -793,6 +800,19 @@ export class AgreementService {
         () => this.transactionClient.findOne(transactionId),
         `Transaction with ID ${transactionId} not found`,
       );
+
+    // Verify the authenticated agent owns this transaction
+    const partiesResponse =
+      await withMicroserviceErrorHandling<GetPartiesResponse>(
+        () => this.partyClient.findByTransactionId(transactionId),
+        `Parties for transaction ${transactionId} not found`,
+      );
+    const agentParty = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER_AGENT,
+    );
+    if (!agentParty || agentParty.userId !== user.id) {
+      throw new ForbiddenException('Not authorized to access this transaction');
+    }
 
     const envelopeId = transactionResponse.transaction.envelopeId;
 

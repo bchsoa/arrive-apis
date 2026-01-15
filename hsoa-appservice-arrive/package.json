@@ -41,6 +41,7 @@
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
     "docusign-esign": "catalog:",
+    "helmet": "^8.1.0",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "uuid": "catalog:",

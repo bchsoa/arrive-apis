@@ -2,7 +2,11 @@
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
@@ -1302,6 +1306,17 @@ describe('AgreementService Integration Tests', () => {
         },
       } as any);
 
+      // Mock parties for IDOR check
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [
+          createTestParty({
+            id: 'agent-party-id',
+            userId: 'agent-user-id',
+            partyType: PartyType.BUYER_AGENT,
+          }),
+        ],
+      });
+
       const sessionResponse = {
         signingUrl: 'https://docusign.com/session/xyz789',
         expiresAt: new Date(),
@@ -1367,6 +1382,17 @@ describe('AgreementService Integration Tests', () => {
           envelopeId: null,
         },
       } as any);
+
+      // Mock parties for IDOR check
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [
+          createTestParty({
+            id: 'agent-party-id',
+            userId: 'agent-user-id',
+            partyType: PartyType.BUYER_AGENT,
+          }),
+        ],
+      });
 
       await expect(
         agreementService.initiateAgentSigning(
@@ -1434,6 +1460,117 @@ describe('AgreementService Integration Tests', () => {
         'Agent profile is incomplete. Please complete your profile with first and last name before signing agreements.',
       );
     });
+
+    it('should throw ForbiddenException when agent tries to sign another agent transaction', async () => {
+      // Set up authenticated user as Agent B
+      const agentBUser = createTestUser({
+        id: 'agent-b-user-id',
+        firstName: 'Agent',
+        lastName: 'B',
+        email: 'agent-b@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(agentBUser);
+
+      const transactionId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
+      const existingEnvelopeId = 'existing-envelope-123';
+
+      // Mock transaction with existing envelope
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: {
+          id: transactionId,
+          envelopeId: existingEnvelopeId,
+        },
+      } as any);
+
+      // Set up parties where Agent A owns the transaction
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentAParty = createTestParty({
+        id: 'agent-a-party-789',
+        userId: 'agent-a-user-id', // Different from authenticated Agent B
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentAParty],
+      });
+
+      // Agent B should NOT be able to sign Agent A's transaction
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BUYER_AGENCY_AGREEMENT',
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        agreementService.initiateAgentSigning(
+          transactionId,
+          'https://example.com/return',
+          'BUYER_AGENCY_AGREEMENT',
+        ),
+      ).rejects.toThrow('Not authorized to access this transaction');
+    });
+
+    it('should allow agent to sign their own transaction', async () => {
+      // Set up authenticated user as the agent who owns the transaction
+      const agentUser = createTestUser({
+        id: 'agent-user-id',
+        firstName: 'Jane',
+        lastName: 'Agent',
+        email: 'agent@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(agentUser);
+
+      const transactionId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
+      const existingEnvelopeId = 'existing-envelope-123';
+
+      // Mock transaction with existing envelope
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: {
+          id: transactionId,
+          envelopeId: existingEnvelopeId,
+        },
+      } as any);
+
+      // Set up parties where the authenticated agent owns the transaction
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-id', // Same as authenticated user
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+
+      const sessionResponse = {
+        signingUrl: 'https://docusign.com/session/xyz789',
+        expiresAt: new Date(),
+      };
+
+      mockDocusignService.createSigningSessionForEnvelope.mockResolvedValue(
+        sessionResponse as any,
+      );
+
+      // Should succeed without throwing ForbiddenException
+      const result = await agreementService.initiateAgentSigning(
+        transactionId,
+        'https://example.com/return',
+        'BUYER_AGENCY_AGREEMENT',
+      );
+
+      expect(result.signingUrl).toBe(sessionResponse.signingUrl);
+      expect(result.envelopeId).toBe(existingEnvelopeId);
+    });
   });
 
   // ============================================================================
@@ -1479,6 +1616,7 @@ describe('AgreementService Integration Tests', () => {
         email: 'agent@example.com',
       });
 
+      mockAuthContextService.getUser.mockReturnValue(agentUser);
       mockConfigService.getAppUrl.mockReturnValue('http://buyer.example.com');
 
       mockTransactionClient.findOne.mockResolvedValue({
@@ -1552,6 +1690,7 @@ describe('AgreementService Integration Tests', () => {
         email: 'agent@example.com',
       });
 
+      mockAuthContextService.getUser.mockReturnValue(agentUser);
       mockTransactionClient.findOne.mockResolvedValue({
         transaction: createTestTransaction({ id: transactionId }),
       });
@@ -2254,6 +2393,97 @@ describe('AgreementService Integration Tests', () => {
       expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
       // Verify SMS was attempted
       expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw ForbiddenException when agent tries to send links for another agent transaction', async () => {
+      // Set up authenticated user as Agent B
+      const agentBUser = createTestUser({
+        id: 'agent-b-user-id',
+        firstName: 'Agent',
+        lastName: 'B',
+        email: 'agent-b@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(agentBUser);
+
+      // Set up parties where Agent A owns the transaction
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentAParty = createTestParty({
+        id: 'agent-a-party-789',
+        userId: 'agent-a-user-id', // Different from authenticated Agent B
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentAParty],
+      });
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+      ];
+
+      // Agent B should NOT be able to send links for Agent A's transaction
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).rejects.toThrow('Not authorized to access this transaction');
+    });
+
+    it('should allow agent to send links for their own transaction', async () => {
+      // Set up authenticated user as the agent who owns the transaction
+      const agentUser = createTestUser({
+        id: 'agent-user-789',
+        firstName: 'Agent',
+        lastName: 'Smith',
+        email: 'agent@example.com',
+      });
+      mockAuthContextService.getUser.mockReturnValue(agentUser);
+
+      const buyerParty = createTestParty({
+        id: 'buyer-party-123',
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        id: 'agent-party-789',
+        userId: 'agent-user-789', // Same as authenticated user
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+      });
+
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123')
+          return Promise.resolve({ user: buyerUser });
+        if (id === 'agent-user-789')
+          return Promise.resolve({ user: agentUser });
+        return Promise.reject(new Error('User not found'));
+      });
+      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+        status: 200,
+      } as any);
+
+      const deliveries = [
+        { partyId: 'buyer-party-123', sendEmail: true, sendSms: false },
+      ];
+
+      // Should succeed without throwing ForbiddenException
+      await expect(
+        agreementService.sendLinks(transactionId, deliveries),
+      ).resolves.not.toThrow();
     });
 
     it('should send SMS to multiple buyers with unique URLs', async () => {
