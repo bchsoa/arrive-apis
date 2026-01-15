@@ -1,10 +1,8 @@
 name: "CI/CD: Deploy to Dev"
 
-# PILOT FREEZE: Auto-deploy disabled - use workflow_dispatch for manual deploys only
-# To re-enable after pilot: uncomment push trigger below
 on:
-  # push:
-  #   branches: [develop]
+  push:
+    branches: [develop]
   workflow_dispatch:
     inputs:
       service:
