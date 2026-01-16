@@ -20,6 +20,7 @@ export * from './http/agent.client';
 export * from './api/transactions/brokerage-transaction.model';
 export * from './api/transactions/input/create.brokerage-transaction.request';
 export * from './api/transactions/input/update.brokerage-transaction.request';
+export * from './api/transactions/input/update-draft.brokerage-transaction.request';
 export * from './api/transactions/output/create.brokerage-transaction.response';
 export * from './api/transactions/output/get.brokerage-transaction.response';
 export * from './api/transactions/output/get.brokerage-transactions.response';
@@ -30,6 +31,7 @@ export * from './api/transactions/source-system.enum';
 export * from './api/transactions/transaction-status.enum';
 export * from './api/transactions/transaction-agreement-status.enum';
 export * from './api/transactions/property-type.enum';
+export * from './api/transactions/commission-based-on-enum';
 export * from './api/transactions/brokerage-transaction-agreement.model';
 export * from './http/brokerage-transaction.client';
 

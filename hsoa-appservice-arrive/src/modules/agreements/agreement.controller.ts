@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   Delete,
@@ -23,7 +24,9 @@ import {
 } from '@nestjs/swagger';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { UpdateAgreementRequest } from './models/input/update-agreement.request';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
+import { UpdateAgreementResponse } from './models/output/update.agreement.response';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
@@ -69,6 +72,33 @@ export class AgreementController {
     @Body() request: CreateAgreementRequest,
   ): Promise<CreateAgreementResponse> {
     return this.agreementsService.create(request);
+  }
+
+  @Put(':transactionId')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update an existing draft agreement',
+    description:
+      'Updates an existing draft agreement with new buyer information and contract terms. Set isDraft=false to finalize and create DocuSign envelope.',
+  })
+  @ApiParam({
+    name: 'transactionId',
+    description: 'Transaction UUID',
+    example: '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Agreement updated successfully',
+    type: UpdateAgreementResponse,
+  })
+  @ApiBadRequestResponse({ description: 'Invalid input data' })
+  async update(
+    @Param('transactionId') transactionId: string,
+    @Body() request: UpdateAgreementRequest,
+  ): Promise<UpdateAgreementResponse> {
+    return this.agreementsService.update(transactionId, request);
   }
 
   @Post('send-link')

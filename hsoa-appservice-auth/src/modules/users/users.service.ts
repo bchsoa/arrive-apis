@@ -275,7 +275,10 @@ export class UsersService {
   }
 
   async update(id: string, request: UpdateUserRequest): Promise<void> {
-    const user = await this.userRepository.findOne({ where: { id } });
+    const user = await this.userRepository.findOne({
+      where: { id },
+      relations: ['profile'],
+    });
 
     if (!user) {
       this.logger.error(
@@ -304,6 +307,17 @@ export class UsersService {
     if (request.enabled !== undefined) user.enabled = request.enabled;
 
     await this.userRepository.save(user);
+
+    // Update profile address fields if provided
+    const profile = user.profile;
+    if (request.address1 !== undefined) profile.address1 = request.address1;
+    if (request.address2 !== undefined) profile.address2 = request.address2;
+    if (request.city !== undefined) profile.city = request.city;
+    if (request.state !== undefined) profile.state = request.state;
+    if (request.postalCode !== undefined)
+      profile.postalCode = request.postalCode;
+
+    await this.userProfileRepository.save(profile);
   }
 
   async remove(id: string): Promise<void> {

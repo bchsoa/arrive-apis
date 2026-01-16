@@ -1,0 +1,105 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsBoolean,
+  IsDate,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+import { CreateBuyerRequest } from './create-buyer.request';
+import { Type } from 'class-transformer';
+import { CommissionBasedOn } from '@hsoa/hsoa-api-brokerage';
+
+export class UpdateAgreementRequest {
+  @ApiProperty({
+    description: 'The Buyer for the agreement',
+    example: '',
+  })
+  @IsNotEmpty()
+  @ValidateNested()
+  @Type(() => CreateBuyerRequest)
+  buyer: CreateBuyerRequest;
+
+  @ApiProperty({
+    description: 'Contract Start Date',
+    example: '2025-01-01',
+  })
+  @IsNotEmpty()
+  @IsDate()
+  @Type(() => Date)
+  startDate: Date;
+
+  @ApiProperty({
+    description: 'Contract End Date',
+    example: '2026-01-01',
+  })
+  @IsNotEmpty()
+  @IsDate()
+  @Type(() => Date)
+  endDate: Date;
+
+  @ApiProperty({
+    description: 'Contract State',
+    example: 'Kansas',
+  })
+  @IsNotEmpty()
+  @IsString()
+  state: string;
+
+  @ApiProperty({
+    description:
+      'Contract commission %. Represent as a whole number. Conversion will be taken care of.',
+    example: 20,
+  })
+  @IsNotEmpty()
+  @IsNumber()
+  @Type(() => Number)
+  commission: number;
+
+  @ApiProperty({
+    description: 'What the commission is based on',
+    example: 'purchase_price',
+  })
+  @IsNotEmpty()
+  @IsString()
+  commissionBasedOn: CommissionBasedOn;
+
+  @ApiProperty({
+    description: 'Commission fee amount in dollars',
+    example: 1500.0,
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  commissionFee?: number;
+
+  @ApiProperty({
+    description: 'Contact Additional terms',
+    example: 'Must close by noon on Friday',
+    required: false,
+  })
+  @IsOptional()
+  additionalTerms?: string;
+
+  @ApiProperty({
+    description:
+      'When true, keeps as draft without creating DocuSign envelope. When false, finalizes and creates envelope.',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isDraft?: boolean;
+
+  @ApiProperty({
+    description: 'Notes from the agent to appear on the buyer agreement',
+    example: 'Please review section 3 carefully.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  agentToBuyerNotes?: string;
+}

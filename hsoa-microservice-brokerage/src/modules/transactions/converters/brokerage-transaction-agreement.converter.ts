@@ -10,6 +10,7 @@ export function convertBrokerageTransactionAgreementEntity(
     startDate: entity.startDate,
     endDate: entity.endDate,
     signedAt: entity.signedAt,
+    createdAt: entity.createdAt,
     status: entity.transactionAgreementStatus,
   };
 }

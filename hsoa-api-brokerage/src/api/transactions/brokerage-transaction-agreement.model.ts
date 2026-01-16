@@ -6,5 +6,6 @@ export class BrokerageTransactionAgreement {
   startDate: Date;
   endDate: Date;
   signedAt?: Date;
+  createdAt: Date;
   status: TransactionAgreementStatus;
 }

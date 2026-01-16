@@ -12,6 +12,7 @@ import { ConfigService } from '@hsoa/hsoa-library-config';
 
 import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { UpdateAgreementRequest } from './models/input/update-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
 import {
   BrokerageTransactionClient,
@@ -69,6 +70,7 @@ describe('AgreementService Integration Tests', () => {
       findAll: jest.fn(),
       findOne: jest.fn(),
       update: jest.fn(),
+      updateDraft: jest.fn(),
       remove: jest.fn(),
     } as any;
 
@@ -354,6 +356,31 @@ describe('AgreementService Integration Tests', () => {
     overrides?: Partial<CreateAgreementRequest>,
   ): CreateAgreementRequest {
     const request = new CreateAgreementRequest();
+    request.buyer = {
+      firstName: 'John',
+      lastName: 'Doe',
+      email: 'john.doe@example.com',
+      phone: '+15035551234',
+      addressOne: '123 Main St',
+      city: 'Wichita',
+      state: 'Kansas',
+      postalCode: '67202',
+      coBuyers: [],
+      ...overrides?.buyer,
+    } as CreateBuyerRequest;
+    request.startDate = overrides?.startDate || new Date('2025-01-01');
+    request.endDate = overrides?.endDate || new Date('2026-01-01');
+    request.state = overrides?.state || 'Kansas';
+    request.commission =
+      overrides?.commission !== undefined ? overrides.commission : 20;
+    request.additionalTerms = overrides?.additionalTerms;
+    return request;
+  }
+
+  function createTestUpdateAgreementRequest(
+    overrides?: Partial<UpdateAgreementRequest>,
+  ): UpdateAgreementRequest {
+    const request = new UpdateAgreementRequest();
     request.buyer = {
       firstName: 'John',
       lastName: 'Doe',
@@ -897,6 +924,509 @@ describe('AgreementService Integration Tests', () => {
       await expect(agreementService.create(request)).rejects.toThrow(
         'Agent profile is incomplete. Please complete your profile with first and last name before creating agreements.',
       );
+    });
+
+    it('should save agreement as draft without creating DocuSign envelope when isDraft=true', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const createdTransaction = createTestTransaction({
+        id: 'draft-transaction-123',
+      });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      // Mock AuthContext to return authenticated user
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+
+      // Mock transaction creation
+      mockTransactionClient.create.mockResolvedValue({
+        id: createdTransaction.id,
+      });
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createdTransaction,
+      });
+
+      // Mock party lookup
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+
+      const request = createTestAgreementRequest();
+      request.isDraft = true;
+
+      const response = await agreementService.create(request);
+
+      expect(response).toBeDefined();
+      expect(response.transactionId).toBe('draft-transaction-123');
+      expect(response.buyers).toHaveLength(1);
+
+      // Verify NO DocuSign envelope was created
+      expect(response.envelopeId).toBeUndefined();
+      expect(response.documents).toEqual([]);
+
+      // Verify DocuSign service was NOT called
+      expect(mockDocusignService.createDraftEnvelope).not.toHaveBeenCalled();
+      expect(mockDocusignService.listDocuments).not.toHaveBeenCalled();
+
+      // Verify document and document signers were NOT created
+      expect(mockDocumentTypeClient.findByDocumentTypeCode).not.toHaveBeenCalled();
+      expect(mockDocumentTemplateClient.findByDocumentTypeCode).not.toHaveBeenCalled();
+      expect(mockDocumentClient.create).not.toHaveBeenCalled();
+      expect(mockDocumentSignerClient.create).not.toHaveBeenCalled();
+
+      // Verify transaction update was NOT called (no envelope to save)
+      expect(mockTransactionClient.update).not.toHaveBeenCalled();
+    });
+
+    it('should create DocuSign envelope when isDraft=false (default behavior)', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const createdTransaction = createTestTransaction({
+        id: 'new-transaction-456',
+      });
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        email: 'john.doe@example.com',
+        profile: {
+          id: 'profile-123',
+          userId: 'buyer-user-123',
+          address1: '123 Main St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
+          preferredUsername: 'johndoe',
+          gender: null,
+          birthday: null,
+          locale: 'en-US',
+          createdBy: 'test',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deleted: false,
+        } as any,
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-123',
+        email: 'agent@example.com',
+        profile: {
+          id: 'profile-456',
+          userId: 'agent-user-123',
+          address1: '456 Agent St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
+          preferredUsername: 'agent',
+          gender: null,
+          birthday: null,
+          locale: 'en-US',
+          createdBy: 'test',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deleted: false,
+        } as any,
+      });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+      mockTransactionClient.create.mockResolvedValue({
+        id: createdTransaction.id,
+      });
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createdTransaction,
+      });
+      mockTransactionClient.update.mockResolvedValue(undefined);
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123') {
+          return Promise.resolve({ user: buyerUser });
+        } else if (id === 'agent-user-123') {
+          return Promise.resolve({ user: agentUser });
+        }
+        return Promise.reject(new Error('User not found'));
+      });
+
+      // Mock DocuSign envelope creation
+      mockDocusignService.createDraftEnvelope.mockResolvedValue('envelope-456');
+      mockDocusignService.listDocuments.mockResolvedValue([
+        {
+          documentId: '1',
+          name: 'Buyer Agency Agreement',
+          pageCount: 5,
+        },
+      ]);
+
+      // Mock document type and template lookup
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'doc-type-id',
+          documentTypeName: 'Buyer Agency Agreement',
+        },
+      } as any);
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'doc-template-id',
+        },
+      } as any);
+
+      // Mock document creation
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'created-document-id',
+      } as any);
+
+      // Mock document signer creation
+      mockDocumentSignerClient.create.mockResolvedValue({
+        id: 'signer-id',
+      } as any);
+
+      const request = createTestAgreementRequest();
+      request.isDraft = false; // Explicitly set to false
+
+      const response = await agreementService.create(request);
+
+      expect(response).toBeDefined();
+      expect(response.transactionId).toBe('new-transaction-456');
+
+      // Verify DocuSign envelope WAS created
+      expect(response.envelopeId).toBe('envelope-456');
+      expect(response.documents).toHaveLength(1);
+      expect(response.documents![0].name).toBe('Buyer Agency Agreement');
+
+      // Verify DocuSign service WAS called
+      expect(mockDocusignService.createDraftEnvelope).toHaveBeenCalled();
+      expect(mockDocusignService.listDocuments).toHaveBeenCalledWith('envelope-456');
+
+      // Verify document and document signers WERE created
+      expect(mockDocumentTypeClient.findByDocumentTypeCode).toHaveBeenCalled();
+      expect(mockDocumentClient.create).toHaveBeenCalled();
+      expect(mockDocumentSignerClient.create).toHaveBeenCalled();
+    });
+
+    it('should create DocuSign envelope when isDraft is undefined (default behavior)', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const createdTransaction = createTestTransaction({
+        id: 'new-transaction-789',
+      });
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        email: 'john.doe@example.com',
+        profile: {
+          id: 'profile-123',
+          userId: 'buyer-user-123',
+          address1: '123 Main St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
+          preferredUsername: 'johndoe',
+          gender: null,
+          birthday: null,
+          locale: 'en-US',
+          createdBy: 'test',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deleted: false,
+        } as any,
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-123',
+        email: 'agent@example.com',
+        profile: {
+          id: 'profile-456',
+          userId: 'agent-user-123',
+          address1: '456 Agent St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
+          preferredUsername: 'agent',
+          gender: null,
+          birthday: null,
+          locale: 'en-US',
+          createdBy: 'test',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deleted: false,
+        } as any,
+      });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+      mockTransactionClient.create.mockResolvedValue({
+        id: createdTransaction.id,
+      });
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: createdTransaction,
+      });
+      mockTransactionClient.update.mockResolvedValue(undefined);
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123') {
+          return Promise.resolve({ user: buyerUser });
+        } else if (id === 'agent-user-123') {
+          return Promise.resolve({ user: agentUser });
+        }
+        return Promise.reject(new Error('User not found'));
+      });
+
+      // Mock DocuSign envelope creation
+      mockDocusignService.createDraftEnvelope.mockResolvedValue('envelope-789');
+      mockDocusignService.listDocuments.mockResolvedValue([
+        {
+          documentId: '1',
+          name: 'Buyer Agency Agreement',
+          pageCount: 5,
+        },
+      ]);
+
+      // Mock document type and template lookup
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'doc-type-id',
+          documentTypeName: 'Buyer Agency Agreement',
+        },
+      } as any);
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'doc-template-id',
+        },
+      } as any);
+
+      // Mock document creation
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'created-document-id',
+      } as any);
+
+      // Mock document signer creation
+      mockDocumentSignerClient.create.mockResolvedValue({
+        id: 'signer-id',
+      } as any);
+
+      const request = createTestAgreementRequest();
+      // isDraft is undefined (not set)
+
+      const response = await agreementService.create(request);
+
+      expect(response).toBeDefined();
+      expect(response.transactionId).toBe('new-transaction-789');
+
+      // Verify DocuSign envelope WAS created (default behavior when isDraft is undefined)
+      expect(response.envelopeId).toBe('envelope-789');
+      expect(mockDocusignService.createDraftEnvelope).toHaveBeenCalled();
+    });
+
+  });
+
+  // ============================================================================
+  // Tests: update()
+  // ============================================================================
+
+  describe('update()', () => {
+    it('should call updateDraft when updating an existing draft', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const existingTransaction = createTestTransaction({
+        id: 'existing-draft-123',
+      });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+
+      // Mock updateDraft (not create)
+      mockTransactionClient.updateDraft.mockResolvedValue(undefined);
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: existingTransaction,
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+
+      const request = createTestUpdateAgreementRequest();
+      request.isDraft = true; // Still saving as draft
+
+      const response = await agreementService.update(
+        'existing-draft-123',
+        request,
+      );
+
+      expect(response).toBeDefined();
+      expect(response.transactionId).toBe('existing-draft-123');
+
+      // Verify updateDraft was called instead of create
+      expect(mockTransactionClient.updateDraft).toHaveBeenCalledWith(
+        'existing-draft-123',
+        expect.objectContaining({
+          agentId: 'agent-user-123',
+        }),
+      );
+      expect(mockTransactionClient.create).not.toHaveBeenCalled();
+    });
+
+    it('should update draft and create envelope when isDraft=false', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const existingTransaction = createTestTransaction({
+        id: 'existing-draft-456',
+      });
+      const buyerUser = createTestUser({
+        id: 'buyer-user-123',
+        email: 'john.doe@example.com',
+        profile: {
+          id: 'profile-123',
+          userId: 'buyer-user-123',
+          address1: '123 Main St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
+          preferredUsername: 'johndoe',
+          gender: null,
+          birthday: null,
+          locale: 'en-US',
+          createdBy: 'test',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deleted: false,
+        } as any,
+      });
+      const agentUser = createTestUser({
+        id: 'agent-user-123',
+        email: 'agent@example.com',
+        profile: {
+          id: 'profile-456',
+          userId: 'agent-user-123',
+          address1: '456 Agent St',
+          address2: null,
+          city: 'Wichita',
+          state: 'KS',
+          postalCode: '67202',
+          preferredUsername: 'agent',
+          gender: null,
+          birthday: null,
+          locale: 'en-US',
+          createdBy: 'test',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          deleted: false,
+        } as any,
+      });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+      mockTransactionClient.updateDraft.mockResolvedValue(undefined);
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: existingTransaction,
+      });
+      mockTransactionClient.update.mockResolvedValue(undefined);
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne.mockImplementation((id: string) => {
+        if (id === 'buyer-user-123') {
+          return Promise.resolve({ user: buyerUser });
+        } else if (id === 'agent-user-123') {
+          return Promise.resolve({ user: agentUser });
+        }
+        return Promise.reject(new Error('User not found'));
+      });
+
+      // Mock DocuSign envelope creation
+      mockDocusignService.createDraftEnvelope.mockResolvedValue(
+        'finalized-envelope-123',
+      );
+      mockDocusignService.listDocuments.mockResolvedValue([
+        {
+          documentId: '1',
+          name: 'Buyer Agency Agreement',
+          pageCount: 5,
+        },
+      ]);
+
+      // Mock document type and template lookup
+      mockDocumentTypeClient.findByDocumentTypeCode.mockResolvedValue({
+        documentType: {
+          id: 'doc-type-id',
+          documentTypeName: 'Buyer Agency Agreement',
+        },
+      } as any);
+      mockDocumentTemplateClient.findByDocumentTypeCode.mockResolvedValue({
+        documentTemplate: {
+          id: 'doc-template-id',
+        },
+      } as any);
+
+      // Mock document creation
+      mockDocumentClient.create.mockResolvedValue({
+        id: 'created-document-id',
+      } as any);
+
+      // Mock document signer creation
+      mockDocumentSignerClient.create.mockResolvedValue({
+        id: 'signer-id',
+      } as any);
+
+      const request = createTestUpdateAgreementRequest();
+      request.isDraft = false; // Finalizing the draft
+
+      const response = await agreementService.update(
+        'existing-draft-456',
+        request,
+      );
+
+      expect(response).toBeDefined();
+      expect(response.transactionId).toBe('existing-draft-456');
+
+      // Verify updateDraft was called
+      expect(mockTransactionClient.updateDraft).toHaveBeenCalledWith(
+        'existing-draft-456',
+        expect.objectContaining({
+          agentId: 'agent-user-123',
+        }),
+      );
+      expect(mockTransactionClient.create).not.toHaveBeenCalled();
+
+      // Verify DocuSign envelope WAS created (finalizing the draft)
+      expect(response.envelopeId).toBe('finalized-envelope-123');
+      expect(mockDocusignService.createDraftEnvelope).toHaveBeenCalled();
     });
   });
 

@@ -122,6 +122,7 @@ describe('AgreementController', () => {
       endDate: '2026-01-01',
       state: 'Kansas',
       commission: 20,
+      commissionBasedOn: 'PURCHASE_PRICE',
       additionalTerms: 'Must close by noon on Friday',
     });
 
@@ -892,6 +893,7 @@ describe('AgreementController', () => {
       endDate: '2026-01-01',
       state: 'Kansas',
       commission: 20,
+      commissionBasedOn: 'PURCHASE_PRICE',
       additionalTerms: 'Must close by noon on Friday',
     });
   });

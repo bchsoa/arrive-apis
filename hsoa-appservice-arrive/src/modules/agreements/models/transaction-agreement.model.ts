@@ -35,6 +35,12 @@ export class TransactionAgreement {
   signedAt?: Date;
 
   @ApiProperty({
+    description: 'Date and time when the agreement was created',
+    example: '2025-01-01T10:00:00.000Z',
+  })
+  createdAt: Date;
+
+  @ApiProperty({
     description: 'Current status of the agreement',
     enum: TransactionAgreementStatus,
     example: TransactionAgreementStatus.ACTIVE,

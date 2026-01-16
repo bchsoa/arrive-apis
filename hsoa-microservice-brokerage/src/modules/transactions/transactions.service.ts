@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   CreateBrokerageTransactionRequest,
   UpdateBrokerageTransactionRequest,
+  UpdateDraftBrokerageTransactionRequest,
   CreateBrokerageTransactionResponse,
   GetBrokerageTransactionsResponse,
   GetBrokerageTransactionResponse,
@@ -69,6 +70,19 @@ export class TransactionsService {
         // Try to find existing user by email
         const existingUser = await this.userClient.findByEmail(party.email!);
         userId = existingUser.user.id;
+
+        // Update existing user with new info (address, phone, name may have changed)
+        await this.userClient.update(userId, {
+          firstName: party.firstName!,
+          middleName: party.middleName,
+          lastName: party.lastName!,
+          phone: party.phone!,
+          address1: party.address1,
+          address2: party.address2,
+          city: party.city,
+          state: party.state,
+          postalCode: party.postalCode,
+        });
       } catch {
         // User doesn't exist, create new user in auth.users
         const createUserRequest: CreateUserRequest = {
@@ -115,7 +129,9 @@ export class TransactionsService {
         transaction.state = request.state;
         transaction.sourceSystem = SourceSystem.ARRIVE;
         transaction.transactionType = TransactionType.SALE;
-        transaction.status = TransactionStatus.PENDING;
+        transaction.status = request.isDraft
+          ? TransactionStatus.DRAFT
+          : TransactionStatus.PENDING;
         transaction.isActive = true;
 
         // Set the buyer agent relationship
@@ -153,11 +169,17 @@ export class TransactionsService {
         agreement.createdBy = 'system';
         agreement.agent = agent;
         agreement.transaction = transaction;
-        agreement.transactionAgreementStatus =
-          TransactionAgreementStatus.PENDING;
+        agreement.transactionAgreementStatus = request.isDraft
+          ? TransactionAgreementStatus.DRAFT
+          : TransactionAgreementStatus.PENDING;
         agreement.startDate = request.startDate;
         agreement.endDate = request.endDate;
-        agreement.data = JSON.stringify({ commission: request.commission });
+        agreement.data = JSON.stringify({
+          commission: request.commission,
+          commissionBasedOn: request.commissionBasedOn,
+          commissionFee: request.commissionFee,
+          agentToBuyerNotes: request.agentToBuyerNotes,
+        });
         agreement.signedAt = undefined;
 
         await entityManager.save(agreement);
@@ -331,6 +353,279 @@ export class TransactionsService {
     transaction.deleted = true;
     transaction.deletedAt = new Date();
     await this.brokerageTransactionRepository.save(transaction);
+  }
+
+  /**
+   * Updates an existing draft transaction with new buyer/co-buyer info and contract terms.
+   * This is used when finalizing a draft agreement - it updates all records before
+   * the DocuSign envelope is created.
+   */
+  async updateDraft(
+    id: string,
+    request: UpdateDraftBrokerageTransactionRequest,
+  ): Promise<void> {
+    const transaction = await this.findTransactionOrThrow(id);
+    const { buyers, cobuyers } = this.extractAndValidateBuyerParties(request);
+    const { existingBuyerParty, existingCobuyerParties } =
+      await this.getExistingPartiesForTransaction(id);
+
+    await this.dataSource.transaction(async (entityManager) => {
+      await this.updatePrimaryBuyerUser(existingBuyerParty, buyers[0]);
+
+      await this.syncCobuyerParties(
+        cobuyers,
+        existingCobuyerParties,
+        transaction,
+        entityManager,
+      );
+
+      await this.updateTransactionStatusIfFinalizing(
+        transaction,
+        request,
+        entityManager,
+      );
+
+      await this.updateAgreementRecord(transaction, request, entityManager);
+    });
+  }
+
+  private async findTransactionOrThrow(
+    id: string,
+  ): Promise<BrokerageTransactionEntity> {
+    const transaction = await this.brokerageTransactionRepository.findOne({
+      where: { id },
+      relations: ['transactionAgreements'],
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(
+        `Brokerage transaction with ID ${id} not found`,
+      );
+    }
+
+    return transaction;
+  }
+
+  private extractAndValidateBuyerParties(
+    request: UpdateDraftBrokerageTransactionRequest,
+  ): { buyers: CreatePartyRequest[]; cobuyers: CreatePartyRequest[] } {
+    const buyers = request.parties.filter(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+    const cobuyers = request.parties.filter(
+      (p) => p.partyType === PartyType.COBUYER,
+    );
+
+    if (buyers.length !== 1) {
+      throw new Error('Exactly one BUYER party is required');
+    }
+
+    return { buyers, cobuyers };
+  }
+
+  private async getExistingPartiesForTransaction(id: string): Promise<{
+    existingBuyerParty: PartyEntity | undefined;
+    existingCobuyerParties: PartyEntity[];
+  }> {
+    const existingParties = await this.partyRepository.find({
+      where: { transaction: { id } },
+    });
+
+    return {
+      existingBuyerParty: existingParties.find(
+        (p) => p.partyType === PartyType.BUYER,
+      ),
+      existingCobuyerParties: existingParties.filter(
+        (p) => p.partyType === PartyType.COBUYER,
+      ),
+    };
+  }
+
+  private async updatePrimaryBuyerUser(
+    existingBuyerParty: PartyEntity | undefined,
+    buyerRequest: CreatePartyRequest,
+  ): Promise<void> {
+    if (existingBuyerParty) {
+      await this.updateUserFromPartyRequest(
+        buyerRequest,
+        existingBuyerParty.userId,
+      );
+    }
+  }
+
+  private async syncCobuyerParties(
+    requestedCobuyers: CreatePartyRequest[],
+    existingCobuyerParties: PartyEntity[],
+    transaction: BrokerageTransactionEntity,
+    entityManager: EntityManager,
+  ): Promise<void> {
+    const existingCobuyerMap = await this.buildExistingCobuyerEmailMap(
+      existingCobuyerParties,
+    );
+    const processedEmails = new Set<string>();
+
+    for (const cobuyer of requestedCobuyers) {
+      const existingParty = existingCobuyerMap.get(cobuyer.email!);
+
+      if (existingParty) {
+        await this.updateUserFromPartyRequest(cobuyer, existingParty.userId);
+        processedEmails.add(cobuyer.email!);
+      } else {
+        await this.createNewCobuyerParty(cobuyer, transaction, entityManager);
+      }
+    }
+
+    await this.removeDeletedCobuyers(
+      existingCobuyerMap,
+      processedEmails,
+      entityManager,
+    );
+  }
+
+  private async buildExistingCobuyerEmailMap(
+    existingCobuyerParties: PartyEntity[],
+  ): Promise<Map<string, PartyEntity>> {
+    const map = new Map<string, PartyEntity>();
+
+    for (const party of existingCobuyerParties) {
+      const user = await this.userClient.findOne(party.userId);
+      map.set(user.user.email, party);
+    }
+
+    return map;
+  }
+
+  private async createNewCobuyerParty(
+    cobuyer: CreatePartyRequest,
+    transaction: BrokerageTransactionEntity,
+    entityManager: EntityManager,
+  ): Promise<void> {
+    const userId = await this.findOrCreateUserForCobuyer(cobuyer);
+
+    const partyEntity = new PartyEntity();
+    partyEntity.createdBy = 'system';
+    partyEntity.userId = userId;
+    partyEntity.partyType = PartyType.COBUYER;
+    partyEntity.verified = true;
+    partyEntity.enabled = true;
+    partyEntity.transaction = transaction;
+
+    await entityManager.save(partyEntity);
+  }
+
+  private async findOrCreateUserForCobuyer(
+    cobuyer: CreatePartyRequest,
+  ): Promise<string> {
+    try {
+      const existingUser = await this.userClient.findByEmail(cobuyer.email!);
+      return existingUser.user.id;
+    } catch {
+      return this.createNewUserFromPartyRequest(cobuyer);
+    }
+  }
+
+  private async createNewUserFromPartyRequest(
+    party: CreatePartyRequest,
+  ): Promise<string> {
+    const createUserRequest = new CreateUserRequest();
+    createUserRequest.provider = 'local';
+    createUserRequest.username = party.email!.split('@')[0];
+    createUserRequest.password = 'TempPassword123!';
+    createUserRequest.firstName = party.firstName!;
+    createUserRequest.middleName = party.middleName;
+    createUserRequest.lastName = party.lastName!;
+    createUserRequest.email = party.email!;
+    createUserRequest.phone = party.phone!;
+    createUserRequest.address1 = party.address1;
+    createUserRequest.address2 = party.address2;
+    createUserRequest.city = party.city;
+    createUserRequest.state = party.state;
+    createUserRequest.postalCode = party.postalCode;
+    createUserRequest.sourceSystem = 'ARRIVE';
+    createUserRequest.verified = false;
+    createUserRequest.enabled = true;
+
+    const createdUser = await this.userClient.create(createUserRequest);
+    return createdUser.id;
+  }
+
+  private async removeDeletedCobuyers(
+    existingCobuyerMap: Map<string, PartyEntity>,
+    processedEmails: Set<string>,
+    entityManager: EntityManager,
+  ): Promise<void> {
+    for (const [email, party] of existingCobuyerMap) {
+      if (!processedEmails.has(email)) {
+        await entityManager.remove(party);
+      }
+    }
+  }
+
+  private async updateTransactionStatusIfFinalizing(
+    transaction: BrokerageTransactionEntity,
+    request: UpdateDraftBrokerageTransactionRequest,
+    entityManager: EntityManager,
+  ): Promise<void> {
+    if (request.state) {
+      transaction.state = request.state;
+    }
+
+    const isFinalizing =
+      !request.isDraft && transaction.status === TransactionStatus.DRAFT;
+    if (isFinalizing) {
+      transaction.status = TransactionStatus.PENDING;
+    }
+
+    await entityManager.save(transaction);
+  }
+
+  private async updateAgreementRecord(
+    transaction: BrokerageTransactionEntity,
+    request: UpdateDraftBrokerageTransactionRequest,
+    entityManager: EntityManager,
+  ): Promise<void> {
+    const agreement = transaction.transactionAgreements?.[0];
+    if (!agreement) return;
+
+    agreement.startDate = request.startDate;
+    agreement.endDate = request.endDate;
+    agreement.data = JSON.stringify({
+      commission: request.commission,
+      commissionBasedOn: request.commissionBasedOn,
+      commissionFee: request.commissionFee,
+      agentToBuyerNotes: request.agentToBuyerNotes,
+    });
+
+    const isFinalizing =
+      !request.isDraft &&
+      agreement.transactionAgreementStatus === TransactionAgreementStatus.DRAFT;
+    if (isFinalizing) {
+      agreement.transactionAgreementStatus = TransactionAgreementStatus.PENDING;
+    }
+
+    await entityManager.save(agreement);
+  }
+
+  /**
+   * Helper to update a user record from party request data
+   */
+  private async updateUserFromPartyRequest(
+    partyRequest: CreatePartyRequest,
+    userId: string,
+  ): Promise<void> {
+    const updateRequest = {
+      email: partyRequest.email,
+      firstName: partyRequest.firstName,
+      lastName: partyRequest.lastName,
+      phone: partyRequest.phone,
+      address1: partyRequest.address1,
+      address2: partyRequest.address2,
+      city: partyRequest.city,
+      state: partyRequest.state,
+      postalCode: partyRequest.postalCode,
+    };
+
+    await this.userClient.update(userId, updateRequest);
   }
 
   /**

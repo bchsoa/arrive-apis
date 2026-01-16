@@ -14,7 +14,8 @@ describe('convertUserToAgent', () => {
       phone: '555-1234',
     };
 
-    const agent = convertUserToAgent(user as User, agentId);
+    const notes = 'Let me know if you have any questions!';
+    const agent = convertUserToAgent(user as User, agentId, notes);
 
     expect(agent.id).toBe(agentId);
     expect(agent.firstName).toBe('John');
@@ -22,7 +23,7 @@ describe('convertUserToAgent', () => {
     expect(agent.middleName).toBe('M');
     expect(agent.email).toBe('john.doe@example.com');
     expect(agent.phone).toBe('555-1234');
-    expect(agent.notes).toBe('Let me know if you have any questions!');
+    expect(agent.notes).toBe(notes);
   });
 
   it('should use empty string for phone when not provided', () => {
@@ -36,6 +37,19 @@ describe('convertUserToAgent', () => {
     const agent = convertUserToAgent(user as User, agentId);
 
     expect(agent.phone).toBe('');
+  });
+
+  it('should use empty string for notes when not provided', () => {
+    const user: Partial<User> = {
+      firstName: 'John',
+      lastName: 'Doe',
+      email: 'john.doe@example.com',
+      phone: '555-1234',
+    };
+
+    const agent = convertUserToAgent(user as User, agentId);
+
+    expect(agent.notes).toBe('');
   });
 
   it('should throw ConflictException when firstName is missing', () => {

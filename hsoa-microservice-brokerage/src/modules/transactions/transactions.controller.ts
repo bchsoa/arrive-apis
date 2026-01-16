@@ -13,6 +13,7 @@ import {
 import {
   CreateBrokerageTransactionRequest,
   UpdateBrokerageTransactionRequest,
+  UpdateDraftBrokerageTransactionRequest,
   CreateBrokerageTransactionResponse,
   GetBrokerageTransactionResponse,
   GetBrokerageTransactionsResponse,
@@ -57,6 +58,15 @@ export class TransactionsController implements BrokerageTransactionOperations {
     @Body() request: UpdateBrokerageTransactionRequest,
   ): Promise<void> {
     await this.transactionsService.update(id, request);
+  }
+
+  @Patch(':id/draft')
+  @HttpCode(204)
+  async updateDraft(
+    @Param('id') id: string,
+    @Body() request: UpdateDraftBrokerageTransactionRequest,
+  ): Promise<void> {
+    await this.transactionsService.updateDraft(id, request);
   }
 
   @Delete(':id')

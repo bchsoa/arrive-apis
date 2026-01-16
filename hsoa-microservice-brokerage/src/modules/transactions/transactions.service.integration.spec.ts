@@ -80,6 +80,8 @@ describe('TransactionsService Integration Tests', () => {
     mockUserClient = {
       findByEmail: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
+      findOne: jest.fn(),
     } as any;
 
     // Create NestJS Testing Module
@@ -152,6 +154,13 @@ describe('TransactionsService Integration Tests', () => {
     mockUserClient.create.mockResolvedValue({
       id: '550e8400-e29b-41d4-a716-446655440010',
     });
+    mockUserClient.update.mockResolvedValue(undefined);
+    mockUserClient.findOne.mockResolvedValue({
+      user: {
+        id: '550e8400-e29b-41d4-a716-446655440010',
+        email: 'test@example.com',
+      },
+    } as any);
   });
 
   // ============================================================================
@@ -355,9 +364,11 @@ describe('TransactionsService Integration Tests', () => {
       expect(parties).toHaveLength(4);
     });
 
-    it('should reuse existing user if email already exists', async () => {
+    it('should reuse existing user and update their info if email already exists', async () => {
       const buyer = createTestPartyRequest(PartyType.BUYER, {
         email: 'existing@example.com',
+        firstName: 'Updated',
+        lastName: 'Name',
       });
       const request = createTestTransactionRequest([buyer]);
 
@@ -368,14 +379,25 @@ describe('TransactionsService Integration Tests', () => {
       const response = await transactionsService.create(request);
 
       // Verify findByEmail was called
-
       expect(mockUserClient.findByEmail).toHaveBeenCalledWith(
         'existing@example.com',
       );
 
       // Verify create was NOT called (user already exists)
-
       expect(mockUserClient.create).not.toHaveBeenCalled();
+
+      // Verify update WAS called with new info
+      expect(mockUserClient.update).toHaveBeenCalledWith('existing-user-id', {
+        firstName: 'Updated',
+        middleName: undefined,
+        lastName: 'Name',
+        phone: '+15555555555',
+        address1: '123 Main St',
+        address2: undefined,
+        city: 'Wichita',
+        state: 'KS',
+        postalCode: '67202',
+      });
 
       // Verify party was created with existing user ID
       const parties = await partyRepository.find({

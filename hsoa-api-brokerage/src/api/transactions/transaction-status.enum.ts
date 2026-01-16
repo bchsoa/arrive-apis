@@ -1,4 +1,5 @@
 export enum TransactionStatus {
+  DRAFT = 'DRAFT',
   PENDING = 'PENDING',
   ACTIVE = 'ACTIVE',
   UNDER_CONTRACT = 'UNDER_CONTRACT',

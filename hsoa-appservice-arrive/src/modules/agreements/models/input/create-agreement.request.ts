@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsDate,
   IsNotEmpty,
   IsNumber,
@@ -9,6 +10,7 @@ import {
 } from 'class-validator';
 import { CreateBuyerRequest } from './create-buyer.request';
 import { Type } from 'class-transformer';
+import { CommissionBasedOn } from '@hsoa/hsoa-api-brokerage';
 
 export class CreateAgreementRequest {
   @ApiProperty({
@@ -57,10 +59,47 @@ export class CreateAgreementRequest {
   commission: number;
 
   @ApiProperty({
+    description: 'What the commission is based on',
+    example: 'purchase_price',
+  })
+  @IsNotEmpty()
+  @IsString()
+  commissionBasedOn: CommissionBasedOn;
+
+  @ApiProperty({
+    description: 'Commission fee amount in dollars',
+    example: 1500.0,
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  commissionFee?: number;
+
+  @ApiProperty({
     description: 'Contact Additional terms',
     example: 'Must close by noon on Friday',
     required: false,
   })
   @IsOptional()
   additionalTerms?: string;
+
+  @ApiProperty({
+    description:
+      'When true, saves as draft without creating DocuSign envelope. User can later finalize and send.',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isDraft?: boolean;
+
+  @ApiProperty({
+    description: 'Notes from the agent to appear on the buyer agreement',
+    example: 'Please review section 3 carefully.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  agentToBuyerNotes?: string;
 }

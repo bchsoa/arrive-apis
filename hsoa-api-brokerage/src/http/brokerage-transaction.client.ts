@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { BrokerageTransactionOperations } from '../api/transactions/brokerage-transaction.operations';
 import { CreateBrokerageTransactionRequest } from '../api/transactions/input/create.brokerage-transaction.request';
 import { UpdateBrokerageTransactionRequest } from '../api/transactions/input/update.brokerage-transaction.request';
+import { UpdateDraftBrokerageTransactionRequest } from '../api/transactions/input/update-draft.brokerage-transaction.request';
 import { CreateBrokerageTransactionResponse } from '../api/transactions/output/create.brokerage-transaction.response';
 import { GetBrokerageTransactionsResponse } from '../api/transactions/output/get.brokerage-transactions.response';
 import { GetBrokerageTransactionResponse } from '../api/transactions/output/get.brokerage-transaction.response';
@@ -64,6 +65,18 @@ export class BrokerageTransactionClient extends BrokerageTransactionOperations {
     await firstValueFrom(
       this.http.patch<void>(
         `${this.serviceUrl}/api/v1/brokerages/transactions/${id}`,
+        request,
+      ),
+    );
+  }
+
+  async updateDraft(
+    id: string,
+    request: UpdateDraftBrokerageTransactionRequest,
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.patch<void>(
+        `${this.serviceUrl}/api/v1/brokerages/transactions/${id}/draft`,
         request,
       ),
     );

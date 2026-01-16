@@ -5,17 +5,48 @@ import { convertUserToBuyer } from './user-to-buyer.converter';
 import { convertUserToAgent } from './user-to-agent.converter';
 import { MortgageAddendum } from '../models/mortgage-addendum.model';
 
+/**
+ * Extracts agentToBuyerNotes from the first agreement's data JSON field.
+ */
+function extractAgentNotes(
+  agreements: BrokerageTransaction['brokerageTransactionAgreements'],
+): string | undefined {
+  if (!agreements || agreements.length === 0) return undefined;
+
+  const firstAgreement = agreements[0];
+  if (!firstAgreement.data) return undefined;
+
+  try {
+    const dataJson = JSON.parse(firstAgreement.data);
+    return dataJson.agentToBuyerNotes ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function convertToAgreementResponse(
   transaction: BrokerageTransaction,
   buyerUser: User,
   buyerId: string,
   agentUser: User,
   agentId: string,
+  coBuyerUsers: { user: User; userId: string }[] = [],
 ): GetAgreementResponse {
   const response = new GetAgreementResponse();
   response.transactionId = transaction.id;
   response.buyer = convertUserToBuyer(buyerUser, buyerId);
-  response.agent = convertUserToAgent(agentUser, agentId);
+
+  // Convert co-buyers and attach to primary buyer
+  response.buyer.coBuyers = coBuyerUsers.map((coBuyer) =>
+    convertUserToBuyer(coBuyer.user, coBuyer.userId),
+  );
+
+  // Extract agent notes from agreement data
+  const agentNotes = extractAgentNotes(
+    transaction.brokerageTransactionAgreements,
+  );
+
+  response.agent = convertUserToAgent(agentUser, agentId, agentNotes);
   response.agreements = transaction.brokerageTransactionAgreements;
   response.documents = transaction.brokerageTransactionDocuments;
   response.mortgageAddendum = transaction.mortgageAddendum

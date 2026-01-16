@@ -11,7 +11,11 @@ import { PhmLambdaClient } from './clients/phm-lambda.client';
 import { PhmPayloadData } from './types/phm-payload.types';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
+import { UpdateAgreementRequest } from './models/input/update-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
+
+/** Shared agreement data type for create/update operations */
+type AgreementRequestData = CreateAgreementRequest | UpdateAgreementRequest;
 import { CreateCoBuyerRequest } from './models/input/create-cobuyer.request';
 import { BuyerDeliveryPreference } from './models/input/send-links.request';
 import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
@@ -22,6 +26,7 @@ import {
   COBUYER_TAB_LABELS,
 } from './constants/docusign-tab-labels';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
+import { UpdateAgreementResponse } from './models/output/update.agreement.response';
 import { BuyerSummary } from './models/buyer-summary.model';
 import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
@@ -127,26 +132,113 @@ export class AgreementService {
       transactionId,
     );
 
-    const { envelopeId, documents } = await this.createEnvelopeForTransaction(
-      user,
-      request,
-      parties.primaryBuyerParty,
-      parties.coBuyerParties,
-      transactionId,
-    );
+    // Skip DocuSign envelope creation for draft agreements
+    let envelopeId: string | undefined;
+    let documents: { documentId: string; name: string; pageCount: number }[] =
+      [];
 
-    await this.createDocumentAndSigners(
-      envelopeId,
+    if (!request.isDraft) {
+      const envelopeResult = await this.createEnvelopeForTransaction(
+        user,
+        request,
+        parties.primaryBuyerParty,
+        parties.coBuyerParties,
+        transactionId,
+      );
+      envelopeId = envelopeResult.envelopeId;
+      documents = envelopeResult.documents;
+
+      await this.createDocumentAndSigners(
+        envelopeId,
+        transactionId,
+        parties.allParties,
+        buyers,
+        user,
+      );
+
+      this.logger.log(
+        `[CreateAgreement] Created agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
+        AgreementService.name,
+      );
+    } else {
+      this.logger.log(
+        `[CreateAgreement] Saved draft agreement with ${buyers.length} buyer(s) for transaction ${transactionId} (no DocuSign envelope)`,
+        AgreementService.name,
+      );
+    }
+
+    return {
       transactionId,
-      parties.allParties,
       buyers,
-      user,
-    );
+      envelopeId,
+      documents,
+    };
+  }
+
+  async update(
+    transactionId: string,
+    request: UpdateAgreementRequest,
+  ): Promise<UpdateAgreementResponse> {
+    const user = this.validateAgentProfile(this.authContextService.getUser());
+
+    const { buyerRequest, coBuyerRequests } = this.buildPartyRequests(request);
 
     this.logger.log(
-      `[CreateAgreement] Created agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
+      `[UpdateAgreement] Updating draft transaction ${transactionId}`,
       AgreementService.name,
     );
+
+    await this.updateBrokerageTransaction(
+      user,
+      transactionId,
+      buyerRequest,
+      coBuyerRequests,
+      request,
+    );
+
+    const parties = await this.fetchTransactionParties(transactionId);
+
+    const buyers = this.buildBuyerSummaries(
+      parties.primaryBuyerParty,
+      parties.coBuyerParties,
+      request,
+      transactionId,
+    );
+
+    // Skip DocuSign envelope creation for draft agreements
+    let envelopeId: string | undefined;
+    let documents: { documentId: string; name: string; pageCount: number }[] =
+      [];
+
+    if (!request.isDraft) {
+      const envelopeResult = await this.createEnvelopeForTransaction(
+        user,
+        request,
+        parties.primaryBuyerParty,
+        parties.coBuyerParties,
+        transactionId,
+      );
+      envelopeId = envelopeResult.envelopeId;
+      documents = envelopeResult.documents;
+
+      await this.createDocumentAndSigners(
+        envelopeId,
+        transactionId,
+        parties.allParties,
+        buyers,
+        user,
+      );
+
+      this.logger.log(
+        `[UpdateAgreement] Updated agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
+        AgreementService.name,
+      );
+    } else {
+      this.logger.log(
+        `[UpdateAgreement] Updated draft agreement with ${buyers.length} buyer(s) for transaction ${transactionId} (no DocuSign envelope)`,
+        AgreementService.name,
+      );
+    }
 
     return {
       transactionId,
@@ -894,7 +986,7 @@ export class AgreementService {
   /**
    * Builds party requests for buyer and co-buyers
    */
-  private buildPartyRequests(request: CreateAgreementRequest): {
+  private buildPartyRequests(request: AgreementRequestData): {
     buyerRequest: CreatePartyRequest;
     coBuyerRequests: CreatePartyRequest[];
   } {
@@ -943,10 +1035,14 @@ export class AgreementService {
       agentId: user.id,
       parties: [buyerRequest, ...coBuyerRequests],
       commission: request.commission,
+      commissionBasedOn: request.commissionBasedOn,
+      commissionFee: request.commissionFee,
       startDate: request.startDate,
       endDate: request.endDate,
       state: request.state,
       data: '',
+      isDraft: request.isDraft,
+      agentToBuyerNotes: request.agentToBuyerNotes,
     });
 
     if (!response || !response.id) {
@@ -960,6 +1056,35 @@ export class AgreementService {
       );
 
     return transactionResponse.transaction.id;
+  }
+
+  /**
+   * Updates an existing draft transaction with new buyer/co-buyer info and contract terms
+   */
+  private async updateBrokerageTransaction(
+    user: User,
+    transactionId: string,
+    buyerRequest: CreatePartyRequest,
+    coBuyerRequests: CreatePartyRequest[],
+    request: AgreementRequestData,
+  ): Promise<void> {
+    await withMicroserviceErrorHandling<void>(
+      () =>
+        this.transactionClient.updateDraft(transactionId, {
+          agentId: user.id,
+          parties: [buyerRequest, ...coBuyerRequests],
+          commission: request.commission,
+          commissionBasedOn: request.commissionBasedOn,
+          commissionFee: request.commissionFee,
+          startDate: request.startDate,
+          endDate: request.endDate,
+          state: request.state,
+          data: '',
+          isDraft: request.isDraft,
+          agentToBuyerNotes: request.agentToBuyerNotes,
+        }),
+      `Failed to update draft transaction ${transactionId}`,
+    );
   }
 
   /**
@@ -997,7 +1122,7 @@ export class AgreementService {
   private buildBuyerSummaries(
     primaryBuyerParty: Party | undefined,
     coBuyerParties: Party[],
-    request: CreateAgreementRequest,
+    request: AgreementRequestData,
     transactionId: string,
   ): BuyerSummary[] {
     const buyers: BuyerSummary[] = [];
@@ -1045,7 +1170,7 @@ export class AgreementService {
    */
   private async createEnvelopeForTransaction(
     user: User,
-    request: CreateAgreementRequest,
+    request: AgreementRequestData,
     primaryBuyerParty: Party | undefined,
     coBuyerParties: Party[],
     transactionId: string,
@@ -1339,9 +1464,13 @@ export class AgreementService {
         `Parties for transaction ${transaction.id} not found`,
       );
 
-    // Find buyer and agent parties
+    // Find buyer, co-buyer, and agent parties
     const buyerParty: Party | undefined = partiesResponse.parties.find(
       (p) => p.partyType === PartyType.BUYER,
+    );
+
+    const coBuyerParties: Party[] = partiesResponse.parties.filter(
+      (p) => p.partyType === PartyType.COBUYER,
     );
 
     const agentParty: Party | undefined = partiesResponse.parties.find(
@@ -1371,6 +1500,21 @@ export class AgreementService {
       `User with ID ${agentParty.userId} not found`,
     );
 
+    // Get user details for all co-buyers in parallel
+    const coBuyerUsers = await Promise.all(
+      coBuyerParties.map(async (coBuyerParty) => {
+        const coBuyerUserResponse =
+          await withMicroserviceErrorHandling<GetUserResponse>(
+            () => this.userClient.findOne(coBuyerParty.userId!),
+            `User with ID ${coBuyerParty.userId} not found`,
+          );
+        return {
+          user: coBuyerUserResponse.user,
+          userId: coBuyerParty.userId!,
+        };
+      }),
+    );
+
     // Convert to agreement response
     return convertToAgreementResponse(
       transaction,
@@ -1378,6 +1522,7 @@ export class AgreementService {
       buyerParty.userId!,
       agentUser.user,
       agentParty.id,
+      coBuyerUsers,
     );
   }
 
@@ -1398,7 +1543,7 @@ export class AgreementService {
    */
   private buildAgentTabs(
     user: User,
-    request: CreateAgreementRequest,
+    request: AgreementRequestData,
   ): SignerTabs {
     const textTabs: { tabLabel: string; value: string }[] = [];
 
