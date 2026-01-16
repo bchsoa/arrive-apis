@@ -4,6 +4,9 @@ metadata:
   name: {{ include "hsoa-appservice-auth.fullname" . }}
   labels:
     {{- include "hsoa-appservice-auth.labels" . | nindent 4 }}
+    # Add version labels
+    app.kubernetes.io/version: {{ .Values.image.tag | quote }}
+    app.kubernetes.io/commit: {{ .Values.gitCommit | default "unknown" | quote }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
@@ -13,6 +16,9 @@ spec:
     metadata:
       labels:
         {{- include "hsoa-appservice-auth.selectorLabels" . | nindent 8 }}
+        # Add version labels to pods
+        app.kubernetes.io/version: {{ .Values.image.tag | quote }}
+        app.kubernetes.io/commit: {{ .Values.gitCommit | default "unknown" | quote }}
     spec:
       {{- if .Values.serviceAccount.create }}
       serviceAccountName: {{ include "hsoa-appservice-auth.serviceAccountName" . }}

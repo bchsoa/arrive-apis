@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { VersionService } from '@hsoa/hsoa-library-health';
 import helmet from 'helmet';
 import { extractOrigin } from './utils/extract-origin';
 
@@ -97,8 +98,18 @@ async function bootstrap() {
   const port = configService.getServicePort('arrive');
   await app.listen(port);
 
+  const versionService = app.get(VersionService);
+  const versionInfo = versionService.getVersionInfo();
   logger.log(
     `Application is running on: http://localhost:${port}`,
+    'Bootstrap',
+  );
+  logger.log(
+    `Swagger UI is available at: http://localhost:${port}/api-docs`,
+    'Bootstrap',
+  );
+  logger.log(
+    `Version: ${versionInfo.version}, Commit: ${versionInfo.commit}, Build Time: ${versionInfo.buildTime}`,
     'Bootstrap',
   );
 }

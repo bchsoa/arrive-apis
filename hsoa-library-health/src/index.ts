@@ -13,3 +13,6 @@ export type {
   DiskHealthCheckConfig,
   DatabaseHealthCheckConfig,
 } from './interfaces/health-check-config.interface';
+
+export { VersionService } from './services/version.service';
+export { VersionInfo } from './interfaces/version-info';

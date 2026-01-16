@@ -126,7 +126,10 @@ The health check endpoint will return a standardized response:
   "status": "ok",
   "info": {
     "database": { "status": "up" },
-    "auth-service": { "status": "up" },
+    "auth-service": { 
+      "status": "up",
+      "version": "0.0.1"
+    },
     "memory_heap": { "status": "up" },
     "memory_rss": { "status": "up" },
     "disk": { "status": "up" }
@@ -134,10 +137,20 @@ The health check endpoint will return a standardized response:
   "error": {},
   "details": {
     "database": { "status": "up" },
-    "auth-service": { "status": "up" },
+    "auth-service": { 
+      "status": "up",
+      "version": "0.0.1"
+    },
     "memory_heap": { "status": "up" },
     "memory_rss": { "status": "up" },
     "disk": { "status": "up" }
+  },
+  "version": {
+    "version": "0.0.1",
+    "commit": "123456789abcdef",
+    "buildTime": "2026-01-06T12:00:00Z",
+    "environment": "local",
+    "nodeVersion": "v24.12.0"
   }
 }
 ```
@@ -164,6 +177,19 @@ The health check endpoint will return a standardized response:
   }
 }
 ```
+
+## Version Information
+
+Version information is automatically collected from: - version: package.json version (injected via Docker build) - commit: GIT_COMMIT environment variable (injected via Docker build) - buildTime: BUILD_TIME environment variable (injected via Docker build) - environment: BUILD_ENV or NODE_ENV environment variable - nodeVersion: Node.js process.version
+
+### Using VersionService
+You can access version info programmatically:
+
+import { VersionService } from '@hsoa/hsoa-library-health';
+
+const versionService = app.get(VersionService);
+const versionInfo = versionService.getVersionInfo();
+
 
 ## Configuration Options
 

@@ -116,6 +116,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
@@ -123,6 +128,10 @@ jobs:
         run: |
           echo "Building Docker image: $ECR_REPO:$TAG"
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/arrive.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -153,12 +162,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/appservice-auth
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/auth.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -188,12 +206,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-brokerage
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/brokerage.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -223,12 +250,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-consumer
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/consumer.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -258,12 +294,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-messaging
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/messaging.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -293,12 +338,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ needs.setenv.outputs.tag }}
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-document
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/documents.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -405,6 +459,7 @@ jobs:
           helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set ingress.enabled=true \
             --set ingress.hostname=$API_HOSTNAME \
             --set ingress.groupName="arrive-sandbox" \
@@ -458,6 +513,7 @@ jobs:
           helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set ingress.enabled=false \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
@@ -504,6 +560,7 @@ jobs:
           helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
@@ -550,6 +607,7 @@ jobs:
           helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
@@ -601,6 +659,7 @@ jobs:
           helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
             --set externalSecrets.enabled=true \
             --timeout 300s
@@ -643,6 +702,7 @@ jobs:
             --namespace $NAMESPACE \
             --set image.tag=$TAG \
             --set image.repository=$ECR_REGISTRY/microservice-document \
+            --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \

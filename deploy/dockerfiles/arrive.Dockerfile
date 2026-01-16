@@ -25,6 +25,18 @@ RUN pnpm --filter hsoa-appservice-arrive build
 # Production stage
 FROM node:22-alpine AS production
 
+# Build-time arguments for version metadata
+ARG GIT_COMMIT=unknown
+ARG BUILD_TIME=unknown
+ARG BUILD_ENV=unknown
+ARG PACKAGE_VERSION=unknown
+
+# Inject as environment variables
+ENV GIT_COMMIT=${GIT_COMMIT}
+ENV BUILD_TIME=${BUILD_TIME}
+ENV BUILD_ENV=${BUILD_ENV}
+ENV PACKAGE_VERSION=${PACKAGE_VERSION}
+
 WORKDIR /app
 
 COPY --from=builder /app/package.json ./package.json

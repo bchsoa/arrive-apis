@@ -3,6 +3,7 @@ import { TerminusModule } from '@nestjs/terminus';
 import { HttpModule } from '@nestjs/axios';
 import { HealthController } from './health.controller';
 import type { HealthCheckModuleOptions } from '../interfaces/health-check-config.interface';
+import { VersionService } from '../services/version.service';
 
 export interface HealthCheckModuleAsyncOptions {
   imports?: any[];
@@ -19,6 +20,7 @@ export class HealthModule {
    */
   static forRoot(options?: HealthCheckModuleOptions): DynamicModule {
     const providers: any[] = [
+      VersionService,
       {
         provide: 'HEALTH_CHECK_OPTIONS',
         useValue: options || {},
@@ -30,6 +32,7 @@ export class HealthModule {
       imports: [TerminusModule, HttpModule],
       controllers: [HealthController],
       providers,
+      exports: [VersionService],
     };
   }
 
@@ -39,6 +42,7 @@ export class HealthModule {
    */
   static forRootAsync(options: HealthCheckModuleAsyncOptions): DynamicModule {
     const providers: Provider[] = [
+      VersionService,
       {
         provide: 'HEALTH_CHECK_OPTIONS',
         useFactory: options.useFactory,
@@ -55,6 +59,7 @@ export class HealthModule {
       ],
       controllers: [HealthController],
       providers,
+      exports: [VersionService],
     };
   }
 }

@@ -195,6 +195,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
@@ -202,6 +207,10 @@ jobs:
         run: |
           echo "Building Docker image: $ECR_REPO:$TAG"
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/arrive.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -244,6 +253,7 @@ jobs:
             --namespace arrive-apis \
             --create-namespace \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set ingress.enabled=true \
             --set ingress.hostname="api.sandbox.arrivehome.net" \
             --set externalSecrets.enabled=true \
@@ -296,12 +306,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/auth.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -341,6 +360,7 @@ jobs:
             --namespace authservice \
             --create-namespace \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set ingress.enabled=false \
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
@@ -384,12 +404,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/brokerage.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -426,6 +455,7 @@ jobs:
             --namespace brokerage \
             --create-namespace \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
@@ -469,12 +499,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/consumer.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -511,6 +550,7 @@ jobs:
             --namespace consumer \
             --create-namespace \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
@@ -553,12 +593,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/messaging.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -595,6 +644,7 @@ jobs:
             --namespace messaging \
             --create-namespace \
             --set image.tag=$TAG \
+            --set gitCommit=${{ github.sha }} \
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
@@ -637,12 +687,21 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
       - name: Build and Push Docker Image
         env:
           TAG: ${{ steps.set_tag.outputs.tag }}
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document
         run: |
           DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
             -f deploy/dockerfiles/documents.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -681,6 +740,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document \
+            --set gitCommit=${{ github.sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/sandbox/rds" \
             --set externalSecrets.secrets.DATABASE_HOST.property="host" \
