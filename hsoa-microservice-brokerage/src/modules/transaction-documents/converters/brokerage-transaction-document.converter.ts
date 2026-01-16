@@ -10,6 +10,7 @@ export function convertBrokerageTransactionDocument(
 
   return {
     id: entity.id,
+    documentId: entity.documentId,
     documentName: entity.documentName,
     documentTypeDescription: documentType?.documentTypeDescription,
     documentTypeName: documentType?.documentTypeName,

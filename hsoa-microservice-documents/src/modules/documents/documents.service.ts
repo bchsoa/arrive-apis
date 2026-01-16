@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import {
   BaseRepository,
   getErrorMessage,
@@ -199,6 +199,19 @@ export class DocumentsService {
     }
 
     return { document: convertDocumentEntity(document) };
+  }
+
+  async findByIds(ids: string[]): Promise<GetDocumentsResponse> {
+    if (ids.length === 0) {
+      return { documents: [] };
+    }
+
+    const documents = await this.documentsRepo.find({
+      where: { id: In(ids) },
+    });
+    return {
+      documents: convertDocumentEntities(documents),
+    };
   }
 
   async update(id: string, request: UpdateDocumentRequest): Promise<void> {

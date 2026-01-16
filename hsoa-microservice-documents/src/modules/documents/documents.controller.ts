@@ -8,6 +8,7 @@ import {
   HttpCode,
   UseInterceptors,
   Patch,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import {
@@ -48,6 +49,16 @@ export class DocumentsController implements DocumentOperations {
   })
   async findAll(): Promise<GetDocumentsResponse> {
     return await this.documentsService.findAll();
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get documents by IDs' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of documents',
+  })
+  async findByIds(@Query('ids') ids: string[]): Promise<GetDocumentsResponse> {
+    return await this.documentsService.findByIds(ids);
   }
 
   @Get(':id')

@@ -155,6 +155,7 @@ describe('AgreementService Integration Tests', () => {
       create: jest.fn(),
       findAll: jest.fn(),
       findOne: jest.fn(),
+      findByIds: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
     } as any;
@@ -333,6 +334,10 @@ describe('AgreementService Integration Tests', () => {
       transactionType: overrides?.transactionType || undefined,
       status: overrides?.status || TransactionStatus.PENDING,
       isActive: overrides?.isActive !== undefined ? overrides.isActive : true,
+      brokerageTransactionDocuments:
+        overrides?.brokerageTransactionDocuments || [],
+      brokerageTransactionAgreements:
+        overrides?.brokerageTransactionAgreements || [],
       ...overrides,
     } as BrokerageTransaction;
   }
@@ -975,8 +980,12 @@ describe('AgreementService Integration Tests', () => {
       expect(mockDocusignService.listDocuments).not.toHaveBeenCalled();
 
       // Verify document and document signers were NOT created
-      expect(mockDocumentTypeClient.findByDocumentTypeCode).not.toHaveBeenCalled();
-      expect(mockDocumentTemplateClient.findByDocumentTypeCode).not.toHaveBeenCalled();
+      expect(
+        mockDocumentTypeClient.findByDocumentTypeCode,
+      ).not.toHaveBeenCalled();
+      expect(
+        mockDocumentTemplateClient.findByDocumentTypeCode,
+      ).not.toHaveBeenCalled();
       expect(mockDocumentClient.create).not.toHaveBeenCalled();
       expect(mockDocumentSignerClient.create).not.toHaveBeenCalled();
 
@@ -1109,7 +1118,9 @@ describe('AgreementService Integration Tests', () => {
 
       // Verify DocuSign service WAS called
       expect(mockDocusignService.createDraftEnvelope).toHaveBeenCalled();
-      expect(mockDocusignService.listDocuments).toHaveBeenCalledWith('envelope-456');
+      expect(mockDocusignService.listDocuments).toHaveBeenCalledWith(
+        'envelope-456',
+      );
 
       // Verify document and document signers WERE created
       expect(mockDocumentTypeClient.findByDocumentTypeCode).toHaveBeenCalled();
@@ -1239,7 +1250,6 @@ describe('AgreementService Integration Tests', () => {
       expect(response.envelopeId).toBe('envelope-789');
       expect(mockDocusignService.createDraftEnvelope).toHaveBeenCalled();
     });
-
   });
 
   // ============================================================================
@@ -1493,6 +1503,10 @@ describe('AgreementService Integration Tests', () => {
         .mockResolvedValue({ user: buyerUser })
         .mockResolvedValue({ user: agentUser });
 
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [],
+      } as any);
+
       const response = await agreementService.findAll();
 
       expect(response.agreements).toHaveLength(2);
@@ -1537,6 +1551,120 @@ describe('AgreementService Integration Tests', () => {
         testAgentUserId,
       );
     });
+
+    it('should fetch documents and include page counts in findAll response', async () => {
+      const transaction = createTestTransaction({
+        id: 'transaction-with-docs',
+        brokerageTransactionDocuments: [
+          {
+            id: 'tx-doc-1',
+            documentId: 'doc-uuid-1',
+            brokerageTransactionId: 'transaction-with-docs',
+          },
+        ] as any,
+      });
+      const buyerUser = createTestUser({ id: 'buyer-user-123' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockTransactionClient.findAll.mockResolvedValue({
+        transactions: [transaction],
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: buyerUser })
+        .mockResolvedValueOnce({ user: agentUser });
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [
+          { id: 'doc-uuid-1', documentPages: 10, documentName: 'BAA' },
+        ],
+      } as any);
+
+      const response = await agreementService.findAll();
+
+      expect(response.agreements).toHaveLength(1);
+      expect(mockDocumentClient.findByIds).toHaveBeenCalledWith(['doc-uuid-1']);
+      expect(response.agreements[0].documents).toBeDefined();
+      expect(response.agreements[0].documents).toHaveLength(1);
+      expect(response.agreements[0].documents[0].pageCount).toBe(10);
+    });
+
+    it('should handle multiple transactions with different documents in findAll', async () => {
+      const transaction1 = createTestTransaction({
+        id: 'transaction-1',
+        brokerageTransactionDocuments: [
+          {
+            id: 'tx-doc-1',
+            documentId: 'doc-uuid-1',
+            brokerageTransactionId: 'transaction-1',
+          },
+        ] as any,
+      });
+      const transaction2 = createTestTransaction({
+        id: 'transaction-2',
+        brokerageTransactionDocuments: [
+          {
+            id: 'tx-doc-2',
+            documentId: 'doc-uuid-2',
+            brokerageTransactionId: 'transaction-2',
+          },
+        ] as any,
+      });
+      const buyerUser1 = createTestUser({ id: 'buyer-user-1' });
+      const buyerUser2 = createTestUser({ id: 'buyer-user-2' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+      const buyerParty1 = createTestParty({
+        userId: 'buyer-user-1',
+        partyType: PartyType.BUYER,
+      });
+      const buyerParty2 = createTestParty({
+        userId: 'buyer-user-2',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+      });
+
+      mockTransactionClient.findAll.mockResolvedValue({
+        transactions: [transaction1, transaction2],
+      });
+      mockPartyClient.findByTransactionId
+        .mockResolvedValueOnce({ parties: [buyerParty1, agentParty] })
+        .mockResolvedValueOnce({ parties: [buyerParty2, agentParty] });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: buyerUser1 })
+        .mockResolvedValueOnce({ user: agentUser })
+        .mockResolvedValueOnce({ user: buyerUser2 })
+        .mockResolvedValueOnce({ user: agentUser });
+      mockDocumentClient.findByIds
+        .mockResolvedValueOnce({
+          documents: [
+            { id: 'doc-uuid-1', documentPages: 5, documentName: 'BAA 1' },
+          ],
+        } as any)
+        .mockResolvedValueOnce({
+          documents: [
+            { id: 'doc-uuid-2', documentPages: 8, documentName: 'BAA 2' },
+          ],
+        } as any);
+
+      const response = await agreementService.findAll();
+
+      expect(response.agreements).toHaveLength(2);
+      expect(mockDocumentClient.findByIds).toHaveBeenCalledTimes(2);
+      expect(response.agreements[0].documents[0].pageCount).toBe(5);
+      expect(response.agreements[1].documents[0].pageCount).toBe(8);
+    });
   });
 
   // ============================================================================
@@ -1545,7 +1673,11 @@ describe('AgreementService Integration Tests', () => {
 
   describe('findOne()', () => {
     it('should return agreement by hashed ID', async () => {
-      const transaction = createTestTransaction();
+      const transaction = createTestTransaction({
+        brokerageTransactionDocuments: [
+          { documentId: 'doc-1', brokerageTransactionId: 'transaction-123' },
+        ] as any,
+      });
       const buyerUser = createTestUser({ id: 'buyer-user-123' });
       const agentUser = createTestUser({ id: 'agent-user-123' });
       const buyerParty = createTestParty({
@@ -1565,6 +1697,9 @@ describe('AgreementService Integration Tests', () => {
       mockUserClient.findOne
         .mockResolvedValueOnce({ user: buyerUser })
         .mockResolvedValueOnce({ user: agentUser });
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [{ id: 'doc-1', documentPages: 5 }],
+      } as any);
 
       // Create a valid hashed ID format
       const hashedId = Buffer.from(
@@ -1579,6 +1714,7 @@ describe('AgreementService Integration Tests', () => {
       expect(mockTransactionClient.findOne).toHaveBeenCalledWith(
         'transaction-123',
       );
+      expect(mockDocumentClient.findByIds).toHaveBeenCalledWith(['doc-1']);
     });
 
     it('should throw error for invalid hashed ID', async () => {
@@ -1635,7 +1771,9 @@ describe('AgreementService Integration Tests', () => {
     });
 
     it('should return agreement for co-buyer using COBUYER party type', async () => {
-      const transaction = createTestTransaction();
+      const transaction = createTestTransaction({
+        brokerageTransactionDocuments: [],
+      });
       const coBuyerUser = createTestUser({ id: 'cobuyer-user-456' });
       const agentUser = createTestUser({ id: 'agent-user-123' });
 
@@ -1663,6 +1801,9 @@ describe('AgreementService Integration Tests', () => {
       mockUserClient.findOne
         .mockResolvedValueOnce({ user: coBuyerUser })
         .mockResolvedValueOnce({ user: agentUser });
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [],
+      } as any);
 
       // Hash with co-buyer's userId
       const hashedId = Buffer.from(
@@ -1705,6 +1846,159 @@ describe('AgreementService Integration Tests', () => {
       await expect(agreementService.findOne(hashedId)).rejects.toThrow(
         'Buyer party not found',
       );
+    });
+
+    it('should fetch documents and include page counts in response', async () => {
+      const transaction = createTestTransaction({
+        id: 'transaction-with-docs',
+        brokerageTransactionDocuments: [
+          {
+            id: 'tx-doc-1',
+            documentId: 'doc-uuid-1',
+            brokerageTransactionId: 'transaction-with-docs',
+          },
+          {
+            id: 'tx-doc-2',
+            documentId: 'doc-uuid-2',
+            brokerageTransactionId: 'transaction-with-docs',
+          },
+        ] as any,
+      });
+      const buyerUser = createTestUser({ id: 'buyer-user-123' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({ transaction });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: buyerUser })
+        .mockResolvedValueOnce({ user: agentUser });
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [
+          { id: 'doc-uuid-1', documentPages: 5, documentName: 'BAA' },
+          { id: 'doc-uuid-2', documentPages: 3, documentName: 'Addendum' },
+        ],
+      } as any);
+
+      const hashedId = Buffer.from(
+        'buyerId:buyer-user-123+transactionId:transaction-with-docs',
+      ).toString('base64');
+
+      const response = await agreementService.findOne(hashedId);
+
+      expect(mockDocumentClient.findByIds).toHaveBeenCalledWith([
+        'doc-uuid-1',
+        'doc-uuid-2',
+      ]);
+
+      // Verify response includes documents with page counts
+      expect(response.documents).toBeDefined();
+      expect(response.documents).toHaveLength(2);
+      expect(response.documents[0].pageCount).toBe(5);
+      expect(response.documents[1].pageCount).toBe(3);
+    });
+
+    it('should handle transaction with no documents', async () => {
+      const transaction = createTestTransaction({
+        id: 'transaction-no-docs',
+        brokerageTransactionDocuments: [],
+      });
+      const buyerUser = createTestUser({ id: 'buyer-user-123' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({ transaction });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: buyerUser })
+        .mockResolvedValueOnce({ user: agentUser });
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [],
+      } as any);
+
+      const hashedId = Buffer.from(
+        'buyerId:buyer-user-123+transactionId:transaction-no-docs',
+      ).toString('base64');
+
+      const response = await agreementService.findOne(hashedId);
+
+      expect(mockDocumentClient.findByIds).toHaveBeenCalledWith([]);
+      expect(response.documents).toBeDefined();
+      expect(response.documents).toHaveLength(0);
+    });
+
+    it('should handle document not found in documents response', async () => {
+      const transaction = createTestTransaction({
+        id: 'transaction-missing-doc',
+        brokerageTransactionDocuments: [
+          {
+            id: 'tx-doc-1',
+            documentId: 'doc-uuid-1',
+            brokerageTransactionId: 'transaction-missing-doc',
+          },
+          {
+            id: 'tx-doc-2',
+            documentId: 'doc-uuid-missing',
+            brokerageTransactionId: 'transaction-missing-doc',
+          },
+        ] as any,
+      });
+      const buyerUser = createTestUser({ id: 'buyer-user-123' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({ transaction });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: buyerUser })
+        .mockResolvedValueOnce({ user: agentUser });
+      // One missing document
+      mockDocumentClient.findByIds.mockResolvedValue({
+        documents: [
+          { id: 'doc-uuid-1', documentPages: 7, documentName: 'BAA' },
+        ],
+      } as any);
+
+      const hashedId = Buffer.from(
+        'buyerId:buyer-user-123+transactionId:transaction-missing-doc',
+      ).toString('base64');
+
+      const response = await agreementService.findOne(hashedId);
+
+      // Verify response includes both documents, but missing one has undefined pageCount
+      expect(response.documents).toHaveLength(2);
+      expect(response.documents[0].pageCount).toBe(7);
+      expect(response.documents[1].pageCount).toBeUndefined();
     });
   });
 

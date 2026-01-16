@@ -58,6 +58,7 @@ import {
   DocumentTemplateClient,
   DocumentTypeClient,
   DocumentTypeCode,
+  GetDocumentsResponse,
   SignerRole,
 } from '@hsoa/hsoa-api-documents';
 import {
@@ -154,6 +155,7 @@ export class AgreementService {
         parties.allParties,
         buyers,
         user,
+        documents,
       );
 
       this.logger.log(
@@ -227,6 +229,7 @@ export class AgreementService {
         parties.allParties,
         buyers,
         user,
+        documents,
       );
 
       this.logger.log(
@@ -398,40 +401,29 @@ export class AgreementService {
       `User with ID ${agentParty.userId} not found`,
     );
 
+    // Fetch documents associated with the brokerage transaction documents
+    const documentsResponse =
+      await withMicroserviceErrorHandling<GetDocumentsResponse>(
+        () =>
+          this.documentClient.findByIds(
+            brokerageTransactionResponse.transaction.brokerageTransactionDocuments.map(
+              (txDoc) => txDoc.documentId,
+            ),
+          ),
+        `Unable to retrieve documents for brokerage transaction ${brokerageTransactionResponse.transaction.id}`,
+      );
+
     const response = convertToAgreementResponse(
       brokerageTransactionResponse.transaction,
       buyerUser.user,
       buyerId,
       agentUser.user,
       agentParty.id,
+      documentsResponse.documents,
     );
 
-    // Include envelope ID and fetch document metadata from DocuSign (includes page counts)
     const envelopeId = brokerageTransactionResponse.transaction.envelopeId;
     response.envelopeId = envelopeId ?? undefined;
-
-    if (envelopeId) {
-      try {
-        const docusignDocuments =
-          await this.docusignService.listDocuments(envelopeId);
-        response.documents = docusignDocuments.map((doc) => ({
-          id: doc.documentId,
-          documentName: doc.name,
-          pageCount: doc.pageCount,
-        }));
-        this.logger.log(
-          `[FindOne] Fetched ${response.documents.length} documents from envelope ${envelopeId}`,
-          AgreementService.name,
-        );
-      } catch (error) {
-        // Log but don't fail - return empty documents rather than failing the whole request
-        this.logger.error(
-          `[FindOne] Failed to fetch documents from envelope ${envelopeId}: ${error instanceof Error ? error.message : String(error)}`,
-          undefined,
-          AgreementService.name,
-        );
-      }
-    }
 
     return response;
   }
@@ -1283,6 +1275,11 @@ export class AgreementService {
     allParties: Party[],
     buyers: BuyerSummary[],
     user: User,
+    documents: {
+      documentId: string;
+      name: string;
+      pageCount: number;
+    }[],
   ): Promise<void> {
     if (!envelopeId) {
       this.logger.warn(
@@ -1336,6 +1333,10 @@ export class AgreementService {
                 envelopeId,
                 agreementId: transactionId,
               }),
+              documentPages: documents.reduce(
+                (sum, doc) => sum + doc.pageCount,
+                0,
+              ),
               hidden: false,
               createdBy: user.id,
             }),
@@ -1500,6 +1501,16 @@ export class AgreementService {
       `User with ID ${agentParty.userId} not found`,
     );
 
+    // Fetch documents associated with the brokerage transaction documents
+    const documentIds = transaction.brokerageTransactionDocuments.map(
+      (txDoc) => txDoc.documentId,
+    );
+    const documentsResponse =
+      await withMicroserviceErrorHandling<GetDocumentsResponse>(
+        () => this.documentClient.findByIds(documentIds),
+        `Unable to retrieve documents for brokerage transaction ${transaction.id}`,
+      );
+
     // Get user details for all co-buyers in parallel
     const coBuyerUsers = await Promise.all(
       coBuyerParties.map(async (coBuyerParty) => {
@@ -1522,6 +1533,7 @@ export class AgreementService {
       buyerParty.userId!,
       agentUser.user,
       agentParty.id,
+      documentsResponse.documents,
       coBuyerUsers,
     );
   }

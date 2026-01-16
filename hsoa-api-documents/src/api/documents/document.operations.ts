@@ -10,6 +10,7 @@ export abstract class DocumentOperations {
   ): Promise<CreateDocumentResponse>;
   abstract findAll(): Promise<GetDocumentsResponse>;
   abstract findOne(id: string): Promise<GetDocumentResponse>;
+  abstract findByIds(ids: string[]): Promise<GetDocumentsResponse>;
   abstract update(id: string, request: UpdateDocumentRequest): Promise<void>;
   abstract remove(id: string): Promise<void>;
 }

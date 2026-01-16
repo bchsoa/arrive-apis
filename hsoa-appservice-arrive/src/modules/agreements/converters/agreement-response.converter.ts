@@ -4,6 +4,7 @@ import { User } from '@hsoa/hsoa-api-auth';
 import { convertUserToBuyer } from './user-to-buyer.converter';
 import { convertUserToAgent } from './user-to-agent.converter';
 import { MortgageAddendum } from '../models/mortgage-addendum.model';
+import { Document } from '@hsoa/hsoa-api-documents';
 
 /**
  * Extracts agentToBuyerNotes from the first agreement's data JSON field.
@@ -30,6 +31,7 @@ export function convertToAgreementResponse(
   buyerId: string,
   agentUser: User,
   agentId: string,
+  documents: Document[],
   coBuyerUsers: { user: User; userId: string }[] = [],
 ): GetAgreementResponse {
   const response = new GetAgreementResponse();
@@ -48,7 +50,15 @@ export function convertToAgreementResponse(
 
   response.agent = convertUserToAgent(agentUser, agentId, agentNotes);
   response.agreements = transaction.brokerageTransactionAgreements;
-  response.documents = transaction.brokerageTransactionDocuments;
+  response.documents = transaction.brokerageTransactionDocuments.map(
+    (txDoc) => {
+      const document = documents.find((doc) => doc.id === txDoc.documentId);
+      return {
+        ...txDoc,
+        pageCount: document?.documentPages,
+      };
+    },
+  );
   response.mortgageAddendum = transaction.mortgageAddendum
     ? (transaction.mortgageAddendum as MortgageAddendum)
     : undefined;

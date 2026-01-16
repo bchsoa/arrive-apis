@@ -51,6 +51,13 @@ export class DocumentClient extends DocumentOperations {
     );
   }
 
+  async findByIds(ids: string[]): Promise<GetDocumentsResponse> {
+    const idsParam = ids.join(',');
+    return this.getData<GetDocumentsResponse>(
+      `${this.serviceUrl}/api/v1/documents?ids=${encodeURIComponent(idsParam)}`,
+    );
+  }
+
   async update(id: string, request: UpdateDocumentRequest): Promise<void> {
     await firstValueFrom(
       this.http.patch<void>(
