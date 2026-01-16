@@ -3,8 +3,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import {
   CreateUserRequest,
   UpdateUserRequest,
@@ -26,45 +26,50 @@ import { LoggerService } from '@hsoa/hsoa-library-logging';
 export class UsersService {
   constructor(
     @InjectRepository(AuthUserEntity)
-    private userRepository: Repository<AuthUserEntity>,
+    private readonly userRepository: Repository<AuthUserEntity>,
     @InjectRepository(UserProfileEntity)
-    private userProfileRepository: Repository<UserProfileEntity>,
+    private readonly userProfileRepository: Repository<UserProfileEntity>,
     private readonly logger: LoggerService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
-    const user = new AuthUserEntity();
-    user.createdBy = 'system';
-    user.provider = request.provider;
-    user.username = request.username;
-    user.password = await bcrypt.hash(request.password, 10);
-    user.firstName = request.firstName;
-    user.middleName = request.middleName;
-    user.lastName = request.lastName;
-    user.displayName = request.displayName;
-    user.email = request.email;
-    user.phone = request.phone;
-    user.sourceSystem = request.sourceSystem;
-    user.sub = request.sub;
-    user.verified = request.verified ?? false;
-    user.enabled = request.enabled ?? true;
+    // Use database transaction to ensure user and profile are created atomically
+    return await this.dataSource.transaction(async (entityManager) => {
+      const user = new AuthUserEntity();
+      user.createdBy = 'system';
+      user.provider = request.provider;
+      user.username = request.username;
+      user.password = await bcrypt.hash(request.password, 10);
+      user.firstName = request.firstName;
+      user.middleName = request.middleName;
+      user.lastName = request.lastName;
+      user.displayName = request.displayName;
+      user.email = request.email;
+      user.phone = request.phone;
+      user.sourceSystem = request.sourceSystem;
+      user.sub = request.sub;
+      user.verified = request.verified ?? false;
+      user.enabled = request.enabled ?? true;
 
-    await this.userRepository.save(user);
+      await entityManager.save(user);
 
-    const userProfile = new UserProfileEntity();
-    userProfile.createdBy = 'system';
-    userProfile.user = user;
-    userProfile.address1 = request.address1;
-    userProfile.address2 = request.address2;
-    userProfile.city = request.city;
-    userProfile.state = request.state;
-    userProfile.postalCode = request.postalCode;
+      const userProfile = new UserProfileEntity();
+      userProfile.createdBy = 'system';
+      userProfile.user = user;
+      userProfile.address1 = request.address1;
+      userProfile.address2 = request.address2;
+      userProfile.city = request.city;
+      userProfile.state = request.state;
+      userProfile.postalCode = request.postalCode;
 
-    await this.userProfileRepository.save(userProfile);
+      await entityManager.save(userProfile);
 
-    const response = new CreateUserResponse();
-    response.id = user.id;
-    return response;
+      const response = new CreateUserResponse();
+      response.id = user.id;
+      return response;
+    });
   }
 
   async findAll(): Promise<GetUsersResponse> {
@@ -226,43 +231,47 @@ export class UsersService {
       `[${UsersService.name}] - JIT provisioning new user: email=${email}, sub=${sub}`,
       UsersService.name,
     );
-    const newUser = new AuthUserEntity();
-    newUser.createdBy = 'system-jit';
-    newUser.provider = provider;
-    newUser.sub = sub;
-    newUser.email = email;
-    newUser.username = email;
-    newUser.password = await bcrypt.hash(crypto.randomUUID(), 10); // Placeholder, never used with Cognito
-    newUser.sourceSystem = 'arrive';
-    newUser.verified = true;
-    newUser.enabled = true;
-    // firstName, lastName, phone remain undefined (to be collected later)
 
-    await this.userRepository.save(newUser);
-    this.logger.log(
-      `[${UsersService.name}] - Created new user: ${newUser.id}`,
-      UsersService.name,
-    );
+    // Use database transaction to ensure user and profile are created atomically
+    return await this.dataSource.transaction(async (entityManager) => {
+      const newUser = new AuthUserEntity();
+      newUser.createdBy = 'system-jit';
+      newUser.provider = provider;
+      newUser.sub = sub;
+      newUser.email = email;
+      newUser.username = email;
+      newUser.password = await bcrypt.hash(crypto.randomUUID(), 10); // Placeholder, never used with Cognito
+      newUser.sourceSystem = 'arrive';
+      newUser.verified = true;
+      newUser.enabled = true;
+      // firstName, lastName, phone remain undefined (to be collected later)
 
-    // Create empty profile
-    const userProfile = new UserProfileEntity();
-    userProfile.createdBy = 'system-jit';
-    userProfile.user = newUser;
-    await this.userProfileRepository.save(userProfile);
-    this.logger.log(
-      `[${UsersService.name}] - Created user profile for user: ${newUser.id}`,
-      UsersService.name,
-    );
+      await entityManager.save(newUser);
+      this.logger.log(
+        `[${UsersService.name}] - Created new user: ${newUser.id}`,
+        UsersService.name,
+      );
 
-    // Re-fetch with relations
-    const savedUser = await this.userRepository.findOne({
-      where: { sub },
-      relations: ['profile'],
+      // Create empty profile
+      const userProfile = new UserProfileEntity();
+      userProfile.createdBy = 'system-jit';
+      userProfile.user = newUser;
+      await entityManager.save(userProfile);
+      this.logger.log(
+        `[${UsersService.name}] - Created user profile for user: ${newUser.id}`,
+        UsersService.name,
+      );
+
+      // Re-fetch with relations
+      const savedUser = await entityManager.findOne(AuthUserEntity, {
+        where: { sub },
+        relations: ['profile'],
+      });
+
+      const response = new GetUserResponse();
+      response.user = convertUserEntity(savedUser!);
+      return response;
     });
-
-    const response = new GetUserResponse();
-    response.user = convertUserEntity(savedUser!);
-    return response;
   }
 
   async update(id: string, request: UpdateUserRequest): Promise<void> {

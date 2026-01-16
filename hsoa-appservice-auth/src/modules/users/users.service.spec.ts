@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { UnauthorizedException } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
@@ -13,10 +14,24 @@ type MockRepository = {
   find: jest.Mock;
 };
 
+type MockEntityManager = {
+  save: jest.Mock<Promise<unknown>, [unknown, unknown?]>;
+  findOne: jest.Mock<
+    Promise<AuthUserEntity | null>,
+    [typeof AuthUserEntity, unknown]
+  >;
+};
+
+type MockDataSource = {
+  transaction: jest.Mock<
+    Promise<unknown>,
+    [(manager: EntityManager) => Promise<unknown>]
+  >;
+};
+
 describe('UsersService', () => {
   let service: UsersService;
   let userRepository: MockRepository;
-  let userProfileRepository: MockRepository;
 
   const mockUser: Partial<AuthUserEntity> = {
     id: 'user-123',
@@ -37,7 +52,35 @@ describe('UsersService', () => {
     } as unknown as UserProfileEntity,
   };
 
+  let mockEntityManager: MockEntityManager;
+  let mockDataSource: MockDataSource;
+
   beforeEach(async () => {
+    mockEntityManager = {
+      save: jest
+        .fn()
+        .mockImplementation((entityType: unknown, entity?: unknown) => {
+          // Handle both signatures: save(entity) and save(EntityType, entity)
+          const actualEntity = entity || entityType;
+          return Promise.resolve(actualEntity);
+        }) as MockEntityManager['save'],
+      findOne: jest
+        .fn()
+        .mockResolvedValue(null) as MockEntityManager['findOne'],
+    };
+
+    mockDataSource = {
+      transaction: jest
+        .fn()
+        .mockImplementation(
+          async (callback: (manager: EntityManager) => Promise<unknown>) => {
+            return await callback(
+              mockEntityManager as unknown as EntityManager,
+            );
+          },
+        ) as MockDataSource['transaction'],
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
@@ -60,12 +103,15 @@ describe('UsersService', () => {
           useValue: LoggerFactory('test-users-service', 'debug'),
         },
         LoggerService,
+        {
+          provide: DataSource,
+          useValue: mockDataSource,
+        },
       ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);
     userRepository = module.get(getRepositoryToken(AuthUserEntity));
-    userProfileRepository = module.get(getRepositoryToken(UserProfileEntity));
   });
 
   afterEach(() => {
@@ -129,14 +175,13 @@ describe('UsersService', () => {
         createdBy: 'system-jit',
       };
 
-      // Neither sub nor email found
+      // Neither sub nor email found outside transaction
       userRepository.findOne
         .mockResolvedValueOnce(null) // findOne by sub
-        .mockResolvedValueOnce(null) // findOne by email
-        .mockResolvedValueOnce(newUser); // re-fetch after save
+        .mockResolvedValueOnce(null); // findOne by email
 
-      userRepository.save.mockResolvedValue(newUser);
-      userProfileRepository.save.mockResolvedValue({});
+      // Inside transaction, entityManager.findOne returns the saved user
+      mockEntityManager.findOne.mockResolvedValue(newUser);
 
       const result = await service.findOrProvisionBySub(
         'brand-new-sub',
@@ -145,7 +190,10 @@ describe('UsersService', () => {
       );
 
       expect(result.user).toBeDefined();
-      expect(userRepository.save).toHaveBeenCalledWith(
+      // Verify transaction was used
+      expect(mockDataSource.transaction).toHaveBeenCalled();
+      // Verify entityManager.save was called for both user and profile
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
         expect.objectContaining({
           sub: 'brand-new-sub',
           email: 'newuser@example.com',
@@ -157,7 +205,8 @@ describe('UsersService', () => {
           enabled: true,
         }),
       );
-      expect(userProfileRepository.save).toHaveBeenCalledWith(
+      // Verify profile was also saved within the transaction
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
         expect.objectContaining({
           createdBy: 'system-jit',
         }),
@@ -179,11 +228,10 @@ describe('UsersService', () => {
       // Not found by sub, found by email but with different sub
       userRepository.findOne
         .mockResolvedValueOnce(null) // findOne by sub
-        .mockResolvedValueOnce(existingUserWithDifferentSub) // findOne by email (has different sub)
-        .mockResolvedValueOnce(newUser); // re-fetch after save
+        .mockResolvedValueOnce(existingUserWithDifferentSub); // findOne by email (has different sub)
 
-      userRepository.save.mockResolvedValue(newUser);
-      userProfileRepository.save.mockResolvedValue({});
+      // Inside transaction, entityManager.findOne returns the new user
+      mockEntityManager.findOne.mockResolvedValue(newUser);
 
       const result = await service.findOrProvisionBySub(
         'new-sub',
@@ -193,7 +241,8 @@ describe('UsersService', () => {
 
       expect(result.user).toBeDefined();
       // Should create a new user since email exists with different sub
-      expect(userRepository.save).toHaveBeenCalledWith(
+      expect(mockDataSource.transaction).toHaveBeenCalled();
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
         expect.objectContaining({
           sub: 'new-sub',
           createdBy: 'system-jit',
@@ -203,16 +252,14 @@ describe('UsersService', () => {
 
     it('should use default provider cognito when not specified', async () => {
       userRepository.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(mockUser);
+        .mockResolvedValueOnce(null) // by sub
+        .mockResolvedValueOnce(null); // by email
 
-      userRepository.save.mockResolvedValue(mockUser);
-      userProfileRepository.save.mockResolvedValue({});
+      mockEntityManager.findOne.mockResolvedValue(mockUser); // re-fetch in transaction
 
       await service.findOrProvisionBySub('new-sub', 'test@example.com');
 
-      expect(userRepository.save).toHaveBeenCalledWith(
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
         expect.objectContaining({
           provider: 'cognito',
         }),

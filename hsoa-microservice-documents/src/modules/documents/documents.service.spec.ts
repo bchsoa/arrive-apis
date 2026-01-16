@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 /* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-return */
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { NotFoundException } from '@nestjs/common';
@@ -153,8 +154,38 @@ describe('DocumentsService', () => {
       },
     };
 
+    // Mock entity manager for transactions
+    const mockEntityManager = {
+      save: jest.fn().mockImplementation((entityType: any, entity: any) => {
+        // Handle both signatures: save(entity) and save(EntityType, entity)
+        const actualEntity = entity || entityType;
+
+        // If saving a document, include documentTemplate info
+        if (actualEntity.documentTemplate) {
+          return Promise.resolve({
+            ...actualEntity,
+            id: actualEntity.id || 'doc-1',
+            documentTemplate: mockDocumentTemplate,
+            docDataJson: actualEntity.docDataJson || { envelopeId: 'env-123' },
+          });
+        }
+
+        return Promise.resolve({
+          ...actualEntity,
+          id: actualEntity.id || 'doc-1',
+        });
+      }),
+    };
+
     mockDataSource = {
       createQueryRunner: jest.fn().mockReturnValue(mockQueryRunner),
+      transaction: jest
+        .fn()
+        .mockImplementation(
+          async (callback: (entityManager: any) => Promise<any>) => {
+            return await callback(mockEntityManager);
+          },
+        ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -249,7 +280,7 @@ describe('DocumentsService', () => {
       // Assert
       expect(result).toBeDefined();
       expect(result.id).toBe('doc-1');
-      expect(mockDocumentRepository.save).toHaveBeenCalled();
+      expect(mockDataSource.transaction).toHaveBeenCalled();
     });
 
     it('should throw NotFoundException if document type not found', async () => {

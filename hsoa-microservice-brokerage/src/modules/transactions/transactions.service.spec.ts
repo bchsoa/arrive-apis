@@ -167,6 +167,9 @@ describe('TransactionsService', () => {
       status: TransactionStatus.ACTIVE,
     };
 
+    let mockDataSource: any;
+    let mockEntityManager: any;
+
     beforeEach(() => {
       transactionRepository.findOne.mockResolvedValue(
         mockTransaction as BrokerageTransactionEntity,
@@ -175,6 +178,20 @@ describe('TransactionsService', () => {
         mockTransaction as BrokerageTransactionEntity,
       );
       agreementRepository.update.mockResolvedValue({ affected: 1 } as any);
+
+      // Mock entity manager for transactions
+      mockEntityManager = {
+        save: jest.fn().mockResolvedValue(mockTransaction),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
+      };
+
+      // Mock dataSource.transaction to execute the callback with mockEntityManager
+      mockDataSource = service['dataSource'];
+      mockDataSource.transaction = jest
+        .fn()
+        .mockImplementation(async (callback) => {
+          return await callback(mockEntityManager);
+        });
     });
 
     it('should update agreement status to COMPLETED when transaction status becomes COMPLETED', async () => {
@@ -185,8 +202,21 @@ describe('TransactionsService', () => {
       expect(transactionRepository.findOne).toHaveBeenCalledWith({
         where: { id: transactionId },
       });
-      expect(transactionRepository.save).toHaveBeenCalled();
-      expect(agreementRepository.update).toHaveBeenCalledWith(
+
+      // Verify database transaction was used
+      expect(mockDataSource.transaction).toHaveBeenCalled();
+
+      // Verify entityManager.save was called for transaction
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: transactionId,
+          status: TransactionStatus.COMPLETED,
+        }),
+      );
+
+      // Verify entityManager.update was called for agreements
+      expect(mockEntityManager.update).toHaveBeenCalledWith(
+        expect.anything(),
         { transaction: { id: transactionId } },
         {
           transactionAgreementStatus: TransactionAgreementStatus.COMPLETED,

@@ -12,9 +12,9 @@ catalogs:
   default:
     '@aws-sdk/client-s3': ^3.705.0
     '@aws-sdk/s3-request-presigner': ^3.705.0
-    '@nestjs/common': ^11.0.1
-    '@nestjs/core': ^11.0.1
-    '@nestjs/platform-express': ^11.0.1
+    '@nestjs/common': ^11.1.12
+    '@nestjs/core': ^11.1.12
+    '@nestjs/platform-express': ^11.1.12
     '@nestjs/axios': ^4.0.1
     '@nestjs/terminus': ^11.0.0
     class-transformer: ^0.5.1
@@ -38,7 +38,7 @@ catalogs:
     '@eslint/js': ^9.18.0
     '@nestjs/cli': ^11.0.0
     '@nestjs/schematics': ^11.0.0
-    '@nestjs/testing': ^11.0.1
+    '@nestjs/testing': ^11.1.12
     '@testcontainers/postgresql': ^11.8.1
     '@types/bcryptjs': ^2.4.6
     '@types/express': ^5.0.0

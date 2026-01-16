@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
   BaseRepository,
@@ -10,7 +10,6 @@ import {
 import {
   CreateDocumentRequest,
   CreateDocumentResponse,
-  CreateEsignDocumentResponse,
   DocumentStatus,
   DownloadDocusignDocumentResponse,
   FileType,
@@ -36,11 +35,11 @@ import {
   PartyClient,
   Party,
 } from '@hsoa/hsoa-api-brokerage';
-import { EsignDocumentsService } from '../esign-documents/esign-documents.service';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
 import { DocumentStorageEntity } from '../document-storage/entities/document-storage.entity';
 import { DocumentTypesService } from '../document-types/document-types.service';
 import { DocumentTemplatesService } from '../document-templates/document-templates.service';
+import { EsignDocumentEntity } from '../esign-documents/entities/esign-document.entity';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import {
   EmailClient,
@@ -62,8 +61,8 @@ export class DocumentsService {
     private readonly documentTemplateService: DocumentTemplatesService,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly transactionDocumentClient: BrokerageTransactionDocumentClient,
-    private readonly esignDocumentsService: EsignDocumentsService,
     private readonly documentStorageService: DocumentStorageService,
+    @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly emailClient: EmailClient,
     private readonly partyClient: PartyClient,
@@ -118,8 +117,40 @@ export class DocumentsService {
       createdBy: request.createdBy || 'system',
     });
 
-    const saved = await this.documentsRepo.save(document);
+    // Use database transaction to ensure document and esign document are created atomically
+    const saved = await this.dataSource.transaction(async (entityManager) => {
+      const savedDoc = await entityManager.save(DocumentEntity, document);
 
+      // Create esign document within same transaction if DocuSign template
+      if (
+        savedDoc?.documentTemplate.templateProviderCode ===
+        ProviderCode.DOCUSIGN
+      ) {
+        const esignDocument = new EsignDocumentEntity();
+        esignDocument.document = savedDoc;
+        esignDocument.eSignProviderCode = ProviderCode.DOCUSIGN;
+        esignDocument.providerEnvelopeId =
+          savedDoc.docDataJson?.envelopeId ?? '';
+        esignDocument.requestJson = JSON.stringify('{}');
+        esignDocument.responseJson = JSON.stringify('{}');
+        esignDocument.status = TransactionStatus.CLOSED;
+        esignDocument.createdBy = 'system';
+
+        const savedEsignDoc = await entityManager.save(
+          EsignDocumentEntity,
+          esignDocument,
+        );
+
+        this.logger.log(
+          `Created Esign Document ${savedEsignDoc.id}`,
+          DocumentsService.name,
+        );
+      }
+
+      return savedDoc;
+    });
+
+    // External service call - happens after transaction completes
     if (saved.businessType === BusinessType.BROKERAGE) {
       try {
         await this.transactionDocumentClient.create({
@@ -141,26 +172,6 @@ export class DocumentsService {
           logContext: DocumentsService.name,
         });
       }
-    }
-
-    if (
-      saved?.documentTemplate.templateProviderCode === ProviderCode.DOCUSIGN
-    ) {
-      const createEsignDocumentResponse: CreateEsignDocumentResponse =
-        await this.esignDocumentsService.create({
-          documentId: document.id,
-          eSignProviderCode: ProviderCode.DOCUSIGN,
-          providerEnvelopeId: document.docDataJson?.envelopeId ?? '',
-          requestJson: JSON.stringify('{}'),
-          responseJson: JSON.stringify('{}'),
-          status: TransactionStatus.CLOSED,
-          createdBy: 'system',
-        });
-
-      this.logger.log(
-        `Created Esign Document ${JSON.stringify(createEsignDocumentResponse)}`,
-        DocumentsService.name,
-      );
     }
 
     return { id: saved.id };

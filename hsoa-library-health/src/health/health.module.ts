@@ -1,5 +1,5 @@
 import { DynamicModule, Module, Provider, Type, InjectionToken, OptionalFactoryDependency } from '@nestjs/common';
-import { TerminusModule, TypeOrmHealthIndicator } from '@nestjs/terminus';
+import { TerminusModule } from '@nestjs/terminus';
 import { HttpModule } from '@nestjs/axios';
 import { HealthController } from './health.controller';
 import type { HealthCheckModuleOptions } from '../interfaces/health-check-config.interface';
@@ -25,14 +25,6 @@ export class HealthModule {
       },
     ];
 
-    // Conditionally provide TypeOrmHealthIndicator if database check is enabled
-    if (options?.database) {
-      providers.push({
-        provide: 'TypeOrmHealthIndicator',
-        useClass: TypeOrmHealthIndicator,
-      });
-    }
-
     return {
       module: HealthModule,
       imports: [TerminusModule, HttpModule],
@@ -53,13 +45,6 @@ export class HealthModule {
         inject: options.inject || [],
       },
     ];
-
-    // Provide TypeOrmHealthIndicator for async configurations
-    // The controller will decide whether to use it based on options.database
-    providers.push({
-      provide: 'TypeOrmHealthIndicator',
-      useClass: TypeOrmHealthIndicator,
-    });
 
     return {
       module: HealthModule,

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
   CreateBrokerageTransactionRequest,
@@ -15,7 +15,7 @@ import {
   CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { UserClient, CreateUserRequest } from '@hsoa/hsoa-api-auth';
-import { DocumentTypeClient } from '@hsoa/hsoa-api-documents';
+import { DocumentTypeClient, DocumentType } from '@hsoa/hsoa-api-documents';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import { PartyEntity } from '../parties/entities/party.entity';
@@ -29,16 +29,17 @@ import {
 export class TransactionsService {
   constructor(
     @InjectRepository(BrokerageTransactionEntity)
-    private brokerageTransactionRepository: Repository<BrokerageTransactionEntity>,
+    private readonly brokerageTransactionRepository: Repository<BrokerageTransactionEntity>,
     @InjectRepository(PartyEntity)
-    private partyRepository: Repository<PartyEntity>,
+    private readonly partyRepository: Repository<PartyEntity>,
     @InjectRepository(AgentEntity)
-    private agentRepository: Repository<AgentEntity>,
+    private readonly agentRepository: Repository<AgentEntity>,
     @InjectRepository(BrokerageTransactionAgreementEntity)
-    private agreementRepository: Repository<BrokerageTransactionAgreementEntity>,
-    private userClient: UserClient,
-    private documentTypeClient: DocumentTypeClient,
-    private dataSource: DataSource,
+    private readonly agreementRepository: Repository<BrokerageTransactionAgreementEntity>,
+    private readonly userClient: UserClient,
+    private readonly documentTypeClient: DocumentTypeClient,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(
@@ -294,17 +295,25 @@ export class TransactionsService {
     if (request.phmSurvey !== undefined)
       transaction.phmSurvey = request.phmSurvey;
 
-    await this.brokerageTransactionRepository.save(transaction);
-
-    // When transaction status becomes COMPLETED, also update associated agreements
+    // Use database transaction when updating agreements to ensure atomicity
     if (request.status === TransactionStatus.COMPLETED) {
-      await this.agreementRepository.update(
-        { transaction: { id } },
-        {
-          transactionAgreementStatus: TransactionAgreementStatus.COMPLETED,
-          signedAt: new Date(),
-        },
-      );
+      await this.dataSource.transaction(async (entityManager) => {
+        // Save transaction
+        await entityManager.save(transaction);
+
+        // Update associated agreements
+        await entityManager.update(
+          BrokerageTransactionAgreementEntity,
+          { transaction: { id } },
+          {
+            transactionAgreementStatus: TransactionAgreementStatus.COMPLETED,
+            signedAt: new Date(),
+          },
+        );
+      });
+    } else {
+      // No agreement update needed, just save the transaction
+      await this.brokerageTransactionRepository.save(transaction);
     }
   }
 
@@ -330,7 +339,7 @@ export class TransactionsService {
    */
   private async fetchDocumentTypesForTransactions(
     transactions: BrokerageTransactionEntity[],
-  ): Promise<Map<string, import('@hsoa/hsoa-api-documents').DocumentType>> {
+  ): Promise<Map<string, DocumentType>> {
     // Collect all unique document type IDs
     const documentTypeIds = new Set<string>();
     for (const transaction of transactions) {
@@ -349,10 +358,7 @@ export class TransactionsService {
     }
 
     // Fetch all document types in parallel
-    const documentTypeMap = new Map<
-      string,
-      import('@hsoa/hsoa-api-documents').DocumentType
-    >();
+    const documentTypeMap = new Map<string, DocumentType>();
 
     await Promise.all(
       Array.from(documentTypeIds).map(async (typeId) => {

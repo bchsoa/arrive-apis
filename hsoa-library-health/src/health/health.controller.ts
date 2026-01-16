@@ -7,8 +7,8 @@ import {
   DiskHealthIndicator,
   HealthCheckResult,
   HealthIndicatorFunction,
+  TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
-import type { TypeOrmHealthIndicator } from '@nestjs/terminus';
 import type { HealthCheckModuleOptions } from '../interfaces/health-check-config.interface';
 
 @Controller('health')
@@ -19,7 +19,6 @@ export class HealthController {
     private readonly memory: MemoryHealthIndicator,
     private readonly disk: DiskHealthIndicator,
     @Optional()
-    @Inject('TypeOrmHealthIndicator')
     private readonly db: TypeOrmHealthIndicator | undefined,
     @Inject('HEALTH_CHECK_OPTIONS')
     private readonly options: HealthCheckModuleOptions | undefined,

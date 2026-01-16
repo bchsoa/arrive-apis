@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import {
   CreateAgentRequest,
   CreateAgentResponse,
@@ -13,9 +13,11 @@ import { AgentLicenseEntity } from './entities/agent-license.entity';
 export class AgentsService {
   constructor(
     @InjectRepository(AgentEntity)
-    private agentRepository: Repository<AgentEntity>,
+    private readonly agentRepository: Repository<AgentEntity>,
     @InjectRepository(AgentLicenseEntity)
-    private agentLicenseRepository: Repository<AgentLicenseEntity>,
+    private readonly agentLicenseRepository: Repository<AgentLicenseEntity>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(request: CreateAgentRequest): Promise<CreateAgentResponse> {
@@ -25,57 +27,63 @@ export class AgentsService {
     });
 
     if (existing) {
-      existing.commissionPercentage = request.commissionPercentage;
+      // Use database transaction when updating agent and license
+      return await this.dataSource.transaction(async (entityManager) => {
+        existing.commissionPercentage = request.commissionPercentage;
 
-      await this.agentRepository.save(existing);
+        await entityManager.save(existing);
 
-      let license = await this.agentLicenseRepository.findOne({
-        where: { agent: { id: existing.id } },
+        let license = await entityManager.findOne(AgentLicenseEntity, {
+          where: { agent: { id: existing.id } },
+        });
+
+        if (license) {
+          license.licenseNumber = request.licenseNumber ?? '';
+          license.licenseState = request.licenseState ?? '';
+        } else {
+          license = new AgentLicenseEntity();
+          license.createdBy = 'system';
+          license.agent = existing;
+          license.licenseNumber = request.licenseNumber ?? '';
+          license.licenseState = request.licenseState ?? '';
+        }
+
+        await entityManager.save(license);
+
+        const response = new CreateAgentResponse();
+        response.id = existing.id;
+        response.userId = existing.userId;
+        response.commissionPercentage = existing.commissionPercentage ?? 0;
+
+        return response;
       });
-
-      if (license) {
-        license.licenseNumber = request.licenseNumber ?? '';
-        license.licenseState = request.licenseState ?? '';
-      } else {
-        license = new AgentLicenseEntity();
-        license.createdBy = 'system';
-        license.agent = existing;
-        license.licenseNumber = request.licenseNumber ?? '';
-        license.licenseState = request.licenseState ?? '';
-      }
-
-      await this.agentLicenseRepository.save(license);
-
-      const response = new CreateAgentResponse();
-      response.id = existing.id;
-      response.userId = existing.userId;
-      response.commissionPercentage = existing.commissionPercentage ?? 0;
-
-      return response;
     }
 
-    const agent = new AgentEntity();
-    agent.createdBy = request.createdBy;
-    agent.userId = request.userId;
-    agent.commissionPercentage = request.commissionPercentage;
+    // Use database transaction when creating new agent and license
+    return await this.dataSource.transaction(async (entityManager) => {
+      const agent = new AgentEntity();
+      agent.createdBy = request.createdBy;
+      agent.userId = request.userId;
+      agent.commissionPercentage = request.commissionPercentage;
 
-    await this.agentRepository.save(agent);
+      await entityManager.save(agent);
 
-    const license = new AgentLicenseEntity();
-    license.createdBy = 'system';
-    license.agent = agent;
-    license.licenseNumber = request.licenseNumber ?? '';
-    license.licenseState = request.licenseState ?? '';
+      const license = new AgentLicenseEntity();
+      license.createdBy = 'system';
+      license.agent = agent;
+      license.licenseNumber = request.licenseNumber ?? '';
+      license.licenseState = request.licenseState ?? '';
 
-    await this.agentLicenseRepository.save(license);
+      await entityManager.save(license);
 
-    const response = new CreateAgentResponse();
-    response.id = agent.id;
-    response.userId = agent.userId;
-    // response.companyId = company.id;
-    response.commissionPercentage = agent.commissionPercentage ?? 0;
+      const response = new CreateAgentResponse();
+      response.id = agent.id;
+      response.userId = agent.userId;
+      // response.companyId = company.id;
+      response.commissionPercentage = agent.commissionPercentage ?? 0;
 
-    return response;
+      return response;
+    });
   }
 
   async findByUserId(userId: string): Promise<GetAgentResponse | null> {
