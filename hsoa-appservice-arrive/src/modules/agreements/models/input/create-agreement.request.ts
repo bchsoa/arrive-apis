@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsDate,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -9,7 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { CreateBuyerRequest } from './create-buyer.request';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { CommissionBasedOn } from '@hsoa/hsoa-api-brokerage';
 
 export class CreateAgreementRequest {
@@ -59,11 +60,15 @@ export class CreateAgreementRequest {
   commission: number;
 
   @ApiProperty({
-    description: 'What the commission is based on',
+    description: 'What the commission is based on (accepts lowercase, transforms to uppercase)',
     example: 'purchase_price',
+    enum: ['purchase_price', 'other', 'PURCHASE_PRICE', 'OTHER'],
   })
   @IsNotEmpty()
-  @IsString()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.toUpperCase() : value,
+  )
+  @IsEnum(CommissionBasedOn)
   commissionBasedOn: CommissionBasedOn;
 
   @ApiProperty({

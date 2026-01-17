@@ -92,10 +92,11 @@ export class CreateBrokerageTransactionRequest {
   @ApiProperty({
     description: 'Additional data stored as JSON string',
     example: '{"notes": "Additional transaction details"}',
+    required: false,
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
-  data: string;
+  data?: string;
 
   @ApiProperty({
     description: 'Whether this transaction is a draft',
