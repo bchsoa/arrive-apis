@@ -1,0 +1,1159 @@
+name: "CI/CD: Deploy to Prod"
+
+# =============================================================================
+# Production Deployment Workflow
+# =============================================================================
+# Triggers:
+#   1. GitHub Release (published) - auto-deploys changed services
+#   2. Manual workflow_dispatch - deploy specific service or all
+#
+# Change Detection:
+#   - On release: compares release tag to target branch
+#   - On manual with 'auto': compares specified ref to origin/develop
+#   - On manual with 'all' or specific service: deploys without detection
+# =============================================================================
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref to deploy (commit SHA, branch, or tag)'
+        required: false
+        default: 'develop'
+        type: string
+      service:
+        description: 'Service to deploy (auto=detect changes, all=deploy all, or specific)'
+        required: true
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - all
+          - appservice-arrive
+          - appservice-auth
+          - microservice-brokerage
+          - microservice-consumer
+          - microservice-messaging
+          - microservice-documents
+      confirm_prod:
+        description: 'Type "DEPLOY-TO-PROD" to confirm production deployment'
+        required: true
+        type: string
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: sscawse1pae-eks-1
+  ECR_REGISTRY: 445544362171.dkr.ecr.us-east-1.amazonaws.com
+  PROD_EXECUTION_ROLE: arn:aws:iam::445544362171:role/TerraformExecutionRole-prod
+
+# Prevent concurrent deploys to prod
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # VALIDATION - Ensure deployment is intentional (manual only)
+  # ============================================================================
+  validate:
+    name: Validate Production Deployment
+    runs-on: arrive-apps-linux-large
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Validate confirmation
+        if: github.event.inputs.confirm_prod != 'DEPLOY-TO-PROD'
+        run: |
+          echo "::error::Production deployment not confirmed. Please type 'DEPLOY-TO-PROD' to confirm."
+          exit 1
+
+      - name: Log deployment info
+        run: |
+          echo "## Production Deployment (Manual)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Ref:** ${{ github.event.inputs.ref }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service:** ${{ github.event.inputs.service }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Time:** $(date -u)" >> $GITHUB_STEP_SUMMARY
+
+  # ============================================================================
+  # DETECT CHANGES
+  # ============================================================================
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: arrive-apps-linux-large
+    needs: [validate]
+    if: always() && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
+    outputs:
+      appservice-arrive: ${{ steps.final.outputs.appservice-arrive }}
+      appservice-auth: ${{ steps.final.outputs.appservice-auth }}
+      microservice-brokerage: ${{ steps.final.outputs.microservice-brokerage }}
+      microservice-consumer: ${{ steps.final.outputs.microservice-consumer }}
+      microservice-messaging: ${{ steps.final.outputs.microservice-messaging }}
+      microservice-documents: ${{ steps.final.outputs.microservice-documents }}
+      any-changed: ${{ steps.final.outputs.any-changed }}
+      ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
+      release_tag: ${{ steps.set-vars.outputs.release_tag }}
+      deploy_ref: ${{ steps.set-vars.outputs.deploy_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.event.inputs.ref }}
+          fetch-depth: 0
+
+      - name: Set variables
+        id: set-vars
+        env:
+          DEPLOY_REF: ${{ github.event_name == 'release' && github.event.release.tag_name || github.event.inputs.ref }}
+        run: |
+          echo "ecr_registry=${{ env.ECR_REGISTRY }}" >> $GITHUB_OUTPUT
+          echo "release_tag=$DEPLOY_REF" >> $GITHUB_OUTPUT
+          echo "deploy_ref=$DEPLOY_REF" >> $GITHUB_OUTPUT
+          echo "## Deploy Reference: $DEPLOY_REF" >> $GITHUB_STEP_SUMMARY
+
+      - name: Check for file changes
+        id: changes
+        if: github.event_name == 'release' || github.event.inputs.service == 'auto'
+        uses: dorny/paths-filter@v3
+        with:
+          base: ${{ github.event_name == 'release' && github.event.release.target_commitish || 'origin/develop' }}
+          filters: |
+            appservice-arrive:
+              - 'hsoa-appservice-arrive/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-messaging/**'
+              - 'hsoa-api-consumer/**'
+              - 'hsoa-api-documents/**'
+              - 'deploy/charts/hsoa-appservice-arrive/**'
+              - 'deploy/dockerfiles/arrive.Dockerfile'
+            appservice-auth:
+              - 'hsoa-appservice-auth/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'deploy/charts/hsoa-appservice-auth/**'
+              - 'deploy/dockerfiles/auth.Dockerfile'
+            microservice-brokerage:
+              - 'hsoa-microservice-brokerage/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'deploy/charts/hsoa-microservice-brokerage/**'
+              - 'deploy/dockerfiles/brokerage.Dockerfile'
+            microservice-consumer:
+              - 'hsoa-microservice-consumer/**'
+              - 'hsoa-api-consumer/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'deploy/charts/hsoa-microservice-consumer/**'
+              - 'deploy/dockerfiles/consumer.Dockerfile'
+            microservice-messaging:
+              - 'hsoa-microservice-messaging/**'
+              - 'hsoa-api-messaging/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'deploy/charts/hsoa-microservice-messaging/**'
+              - 'deploy/dockerfiles/messaging.Dockerfile'
+            microservice-documents:
+              - 'hsoa-microservice-documents/**'
+              - 'hsoa-api-documents/**'
+              - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'hsoa-library-storage/**'
+              - 'deploy/charts/hsoa-microservice-documents/**'
+              - 'deploy/dockerfiles/documents.Dockerfile'
+
+      - name: Determine final outputs
+        id: final
+        run: |
+          # For release: use file-based detection
+          # For manual: respect service selection
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            echo "appservice-arrive=${{ steps.changes.outputs.appservice-arrive }}" >> $GITHUB_OUTPUT
+            echo "appservice-auth=${{ steps.changes.outputs.appservice-auth }}" >> $GITHUB_OUTPUT
+            echo "microservice-brokerage=${{ steps.changes.outputs.microservice-brokerage }}" >> $GITHUB_OUTPUT
+            echo "microservice-consumer=${{ steps.changes.outputs.microservice-consumer }}" >> $GITHUB_OUTPUT
+            echo "microservice-messaging=${{ steps.changes.outputs.microservice-messaging }}" >> $GITHUB_OUTPUT
+            echo "microservice-documents=${{ steps.changes.outputs.microservice-documents }}" >> $GITHUB_OUTPUT
+            
+            if [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
+              echo "any-changed=true" >> $GITHUB_OUTPUT
+            else
+              echo "any-changed=false" >> $GITHUB_OUTPUT
+            fi
+          else
+            # Manual dispatch
+            SERVICE="${{ github.event.inputs.service }}"
+            if [[ "$SERVICE" == "all" ]]; then
+              echo "appservice-arrive=true" >> $GITHUB_OUTPUT
+              echo "appservice-auth=true" >> $GITHUB_OUTPUT
+              echo "microservice-brokerage=true" >> $GITHUB_OUTPUT
+              echo "microservice-consumer=true" >> $GITHUB_OUTPUT
+              echo "microservice-messaging=true" >> $GITHUB_OUTPUT
+              echo "microservice-documents=true" >> $GITHUB_OUTPUT
+              echo "any-changed=true" >> $GITHUB_OUTPUT
+            elif [[ "$SERVICE" == "auto" ]]; then
+              # For auto in manual mode, use file-based detection
+              echo "appservice-arrive=${{ steps.changes.outputs.appservice-arrive }}" >> $GITHUB_OUTPUT
+              echo "appservice-auth=${{ steps.changes.outputs.appservice-auth }}" >> $GITHUB_OUTPUT
+              echo "microservice-brokerage=${{ steps.changes.outputs.microservice-brokerage }}" >> $GITHUB_OUTPUT
+              echo "microservice-consumer=${{ steps.changes.outputs.microservice-consumer }}" >> $GITHUB_OUTPUT
+              echo "microservice-messaging=${{ steps.changes.outputs.microservice-messaging }}" >> $GITHUB_OUTPUT
+              echo "microservice-documents=${{ steps.changes.outputs.microservice-documents }}" >> $GITHUB_OUTPUT
+              
+              if [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
+                 [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
+                 [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
+                 [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
+                 [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
+                 [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
+                echo "any-changed=true" >> $GITHUB_OUTPUT
+              else
+                echo "any-changed=false" >> $GITHUB_OUTPUT
+                echo "::warning::No changes detected for any service"
+              fi
+            else
+              # Specific service selected
+              echo "appservice-arrive=$([[ "$SERVICE" == "appservice-arrive" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+              echo "appservice-auth=$([[ "$SERVICE" == "appservice-auth" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+              echo "microservice-brokerage=$([[ "$SERVICE" == "microservice-brokerage" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+              echo "microservice-consumer=$([[ "$SERVICE" == "microservice-consumer" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+              echo "microservice-messaging=$([[ "$SERVICE" == "microservice-messaging" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+              echo "microservice-documents=$([[ "$SERVICE" == "microservice-documents" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+              echo "any-changed=true" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Log detected changes
+        run: |
+          echo "## Change Detection Results" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Deploy |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-arrive | ${{ steps.final.outputs.appservice-arrive }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-auth | ${{ steps.final.outputs.appservice-auth }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-brokerage | ${{ steps.final.outputs.microservice-brokerage }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-consumer | ${{ steps.final.outputs.microservice-consumer }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-messaging | ${{ steps.final.outputs.microservice-messaging }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-documents | ${{ steps.final.outputs.microservice-documents }} |" >> $GITHUB_STEP_SUMMARY
+
+  # ============================================================================
+  # QUALITY GATES
+  # ============================================================================
+  lint:
+    name: Lint
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all workspace packages
+        run: pnpm build:all
+      - name: Run ESLint on all packages
+        run: pnpm lint:all
+
+  test:
+    name: Unit Tests
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Build all workspace packages
+        run: pnpm build:all
+      - name: Run tests
+        run: pnpm test:all
+
+  security:
+    name: Security Audit
+    runs-on: arrive-apps-linux-large
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-changed == 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+      - name: Run security audit
+        run: pnpm audit --audit-level=high || echo "Audit completed with warnings"
+
+  # ============================================================================
+  # BUILD & DEPLOY: appservice-arrive
+  # Namespace: arrive-apis
+  # No database - calls other microservices
+  # ============================================================================
+  build-appservice-arrive:
+    name: Build appservice-arrive
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: needs.detect-changes.outputs.appservice-arrive == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Set Image Tag
+        id: set_tag
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=prod-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive
+        run: |
+          echo "Building Docker image: $ECR_REPO:$TAG"
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=production \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            -f deploy/dockerfiles/arrive.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+          echo "Image pushed: $ECR_REPO:$TAG"
+
+  deploy-appservice-arrive:
+    name: Deploy appservice-arrive → arrive-apis
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-appservice-arrive]
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: prod
+      url: https://api.arrivehome.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-appservice-arrive.outputs.image_tag }}
+        run: |
+          echo "Configuring kubectl"
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          echo "Deploying to namespace: arrive-apis"
+          cd deploy/charts
+          
+          # External Secrets pulls Cognito/DocuSign credentials from AWS Secrets Manager
+          # Prod wildcard certificate for internal ALB
+          helm upgrade --install hsoa-appservice-arrive hsoa-appservice-arrive \
+            --namespace arrive-apis \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
+            --set gitCommit=${{ github.sha }} \
+            --set ingress.enabled=true \
+            --set ingress.hostname="api.arrivehome.net" \
+            --set ingress.scheme="internal" \
+            --set ingress.groupName="arrive-prod" \
+            --set ingress.certificateArn="arn:aws:acm:us-east-1:445544362171:certificate/e6bd1c9c-4cc8-4d03-ac60-4a8a98af6da5" \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/prod/cognito" \
+            --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/prod/cognito" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/prod/docusign" \
+            --set configMapValues.ENV="prod" \
+            --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.BUYER_APP_URL="https://app.arrivehome.net" \
+            --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --timeout 600s
+
+          kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
+          echo "Deployment successful"
+
+  # ============================================================================
+  # BUILD & DEPLOY: appservice-auth
+  # Namespace: authservice
+  # Database: arrivedb.auth schema
+  # ============================================================================
+  build-appservice-auth:
+    name: Build appservice-auth
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: needs.detect-changes.outputs.appservice-auth == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Set Image Tag
+        id: set_tag
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=prod-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=production \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            -f deploy/dockerfiles/auth.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  deploy-appservice-auth:
+    name: Deploy appservice-auth → authservice
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-appservice-auth]
+    permissions:
+      id-token: write
+      contents: read
+    environment:
+      name: prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-appservice-auth.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          helm upgrade --install hsoa-appservice-auth hsoa-appservice-auth \
+            --namespace authservice \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth \
+            --set gitCommit=${{ github.sha }} \
+            --set ingress.enabled=false \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/prod/rds" \
+            --set configMapValues.ENV="prod" \
+            --set configMapValues.NODE_ENV="production" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --timeout 600s
+
+          kubectl rollout status deployment/auth -n authservice --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-brokerage
+  # Namespace: brokerage
+  # Database: arrivedb.brokerage schema
+  # ============================================================================
+  build-microservice-brokerage:
+    name: Build microservice-brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: needs.detect-changes.outputs.microservice-brokerage == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Set Image Tag
+        id: set_tag
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=prod-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=production \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            -f deploy/dockerfiles/brokerage.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  deploy-microservice-brokerage:
+    name: Deploy microservice-brokerage → brokerage
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-brokerage]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-brokerage.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
+            --namespace brokerage \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage \
+            --set gitCommit=${{ github.sha }} \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/prod/rds" \
+            --set configMapValues.ENV="prod" \
+            --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --timeout 600s
+
+          kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-consumer
+  # Namespace: consumer
+  # Database: arrivedb.consumer schema
+  # ============================================================================
+  build-microservice-consumer:
+    name: Build microservice-consumer
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: needs.detect-changes.outputs.microservice-consumer == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Set Image Tag
+        id: set_tag
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=prod-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=production \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            -f deploy/dockerfiles/consumer.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  deploy-microservice-consumer:
+    name: Deploy microservice-consumer → consumer
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-consumer]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-consumer.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
+            --namespace consumer \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer \
+            --set gitCommit=${{ github.sha }} \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/prod/cognito" \
+            --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/prod/cognito" \
+            --set configMapValues.ENV="prod" \
+            --set configMapValues.NODE_ENV="production" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --timeout 600s
+
+          kubectl rollout status deployment/consumer -n consumer --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-messaging
+  # Namespace: messaging
+  # No database - uses SendGrid/Twilio APIs
+  # ============================================================================
+  build-microservice-messaging:
+    name: Build microservice-messaging
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: needs.detect-changes.outputs.microservice-messaging == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Set Image Tag
+        id: set_tag
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=prod-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=production \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            -f deploy/dockerfiles/messaging.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  deploy-microservice-messaging:
+    name: Deploy microservice-messaging → messaging
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-messaging]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-messaging.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
+            --namespace messaging \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging \
+            --set gitCommit=${{ github.sha }} \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_EMAIL_TEMPLATE_ID.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_SENDER_FIRSTNAME.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_SENDER_LASTNAME.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID.key="arrive/prod/sendgrid" \
+            --set externalSecrets.secrets.TWILIO_ACCOUNT_SID.key="arrive/prod/twilio" \
+            --set externalSecrets.secrets.TWILIO_AUTH_TOKEN.key="arrive/prod/twilio" \
+            --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/prod/twilio" \
+            --set configMapValues.ENV="prod" \
+            --set configMapValues.NODE_ENV="production" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --timeout 600s
+
+          kubectl rollout status deployment/messaging -n messaging --timeout=600s
+
+  # ============================================================================
+  # BUILD & DEPLOY: microservice-documents
+  # Namespace: documents
+  # Database: arrivedb.documents schema
+  # S3: arrive-storage bucket for document storage
+  # ============================================================================
+  build-microservice-documents:
+    name: Build microservice-documents
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, lint, test, security]
+    if: needs.detect-changes.outputs.microservice-documents == 'true'
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_tag: ${{ steps.set_tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Set Image Tag
+        id: set_tag
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=prod-${SHORT_SHA}" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-build \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Login to Amazon ECR
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
+            docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
+
+      - name: Read package.json
+        run: |
+          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+
+      - name: Build and Push Docker Image
+        env:
+          TAG: ${{ steps.set_tag.outputs.tag }}
+          ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
+            --build-arg BUILD_ENV=production \
+            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            -f deploy/dockerfiles/documents.Dockerfile \
+            -t $ECR_REPO:$TAG \
+            .
+          docker push $ECR_REPO:$TAG
+
+  deploy-microservice-documents:
+    name: Deploy microservice-documents → documents
+    runs-on: arrive-apps-linux-large
+    needs: [detect-changes, build-microservice-documents]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Assume Prod Account Role
+        run: |
+          CREDS=$(aws sts assume-role \
+            --role-arn ${{ env.PROD_EXECUTION_ROLE }} \
+            --role-session-name github-actions-deploy \
+            --external-id "${{ vars.PROD_AWS_EXTERNAL_ID }}" \
+            --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+            --output text)
+          echo "AWS_ACCESS_KEY_ID=$(echo $CREDS | cut -d' ' -f1)" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=$(echo $CREDS | cut -d' ' -f2)" >> $GITHUB_ENV
+          echo "AWS_SESSION_TOKEN=$(echo $CREDS | cut -d' ' -f3)" >> $GITHUB_ENV
+
+      - name: Deploy to EKS
+        env:
+          TAG: ${{ needs.build-microservice-documents.outputs.image_tag }}
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+          cd deploy/charts
+          
+          helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
+            --namespace documents \
+            --create-namespace \
+            --set image.tag=$TAG \
+            --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document \
+            --set gitCommit=${{ github.sha }} \
+            --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_HOST.property="host" \
+            --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PORT.property="port" \
+            --set externalSecrets.secrets.DATABASE_NAME.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_NAME.property="dbname" \
+            --set externalSecrets.secrets.DATABASE_USER.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_USER.property="username" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/prod/rds" \
+            --set externalSecrets.secrets.DATABASE_PASSWORD.property="password" \
+            --set externalSecrets.secrets.AWS_S3_BUCKET.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.AWS_S3_BUCKET.property="AWS_S3_BUCKET" \
+            --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.AWS_ACCESS_KEY_ID.property="AWS_ACCESS_KEY_ID" \
+            --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
+            --set configMapValues.ENV="prod" \
+            --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account.docusign.com" \
+            --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net" \
+            --set configMapValues.STORAGE_PROVIDER="s3" \
+            --set configMapValues.AWS_REGION="us-east-1" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --timeout 600s
+
+          kubectl rollout status deployment/documents -n documents --timeout=600s
+
+  # ============================================================================
+  # SUMMARY
+  # ============================================================================
+  summary:
+    name: Deployment Summary
+    runs-on: arrive-apps-linux-large
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+    if: always()
+    steps:
+      - name: Generate Summary
+        run: |
+          echo "## Production Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-arrive | ${{ needs.deploy-appservice-arrive.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-auth | ${{ needs.deploy-appservice-auth.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-brokerage | ${{ needs.deploy-microservice-brokerage.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-consumer | ${{ needs.deploy-microservice-consumer.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-messaging | ${{ needs.deploy-microservice-messaging.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-documents | ${{ needs.deploy-microservice-documents.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
