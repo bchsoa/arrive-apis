@@ -60,7 +60,8 @@ export class UpdateAgreementRequest {
   commission: number;
 
   @ApiProperty({
-    description: 'What the commission is based on (accepts lowercase, transforms to uppercase)',
+    description:
+      'What the commission is based on (accepts lowercase, transforms to uppercase)',
     example: 'purchase_price',
     enum: ['purchase_price', 'other', 'PURCHASE_PRICE', 'OTHER'],
   })

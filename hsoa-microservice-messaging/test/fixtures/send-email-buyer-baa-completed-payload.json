@@ -19,6 +19,6 @@
   },
   "//usage": {
     "//startingDirectory": "hsoa-microservice-messaging",
-    "//terminalCommand": "http POST :3102/api/v1/messaging/email-template <test/fixtures/send-baa-completed-buyer-email-template-payload.json"
+    "//terminalCommand": "http POST :3102/api/v1/messaging/email-template <test/fixtures/send-email-buyer-baa-completed-payload.json"
   }
 }

@@ -730,6 +730,8 @@ export class AgreementService {
                 template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
                 data: {
                   url: buyerAppUrl,
+                  // TODO: Replace with actual brokerage name
+                  brokerageName: 'Long Realty',
                 },
               });
             this.logger.log(

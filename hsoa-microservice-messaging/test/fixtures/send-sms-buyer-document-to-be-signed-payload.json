@@ -1,0 +1,23 @@
+{
+  "template": "BUYER_ARRIVE_APP_LINK",
+  "recipient": {
+    "phone": "+18609385135",
+    "firstName": "John",
+    "lastName": "Buyer",
+    "partyId": "party-123"
+  },
+  "sender": {
+    "phone": "+15551234567",
+    "firstName": "Secret",
+    "lastName": "Agent"
+  },
+  "data": {
+    "url": "https://app.arrive.local/auth/login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+    "brokerageName": "Long Realty"
+  },
+  "//usage": {
+    "//startingDirectory": "hsoa-microservice-messaging",
+    "//terminalCommand": "http POST :3102/api/v1/messaging/sms-template <test/fixtures/send-sms-buyer-document-to-be-signed-payload.json",
+    "//recipientPhoneNumber": "Change the recipient phone to your phone number for testing"
+  }
+}
