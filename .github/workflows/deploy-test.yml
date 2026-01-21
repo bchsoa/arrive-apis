@@ -303,6 +303,7 @@ jobs:
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/test/docusign" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
+            --set configMapValues.NAMESPACE="arrive-apis" \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
@@ -450,6 +451,7 @@ jobs:
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/test/rds" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
+            --set configMapValues.NAMESPACE="authservice" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
             --set autoscaling.enabled=true \
@@ -586,6 +588,7 @@ jobs:
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/test/rds" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
+            --set configMapValues.NAMESPACE="brokerage" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
@@ -725,6 +728,7 @@ jobs:
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/test/cognito" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
+            --set configMapValues.NAMESPACE="consumer" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
             --set autoscaling.enabled=true \
@@ -867,6 +871,7 @@ jobs:
             --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/test/twilio" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
+            --set configMapValues.NAMESPACE="messaging" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
             --set autoscaling.enabled=true \
@@ -1022,6 +1027,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
+            --set configMapValues.NAMESPACE="documents" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
