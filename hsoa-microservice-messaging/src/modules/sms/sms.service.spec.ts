@@ -2,13 +2,29 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { SmsService } from './sms.service';
 import { SendSmsTemplateRequest, SmsTemplate } from '@hsoa/hsoa-api-messaging';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('SmsService', () => {
   let service: SmsService;
+  let mockLogger: jest.Mocked<LoggerService>;
 
   beforeEach(async () => {
+    mockLogger = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+      verbose: jest.fn(),
+    } as unknown as jest.Mocked<LoggerService>;
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [SmsService],
+      providers: [
+        SmsService,
+        {
+          provide: LoggerService,
+          useValue: mockLogger,
+        },
+      ],
     }).compile();
 
     service = module.get<SmsService>(SmsService);
@@ -46,6 +62,33 @@ describe('SmsService', () => {
         );
       });
 
+      it('should return non-empty smsBody with content', () => {
+        const request: SendSmsTemplateRequest = {
+          template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
+          recipient: {
+            firstName: 'John',
+            lastName: 'Buyer',
+            phone: '+15551234567',
+          },
+          sender: {
+            firstName: 'Jane',
+            lastName: 'Agent',
+            phone: '+15559876543',
+          },
+          data: {
+            url: 'https://example.com/document/123',
+            brokerageName: 'ABC Realty',
+          },
+        };
+
+        const result = service.setupSmsTemplatePayload(request);
+
+        expect(result).toBeDefined();
+        expect(result).not.toBe('');
+        expect(result.length).toBeGreaterThan(0);
+        expect(result.trim().length).toBeGreaterThan(0);
+      });
+
       it('should throw BadRequestException when sender is missing', () => {
         const request: SendSmsTemplateRequest = {
           template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
@@ -64,7 +107,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Sender information not provided',
+          'Sender information is required for SMS template BUYER_ARRIVE_APP_LINK',
         );
       });
 
@@ -90,7 +133,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Url missing from payload data',
+          'Url is required in payload data for SMS template BUYER_ARRIVE_APP_LINK',
         );
       });
 
@@ -117,7 +160,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Url missing from payload data',
+          'Url is required in payload data for SMS template BUYER_ARRIVE_APP_LINK',
         );
       });
 
@@ -143,7 +186,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Brokerage name missing from payload data',
+          'Brokerage name is required in payload data for SMS template BUYER_ARRIVE_APP_LINK',
         );
       });
 
@@ -170,7 +213,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Brokerage name missing from payload data',
+          'Brokerage name is required in payload data for SMS template BUYER_ARRIVE_APP_LINK',
         );
       });
     });
@@ -195,7 +238,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Payload data not provided',
+          'Payload data is required for templated SMS messages',
         );
       });
 
@@ -222,7 +265,7 @@ describe('SmsService', () => {
           BadRequestException,
         );
         expect(() => service.setupSmsTemplatePayload(request)).toThrow(
-          'Unsupported message type: UNSUPPORTED_TEMPLATE',
+          'Unsupported SMS message template: UNSUPPORTED_TEMPLATE',
         );
       });
     });
