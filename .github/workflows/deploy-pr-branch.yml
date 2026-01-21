@@ -472,6 +472,9 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 300s
 
           kubectl rollout status deployment/arrive-api -n $NAMESPACE --timeout=300s
@@ -522,6 +525,9 @@ jobs:
             --set configMapValues.DATABASE_USER="admin" \
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 300s
 
           kubectl rollout status deployment/auth -n $NAMESPACE --timeout=300s
@@ -569,6 +575,9 @@ jobs:
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 300s
 
           kubectl rollout status deployment/brokerage -n $NAMESPACE --timeout=300s
@@ -621,6 +630,9 @@ jobs:
             --set-string externalSecrets.secrets.DATABASE_NAME.key="" \
             --set-string externalSecrets.secrets.DATABASE_USER.key="" \
             --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 300s
 
           kubectl rollout status deployment/consumer -n $NAMESPACE --timeout=300s
@@ -662,6 +674,9 @@ jobs:
             --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
             --set externalSecrets.enabled=true \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 300s
 
           kubectl rollout status deployment/messaging -n $NAMESPACE --timeout=300s
@@ -737,6 +752,9 @@ jobs:
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 300s
 
           kubectl rollout status deployment/documents -n $NAMESPACE --timeout=300s

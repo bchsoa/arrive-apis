@@ -8,7 +8,9 @@ metadata:
     app.kubernetes.io/version: {{ .Values.image.tag | quote }}
     app.kubernetes.io/commit: {{ .Values.gitCommit | default "unknown" | quote }}
 spec:
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "hsoa-appservice-auth.selectorLabels" . | nindent 6 }}

@@ -451,6 +451,9 @@ jobs:
             --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=10 \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -582,6 +585,9 @@ jobs:
             --set configMapValues.NODE_ENV="production" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -710,6 +716,9 @@ jobs:
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=8 \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -839,6 +848,9 @@ jobs:
             --set configMapValues.NODE_ENV="production" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -972,6 +984,9 @@ jobs:
             --set configMapValues.NODE_ENV="production" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -1126,6 +1141,9 @@ jobs:
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s

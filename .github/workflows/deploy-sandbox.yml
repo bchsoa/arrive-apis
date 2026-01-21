@@ -266,6 +266,9 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -365,6 +368,9 @@ jobs:
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -460,6 +466,9 @@ jobs:
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -554,6 +563,9 @@ jobs:
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -648,6 +660,9 @@ jobs:
             --set externalSecrets.enabled=true \
             --set configMapValues.ENV="sandbox" \
             --set configMapValues.NODE_ENV="development" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -775,6 +790,9 @@ jobs:
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=2 \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s
