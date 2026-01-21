@@ -79,6 +79,12 @@ externalSecrets:
     ESIGN_WEBHOOK_SECRET:
       key: arrive/sandbox/docusign
       property: webhookSecret
+    LOKI_PASSWORD:
+      key: arrive/sandbox/loki-push
+      property: password
+    LOKI_HOST:
+      key: arrive/sandbox/loki-push
+      property: host
 
 # ConfigMap values (non-secret configuration, visible in Rancher UI)
 # NOTE: Secrets (Cognito, DocuSign) are managed via External Secrets from AWS Secrets Manager
@@ -103,7 +109,26 @@ configMapValues:
   DOCUSIGN_REDIRECT_URI: "http://localhost:3000"
   DOCUSIGN_SCOPES: "signature impersonation"
   BUYER_APP_URL: "https://app.sandbox.arrivehome.net"
-  AGENT_APP_URL: "https://app.sandbox.arrivehome.net"
+  AGENT_APP_URL: "https://agent.sandbox.arrivehome.net"
+  # Loki logging configuration (centralized logging)
+  LOKI_ENABLED: "true"
+  LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
+  LOKI_USERNAME: "arrive"
+  APP_NAME: "appservice-arrive"
+  LOG_LEVEL: "info"
+#   # Health check timeout for dependent services (ms) - increase for higher latency envs
+#   HEALTH_CHECK_TIMEOUT: "3000"
+
+# # Prometheus metrics configuration
+# metrics:
+#   enabled: true
+#   path: /metrics
+#   serviceMonitor:
+#     enabled: true
+#     interval: 30s
+#     scrapeTimeout: 10s
+#     labels:
+#       release: prometheus
 
 resources:
   requests:

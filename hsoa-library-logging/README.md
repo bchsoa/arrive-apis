@@ -226,7 +226,7 @@ Loki integration is configured using the `@hsoa/hsoa-library-config` package wit
 
 ```bash
 # Loki Configuration
-LOKI_IS_CONFIGURED=true
+LOKI_ENABLED=true
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
@@ -234,7 +234,7 @@ APP_NAME=my-app
 LOG_LEVEL=info
 ```
 
-**Note:** All Loki configuration is validated using the `LokiConfigSchema` from `@hsoa/hsoa-library-config`. If `LOKI_IS_CONFIGURED=false` or the environment variable is not set, Loki integration will be disabled and logs will only go to the console.
+**Note:** All Loki configuration is validated using the `LokiConfigSchema` from `@hsoa/hsoa-library-config`. If `LOKI_ENABLED=false` or the environment variable is not set, Loki integration will be disabled and logs will only go to the console.
 
 #### Manual Loki Transport Setup
 
@@ -262,7 +262,7 @@ LOG_LEVEL=info
 NODE_ENV=production
 
 # Loki Configuration (optional)
-LOKI_IS_CONFIGURED=true
+LOKI_ENABLED=true
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
@@ -273,7 +273,7 @@ LOG_LEVEL=info
 **Configuration Notes:**
 - `APP_NAME` and `LOG_LEVEL` are used by the `LoggingModule` to configure the Winston logger
 - Loki configuration is loaded from `ConfigService.getLokiConfig()` with schema validation
-- If Loki is not configured (`LOKI_IS_CONFIGURED=false`), the logger will only output to console
+- If Loki is not configured (`LOKI_ENABLED=false`), the logger will only output to console
 - In production (`NODE_ENV=production`), Loki transport is enabled if configured; otherwise, console transport is used
 
 ### Custom Winston Configuration
@@ -516,7 +516,7 @@ APP_NAME=your-service-name
 NODE_ENV=development
 
 # Loki Configuration (optional for dev)
-LOKI_IS_CONFIGURED=true
+LOKI_ENABLED=true
 ```
 
 **.env.production:**
@@ -528,7 +528,7 @@ APP_NAME=your-service-name
 NODE_ENV=production
 
 # Loki Configuration (required for production)
-LOKI_IS_CONFIGURED=true
+LOKI_ENABLED=true
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
@@ -542,7 +542,7 @@ LOG_LEVEL=error
 APP_NAME=your-service-name
 NODE_ENV=test
 
-LOKI_IS_CONFIGURED=false
+LOKI_ENABLED=false
 ```
 
 #### 6. Feature Module Integration

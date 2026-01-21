@@ -51,18 +51,22 @@ export const LoggerFactory = (
     }),
   );
 
-  if (isProduction && configService) {
-    const lokiTransport = createLokiTransport(configService, appName);
-    if (lokiTransport) {
-      allTransports.push(lokiTransport);
-    }
-  } else {
+  // Always add console transport for local debugging and kubectl logs
+  if (!isProduction) {
     allTransports.push(
       new transports.Console({
         level: 'debug',
         format: consoleFormat,
       }),
     );
+  }
+
+  // Add Loki transport when configured (regardless of NODE_ENV)
+  if (configService) {
+    const lokiTransport = createLokiTransport(configService, appName);
+    if (lokiTransport) {
+      allTransports.push(lokiTransport);
+    }
   }
 
   return new Logger({

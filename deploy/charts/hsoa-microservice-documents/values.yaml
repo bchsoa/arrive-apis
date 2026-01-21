@@ -71,6 +71,12 @@ externalSecrets:
     DOCUSIGN_BAA_TEMPLATE_ID:
       key: arrive/sandbox/docusign
       property: baaTemplateId
+    LOKI_PASSWORD:
+      key: arrive/sandbox/loki-push
+      property: password
+    LOKI_HOST:
+      key: arrive/sandbox/loki-push
+      property: host
 
 migrations:
   enabled: true
@@ -117,6 +123,23 @@ configMapValues:
   # are NOT set here to avoid confusion. They come from:
   #   - PR builds: workflow --set commands → ConfigMap
   #   - Sandbox/Prod: External Secrets → Secret
+  # Loki logging configuration (centralized logging)
+  LOKI_ENABLED: "true"
+  LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
+  LOKI_USERNAME: "arrive"
+  APP_NAME: "microservice-documents"
+  LOG_LEVEL: "info"
+
+# # Prometheus metrics configuration
+# metrics:
+#   enabled: true
+#   path: /metrics
+#   serviceMonitor:
+#     enabled: true
+#     interval: 30s
+#     scrapeTimeout: 10s
+#     labels:
+#       release: prometheus
 
 resources:
   requests:

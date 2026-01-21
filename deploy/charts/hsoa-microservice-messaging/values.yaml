@@ -66,6 +66,12 @@ externalSecrets:
     TWILIO_SMS_FROM:
       key: arrive/sandbox/twilio
       property: phoneNumber
+    LOKI_PASSWORD:
+      key: arrive/sandbox/loki-push
+      property: password
+    LOKI_HOST:
+      key: arrive/sandbox/loki-push
+      property: host
 
 # No database migrations needed - messaging uses SendGrid/Twilio APIs only
 migrations:
@@ -85,6 +91,23 @@ configMapValues:
   SMS_PROVIDER: "Twilio"
   # No database configuration needed - messaging uses SendGrid/Twilio APIs only
   # SENDGRID_* and TWILIO_* credentials are provided via External Secrets
+  # Loki logging configuration (centralized logging)
+  LOKI_ENABLED: "true"
+  LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
+  LOKI_USERNAME: "arrive"
+  APP_NAME: "microservice-messaging"
+  LOG_LEVEL: "info"
+
+# # Prometheus metrics configuration
+# metrics:
+#   enabled: true
+#   path: /metrics
+#   serviceMonitor:
+#     enabled: true
+#     interval: 30s
+#     scrapeTimeout: 10s
+#     labels:
+#       release: prometheus
 
 resources:
   requests:

@@ -207,22 +207,25 @@ export class ConfigService {
 
   /**
    * Load and validate Loki configuration
+   * Always returns a config object with isEnabled field (never null)
    */
-  getLokiConfig(serviceName: string): LokiConfig | null {
-    const isConfigured = EnvLoader.parseBoolean('LOKI_IS_CONFIGURED', false);
-    if (!isConfigured) {
-      return null;
-    }
+  getLokiConfig(serviceName: string): LokiConfig {
+    const isEnabled = EnvLoader.parseBoolean('LOKI_ENABLED', false);
 
     const rawConfig = {
-      // required
-      host: EnvLoader.getString('LOKI_HOST'),
-      userName: EnvLoader.getString('LOKI_USERNAME'),
-      password: EnvLoader.getString('LOKI_PASSWORD'),
-      appName: EnvLoader.getString('APP_NAME'),
-      logLevel: EnvLoader.getString('LOG_LEVEL', 'info'),
-      // optional
-      isConfigured: true,
+      isEnabled,
+      // Only load other config when enabled
+      host: isEnabled ? EnvLoader.getString('LOKI_HOST') : undefined,
+      userName: isEnabled ? EnvLoader.getString('LOKI_USERNAME') : undefined,
+      password: isEnabled ? EnvLoader.getString('LOKI_PASSWORD') : undefined,
+      appName: isEnabled ? EnvLoader.getString('APP_NAME') : undefined,
+      logLevel: isEnabled
+        ? EnvLoader.getString('LOG_LEVEL', 'info')
+        : undefined,
+      namespace: isEnabled
+        ? EnvLoader.getString('NAMESPACE', undefined)
+        : undefined,
+      env: isEnabled ? EnvLoader.getString('ENV', undefined) : undefined,
     };
 
     return ConfigValidator.validateOrExit(

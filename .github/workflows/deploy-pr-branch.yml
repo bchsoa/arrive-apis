@@ -464,6 +464,8 @@ jobs:
             --set ingress.hostname=$API_HOSTNAME \
             --set ingress.groupName="arrive-sandbox" \
             --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.NAMESPACE="${NAMESPACE}" \
+            --set configMapValues.ENV="sandbox" \
             --set externalSecrets.enabled=true \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
@@ -472,6 +474,8 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=3 \
@@ -519,12 +523,22 @@ jobs:
             --set gitCommit=${{ github.sha }} \
             --set ingress.enabled=false \
             --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.NAMESPACE="${NAMESPACE}" \
+            --set configMapValues.ENV="sandbox" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
             --set configMapValues.DATABASE_NAME="hsoa_db" \
             --set configMapValues.DATABASE_USER="admin" \
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
+            --set externalSecrets.enabled=true \
+            --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
+            --set-string externalSecrets.secrets.DATABASE_NAME.key="" \
+            --set-string externalSecrets.secrets.DATABASE_USER.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=2 \
@@ -568,6 +582,8 @@ jobs:
             --set image.tag=$TAG \
             --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.NAMESPACE="${NAMESPACE}" \
+            --set configMapValues.ENV="sandbox" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
             --set configMapValues.DATABASE_NAME="hsoa_db" \
@@ -575,6 +591,14 @@ jobs:
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set externalSecrets.enabled=true \
+            --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
+            --set-string externalSecrets.secrets.DATABASE_NAME.key="" \
+            --set-string externalSecrets.secrets.DATABASE_USER.key="" \
+            --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=3 \
@@ -618,6 +642,8 @@ jobs:
             --set image.tag=$TAG \
             --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.NAMESPACE="${NAMESPACE}" \
+            --set configMapValues.ENV="sandbox" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
             --set configMapValues.DATABASE_NAME="hsoa_db" \
@@ -630,6 +656,8 @@ jobs:
             --set-string externalSecrets.secrets.DATABASE_NAME.key="" \
             --set-string externalSecrets.secrets.DATABASE_USER.key="" \
             --set-string externalSecrets.secrets.DATABASE_PASSWORD.key="" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=2 \
@@ -673,7 +701,11 @@ jobs:
             --set image.tag=$TAG \
             --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.NAMESPACE="${NAMESPACE}" \
+            --set configMapValues.ENV="sandbox" \
             --set externalSecrets.enabled=true \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=2 \
@@ -719,6 +751,8 @@ jobs:
             --set image.repository=$ECR_REGISTRY/microservice-document \
             --set gitCommit=${{ github.sha }} \
             --set configMapValues.EPHEMERAL="true" \
+            --set configMapValues.NAMESPACE="${NAMESPACE}" \
+            --set configMapValues.ENV="sandbox" \
             --set configMapValues.DATABASE_HOST="postgres.${NAMESPACE}.svc.cluster.local" \
             --set configMapValues.DATABASE_PORT="5432" \
             --set configMapValues.DATABASE_NAME="hsoa_db" \
@@ -752,6 +786,8 @@ jobs:
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
+            --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
+            --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=2 \
@@ -813,9 +849,20 @@ jobs:
             | Service | URL |
             |---------|-----|
             | **API** | https://${{ needs.setenv.outputs.api_hostname }} |
+            | **Logs** | [Grafana Loki](https://grafana.sandbox.arrivehome.net/explore) |
             
             **Namespace:** `${{ needs.setenv.outputs.namespace }}`  
             **Image Tag:** `${{ needs.setenv.outputs.tag }}`
+            
+            <details>
+            <summary> Check logs in Grafana</summary>
+            
+            1. Click the **Logs** link above (Loki is the default datasource)
+            2. In Label filters, select `namespace` = `${{ needs.setenv.outputs.namespace }}`
+            3. Optionally add `app` filter for a specific service (e.g., `appservice-arrive`)
+            4. Click **Run query** to see logs
+            
+            </details>
             
             > This environment will be automatically cleaned up when the PR is closed or merged.
 
