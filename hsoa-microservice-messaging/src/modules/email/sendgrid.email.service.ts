@@ -180,12 +180,17 @@ export class SendgridEmailService {
           enable: false,
         },
       },
-      asm: {
-        groupId: sendGridTemplateParameters.sendGridAsmGroupId ?? 0,
-        groupsToDisplay:
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay ?? [],
-      },
     };
+
+    if (
+      sendGridTemplateParameters.sendGridAsmGroupId &&
+      sendGridTemplateParameters.sendGridAsmGroupId > 0
+    ) {
+      msg.asm = {
+        groupId: sendGridTemplateParameters.sendGridAsmGroupId,
+        groupsToDisplay: sendGridTemplateParameters.sendGridAsmGroupsToDisplay,
+      };
+    }
 
     try {
       await sgMail.send(msg).then(() => {
@@ -227,12 +232,10 @@ export class SendgridEmailService {
           'ArriveAppLink',
         ];
         sendGridTemplateParameters.sendGridAsmGroupId =
-          sendGridConfig.arriveUnsubscribeGroupId as number | undefined;
-        if (sendGridTemplateParameters.sendGridAsmGroupId !== undefined) {
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
-            sendGridTemplateParameters.sendGridAsmGroupId,
-          ];
-        }
+          sendGridConfig.arriveUnsubscribeGroupId;
+        sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
+          sendGridTemplateParameters.sendGridAsmGroupId,
+        ];
         break;
       case EmailTemplate.BAA_COMPLETED_AGENT_EMAIL:
         sendGridTemplateParameters.sendGridTemplateId =
@@ -250,12 +253,10 @@ export class SendgridEmailService {
           'BAACompletedBuyerEmail',
         ];
         sendGridTemplateParameters.sendGridAsmGroupId =
-          sendGridConfig.arriveUnsubscribeGroupId as number | undefined;
-        if (sendGridTemplateParameters.sendGridAsmGroupId !== undefined) {
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
-            sendGridTemplateParameters.sendGridAsmGroupId,
-          ];
-        }
+          sendGridConfig.arriveUnsubscribeGroupId;
+        sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
+          sendGridTemplateParameters.sendGridAsmGroupId,
+        ];
         break;
       default:
         throw new BadRequestException(`Unsupported message type: ${template}`);
