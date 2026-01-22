@@ -450,6 +450,8 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
+            --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account.docusign.com" \
+            --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net/restapi" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
