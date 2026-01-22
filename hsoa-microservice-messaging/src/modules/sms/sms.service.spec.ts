@@ -3,10 +3,22 @@ import { BadRequestException } from '@nestjs/common';
 import { SmsService } from './sms.service';
 import { SendSmsTemplateRequest, SmsTemplate } from '@hsoa/hsoa-api-messaging';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { ConfigService } from '@hsoa/hsoa-library-config';
+import { smsSenderServiceProvider } from './sms.module';
 
 describe('SmsService', () => {
   let service: SmsService;
   let mockLogger: jest.Mocked<LoggerService>;
+  let mockConfigService: jest.Mocked<ConfigService>;
+
+  const createMockConfigService = () => ({
+    getSMSConfig: jest.fn().mockReturnValue({
+      provider: 'twilio',
+      accountSID: 'test-sid',
+      authToken: 'test-auth-token',
+      from: 'test-from',
+    }),
+  });
 
   beforeEach(async () => {
     mockLogger = {
@@ -17,9 +29,17 @@ describe('SmsService', () => {
       verbose: jest.fn(),
     } as unknown as jest.Mocked<LoggerService>;
 
+    mockConfigService =
+      createMockConfigService() as unknown as jest.Mocked<ConfigService>;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SmsService,
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
+        smsSenderServiceProvider,
         {
           provide: LoggerService,
           useValue: mockLogger,

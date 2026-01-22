@@ -1,98 +1,262 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# hosa-library-config
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+## Table of Contents
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+1. [Adding Environment Config](#adding-environmental-config)
+2. [Lazy Loading](#lazy-loading)
 
-## Description
+## Adding Environmental Config
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+When adding configuration variables it is beneficial to utilize hsoa-library-config. This short guide demonstrates adding the following variables:
 
-## Project setup
-
-```bash
-$ pnpm install
+```
+SMS_PROVIDER
+TWILIO_ACCOUNT_SID
+TWILIO_AUTH_TOKEN
+TWILIO_SMS_FROM
 ```
 
-## Compile and run the project
+### Edit `.env` and `.env.template`
 
-```bash
-# development
-$ pnpm run start
+Adding the appropriate values to the respective `.env` files as well as add the parameter names and any important instructions to the respective `.env.template` files.
 
-# watch mode
-$ pnpm run start:dev
+In this case the only service needing these variables is hsoa-microservice-messaging.
 
-# production mode
-$ pnpm run start:prod
+```
+# hsoa-microservice-messaging/.env
+
+# ----- SMS Config -----
+SMS_PROVIDER='twilio'
+TWILIO_ACCOUNT_SID=<value>
+TWILIO_AUTH_TOKEN=<value>
+TWILIO_SMS_FROM=<value>
 ```
 
-## Run tests
+```
+# hsoa-microservice-messaging/.env.template
 
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+# ----- SMS Config -----
+SMS_PROVIDER='twilio'
+TWILIO_ACCOUNT_SID
+TWILIO_AUTH_TOKEN
+TWILIO_SMS_FROM
 ```
 
-## Deployment
+### Add to appropriate deployment files
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Work with DevOps to ensure the values are added to the deployment files.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Add parameters to `turbo.json`
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+```json
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      ...
+      "env": [
+        "SMS_PROVIDER",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_SMS_FROM"
+      ]
+      ...
+    },
+    ...
+}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Create schema for configuration domain
 
-## Resources
+In this case the configuration domain is SMS. If the configuration doesn’t need to extensible based on provider then you can skip the provider config and name the file something more specific.
 
-Check out a few resources that may come in handy when working with NestJS:
+```ts
+// hsoa-library-config/src/schemas/sms.schema.ts
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+import { z } from 'zod';
 
-## Support
+/**
+ * SMS provider types
+ */
+export enum SMSProvider {
+  TWILIO = 'twilio',
+}
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+/**
+ * Base sms configuration schema
+ */
+export const SMSConfigSchema = z.object({
+  provider: z.nativeEnum(SMSProvider),
+});
 
-## Stay in touch
+/**
+ * Twilio configuration schema
+ */
+export const TwilioConfigSchema = z.object({
+  provider: z.literal(SMSProvider.TWILIO),
+  accountSID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
+  authToken: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
+  from: z.string().min(1, 'TWILIO_SMS_FROM is required'),
+});
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+/**
+ * Type definitions
+ */
+export type SMSConfig = z.infer<typeof SMSConfigSchema>;
+export type TwilioConfig = z.infer<typeof TwilioConfigSchema>;
 
-## License
+/**
+ * Union type for all provider configs
+ */
+export type SMSProviderConfig = TwilioConfig; // | ClerkConfig | VonageConfig | PlivoConfig
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Add export to barrel file
+
+```ts
+// hsoa-library-config/src/schemas/index.ts
+
+// ...
+export * from './sms.schema';
+```
+
+### Add method to `config.service.ts`
+
+```ts
+// hsoa-library-config/src/config.service.ts
+
+// ....
+@Injectable()
+export class ConfigService {
+  // ....
+
+  /**
+   * Load and validate SMS Config
+   */
+  getSMSConfig(serviceName: string): SMSProviderConfig {
+    const provider = EnvLoader.getString('SMS_PROVIDER', SMSProvider.TWILIO);
+
+    if (provider == SMSProvider.TWILIO.valueOf()) {
+      const rawConfig: TwilioConfig = {
+        provider: SMSProvider.TWILIO,
+        accountSID: EnvLoader.getString('TWILIO_ACCOUNT_SID'),
+        authToken: EnvLoader.getString('TWILIO_AUTH_TOKEN'),
+        from: EnvLoader.getString('TWILIO_SMS_FROM'),
+      };
+
+      return ConfigValidator.validateOrExit(
+        TwilioConfigSchema,
+        rawConfig,
+        serviceName,
+      );
+    }
+
+    throw new Error(`Unsupported sms provider: ${provider}`);
+  }
+
+  // ...
+}
+```
+
+### Add test to `config.service.spec.ts`
+
+```ts
+// hsoa-library-config/src/config.service.spec.ts
+
+// ...
+jest.mock('./loaders/env-loader', () => {
+  // ...
+
+  describe('getSMSConfig', () => {
+    beforeEach(() => {
+      process.env.SMS_PROVIDER = 'twilio';
+      process.env.TWILIO_ACCOUNT_SID = 'test-twilio-account-sid';
+      process.env.TWILIO_AUTH_TOKEN = 'test-twilio-auth-token';
+      process.env.TWILIO_SMS_FROM = '+11231231234';
+    });
+
+    it('should return sms configuration from environment variables', () => {
+      const service = new ConfigService();
+      const smsConfig = service.getSMSConfig('messaging');
+
+      expect(smsConfig.provider).toBe('twilio');
+      expect(smsConfig.accountSID).toBe('test-twilio-account-sid');
+      expect(smsConfig.authToken).toBe('test-twilio-auth-token');
+      expect(smsConfig.from).toBe('+11231231234');
+    });
+
+    it('should throw error when required field is missing', () => {
+      delete process.env.TWILIO_ACCOUNT_SID;
+      const service = new ConfigService();
+
+      expect(() => service.getSMSConfig('messaging')).toThrow(
+        'Environment variable TWILIO_ACCOUNT_SID is required',
+      );
+    });
+
+    it('should default to twilio provider when not specified', () => {
+      delete process.env.SMS_PROVIDER;
+
+      const service = new ConfigService();
+      const smsConfig = service.getSMSConfig('messaging');
+
+      expect(smsConfig.provider).toBe('twilio');
+    });
+
+    it('should throw error for unsupported provider', () => {
+      process.env.SMS_PROVIDER = 'clerk';
+      const service = new ConfigService();
+
+      expect(() => service.getSMSConfig('messaging')).toThrow(
+        'Unsupported sms provider: clerk',
+      );
+    });
+  });
+
+  // ...
+});
+```
+
+### Use config service
+
+Make sure to import the config service and module exported from `@hsoa/hsoa-library-config` and not `@nestjs/config`.
+
+```ts
+import { ConfigModule } from '@hsoa/hsoa-library-config';
+// ...
+
+@Module({
+  imports: [
+    ConfigModule,
+    // ....
+  ],
+})
+export class AppModule implements NestModule {
+  // ...
+}
+```
+
+```ts
+// ...
+
+@Injectable()
+export class TwilioSmsService {
+  // make sure config service is imported from hsoa-config-library
+  constructor(private readonly configService: ConfigService) {}
+
+  async sendSms(payload: SendSmsRequest): Promise<SendSmsResponse> {
+    const twilioConfig: TwilioConfig =
+      this.configService.getSMSConfig('messaging');
+
+    const accountSid = twilioConfig.accountSID;
+    const authToken = twilioConfig.authToken;
+    const smsFrom = twilioConfig.from;
+
+    // ...
+  }
+}
+```
+
+## Lazy Loading
+
+Review the lazy loading reference [here](./LAZY_LOADING.md).

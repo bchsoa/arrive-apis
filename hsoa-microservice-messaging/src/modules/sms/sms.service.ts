@@ -1,5 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { SmsFactory } from './sms.factory';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   SendSmsRequest,
   SendSmsResponse,
@@ -7,13 +6,18 @@ import {
   SmsTemplate,
 } from '@hsoa/hsoa-api-messaging';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import type { SmsSenderService } from './sms-sender.service';
 
 @Injectable()
 export class SmsService {
-  constructor(private readonly logger: LoggerService) {}
+  constructor(
+    private readonly logger: LoggerService,
+    @Inject('SmsSenderService')
+    private readonly smsSenderService: SmsSenderService,
+  ) {}
+
   async sendSms(request: SendSmsRequest): Promise<SendSmsResponse> {
-    const factory = new SmsFactory();
-    const smsSendingService = factory.getMessageService();
+    const smsSendingService = this.smsSenderService;
     return await smsSendingService.sendSms(request);
   }
 

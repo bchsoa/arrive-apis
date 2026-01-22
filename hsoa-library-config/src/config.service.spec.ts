@@ -665,6 +665,52 @@ describe('ConfigService', () => {
     });
   });
 
+  describe('getSMSConfig', () => {
+    beforeEach(() => {
+      process.env.SMS_PROVIDER = 'twilio';
+      process.env.TWILIO_ACCOUNT_SID = 'test-twilio-account-sid';
+      process.env.TWILIO_AUTH_TOKEN = 'test-twilio-auth-token';
+      process.env.TWILIO_SMS_FROM = '+11231231234';
+    });
+
+    it('should return sms configuration from environment variables', () => {
+      const service = new ConfigService();
+      const smsConfig = service.getSMSConfig('messaging');
+
+      expect(smsConfig.provider).toBe('twilio');
+      expect(smsConfig.accountSID).toBe('test-twilio-account-sid');
+      expect(smsConfig.authToken).toBe('test-twilio-auth-token');
+      expect(smsConfig.from).toBe('+11231231234');
+    });
+
+    it('should throw error when required field is missing', () => {
+      delete process.env.TWILIO_ACCOUNT_SID;
+      const service = new ConfigService();
+
+      expect(() => service.getSMSConfig('messaging')).toThrow(
+        'Environment variable TWILIO_ACCOUNT_SID is required',
+      );
+    });
+
+    it('should default to twilio provider when not specified', () => {
+      delete process.env.SMS_PROVIDER;
+
+      const service = new ConfigService();
+      const smsConfig = service.getSMSConfig('messaging');
+
+      expect(smsConfig.provider).toBe('twilio');
+    });
+
+    it('should throw error for unsupported provider', () => {
+      process.env.SMS_PROVIDER = 'clerk';
+      const service = new ConfigService();
+
+      expect(() => service.getSMSConfig('messaging')).toThrow(
+        'Unsupported sms provider: clerk',
+      );
+    });
+  });
+
   describe('get (legacy method)', () => {
     it('should return nested configuration value', () => {
       const service = new ConfigService();

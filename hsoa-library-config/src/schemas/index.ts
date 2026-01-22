@@ -6,3 +6,4 @@ export * from './auth.schema';
 export * from './arrive.schema';
 export * from './sendgrid.schema';
 export * from './loki.schema';
+export * from './sms.schema';

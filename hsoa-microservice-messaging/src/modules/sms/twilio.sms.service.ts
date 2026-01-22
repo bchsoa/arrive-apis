@@ -5,13 +5,21 @@ import {
   TwilioStatus,
 } from '@hsoa/hsoa-api-messaging';
 import * as twilio from 'twilio';
+import { ConfigService, TwilioConfig } from '@hsoa/hsoa-library-config';
+import { SmsSenderService } from './sms-sender.service';
 
 @Injectable()
-export class TwilioSmsService {
+export class TwilioSenderService implements SmsSenderService {
+  constructor(private readonly configService: ConfigService) {}
+
   async sendSms(payload: SendSmsRequest): Promise<SendSmsResponse> {
-    const accountSid: string | undefined = process.env.TWILIO_ACCOUNT_SID;
-    const authToken: string | undefined = process.env.TWILIO_AUTH_TOKEN;
-    const smsFrom: string | undefined = process.env.TWILIO_SMS_FROM;
+    const twilioConfig: TwilioConfig =
+      this.configService.getSMSConfig('messaging');
+
+    const accountSid = twilioConfig.accountSID;
+    const authToken = twilioConfig.authToken;
+    const smsFrom = twilioConfig.from;
+
     const smsClient = twilio.default(accountSid, authToken);
     const response = new SendSmsResponse();
 

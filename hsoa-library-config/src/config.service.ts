@@ -27,6 +27,12 @@ import {
 } from './schemas/sendgrid.schema';
 import { EnvLoader } from './loaders/env-loader';
 import { ConfigValidator } from './validation/config-validator';
+import {
+  SMSProviderConfig,
+  SMSProvider,
+  TwilioConfig,
+  TwilioConfigSchema,
+} from './schemas/sms.schema';
 
 @Injectable()
 export class ConfigService {
@@ -303,6 +309,33 @@ export class ConfigService {
       rawConfig as unknown,
       serviceName,
     );
+  }
+
+  /**
+   * Load and validate SMS configuration
+   */
+  getSMSConfig(serviceName: string): SMSProviderConfig {
+    const provider = EnvLoader.getString(
+      'SMS_PROVIDER',
+      SMSProvider.TWILIO,
+    ).toLocaleLowerCase();
+
+    if (provider == SMSProvider.TWILIO.valueOf()) {
+      const rawConfig: TwilioConfig = {
+        provider: SMSProvider.TWILIO,
+        accountSID: EnvLoader.getString('TWILIO_ACCOUNT_SID'),
+        authToken: EnvLoader.getString('TWILIO_AUTH_TOKEN'),
+        from: EnvLoader.getString('TWILIO_SMS_FROM'),
+      };
+
+      return ConfigValidator.validateOrExit(
+        TwilioConfigSchema,
+        rawConfig,
+        serviceName,
+      );
+    }
+
+    throw new Error(`Unsupported sms provider: ${provider}`);
   }
 
   /**
