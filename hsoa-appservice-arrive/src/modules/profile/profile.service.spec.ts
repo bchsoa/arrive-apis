@@ -6,7 +6,7 @@ import { NotFoundException } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
 import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
-import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('ProfileService', () => {
@@ -50,8 +50,16 @@ describe('ProfileService', () => {
           provide: ConfigService,
           useValue: mockConfigService,
         },
-        loggerProvider,
-        LoggerService,
+        {
+          provide: LoggerService,
+          useValue: {
+            debug: jest.fn(),
+            error: jest.fn(),
+            log: jest.fn(),
+            warn: jest.fn(),
+            verbose: jest.fn(),
+          },
+        },
         { provide: UserClient, useValue: mockUserClient },
         { provide: AgentClient, useValue: mockAgentClient },
       ],

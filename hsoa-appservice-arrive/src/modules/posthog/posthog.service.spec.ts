@@ -2,10 +2,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PostHogService } from './posthog.service';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('PostHogService', () => {
   let service: PostHogService;
   let mockLogger: jest.Mocked<LoggerService>;
+  let mockConfigService: jest.Mocked<ConfigService>;
 
   beforeEach(async () => {
     // Mock LoggerService
@@ -16,6 +18,12 @@ describe('PostHogService', () => {
       log: jest.fn(),
       debug: jest.fn(),
       verbose: jest.fn(),
+      formatLogObject: jest.fn(),
+    } as any;
+
+    // Mock ConfigService
+    mockConfigService = {
+      getPostHogConfig: jest.fn(),
     } as any;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -24,6 +32,10 @@ describe('PostHogService', () => {
         {
           provide: LoggerService,
           useValue: mockLogger,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
       ],
     }).compile();
@@ -37,20 +49,35 @@ describe('PostHogService', () => {
 
   describe('onModuleInit', () => {
     it('should initialize PostHog client when API key is provided', () => {
-      process.env.POSTHOG_API_KEY = 'test-api-key';
-      process.env.POSTHOG_HOST = 'https://test.posthog.com';
+      mockConfigService.getPostHogConfig.mockReturnValue({
+        enabled: true,
+        apiKey: 'test-api-key',
+        host: 'https://test.posthog.com',
+        flushAt: 20,
+        flushInterval: 10000,
+      });
 
       service.onModuleInit();
 
       expect(mockLogger.logWithMeta).toHaveBeenCalledWith(
         'info',
         'PostHog client initialized',
-        { host: 'https://test.posthog.com' },
+        {
+          host: 'https://test.posthog.com',
+          flushAt: 20,
+          flushInterval: 10000,
+        },
       );
     });
 
     it('should warn when API key is not configured', () => {
-      delete process.env.POSTHOG_API_KEY;
+      mockConfigService.getPostHogConfig.mockReturnValue({
+        enabled: true,
+        apiKey: '',
+        host: 'https://us.i.posthog.com',
+        flushAt: 20,
+        flushInterval: 10000,
+      });
 
       service.onModuleInit();
 
@@ -60,15 +87,24 @@ describe('PostHogService', () => {
     });
 
     it('should use default host when POSTHOG_HOST is not set', () => {
-      process.env.POSTHOG_API_KEY = 'test-api-key';
-      delete process.env.POSTHOG_HOST;
+      mockConfigService.getPostHogConfig.mockReturnValue({
+        enabled: true,
+        apiKey: 'test-api-key',
+        host: 'https://us.i.posthog.com',
+        flushAt: 20,
+        flushInterval: 10000,
+      });
 
       service.onModuleInit();
 
       expect(mockLogger.logWithMeta).toHaveBeenCalledWith(
         'info',
         'PostHog client initialized',
-        { host: 'https://us.i.posthog.com' },
+        {
+          host: 'https://us.i.posthog.com',
+          flushAt: 20,
+          flushInterval: 10000,
+        },
       );
     });
   });

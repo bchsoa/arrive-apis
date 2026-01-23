@@ -16,7 +16,7 @@ export class PostHogService implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     const postHogConfig = this.configService.getPostHogConfig('arrive');
 
-    if (postHogConfig && postHogConfig.enabled) {
+    if (postHogConfig && postHogConfig.enabled && postHogConfig.apiKey) {
       this.client = new PostHog(postHogConfig.apiKey, {
         host: postHogConfig.host,
         // Use config-driven flush settings
@@ -24,10 +24,10 @@ export class PostHogService implements OnModuleInit, OnModuleDestroy {
         flushInterval: postHogConfig.flushInterval,
       });
       this.isEnabled = true;
-      this.logger.logWithMeta('info', 'PostHog client initialized', { 
+      this.logger.logWithMeta('info', 'PostHog client initialized', {
         host: postHogConfig.host,
         flushAt: postHogConfig.flushAt,
-        flushInterval: postHogConfig.flushInterval
+        flushInterval: postHogConfig.flushInterval,
       });
     } else if (postHogConfig && !postHogConfig.enabled) {
       this.logger.warn(
