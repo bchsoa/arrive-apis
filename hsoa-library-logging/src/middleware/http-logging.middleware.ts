@@ -68,7 +68,6 @@ export class HttpLoggingMiddleware implements NestMiddleware {
           : res.statusCode >= 400
             ? 'warn'
             : 'info';
-
       this.logger.log(logLevel, 'HTTP response', {
         correlationId,
         method: req.method,
