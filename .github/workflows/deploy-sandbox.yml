@@ -806,6 +806,8 @@ jobs:
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
+            --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set autoscaling.enabled=true \

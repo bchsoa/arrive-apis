@@ -763,6 +763,8 @@ jobs:
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
+            --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
+            --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --set externalSecrets.enabled=true \
             --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
             --set-string externalSecrets.secrets.DATABASE_PORT.key="" \

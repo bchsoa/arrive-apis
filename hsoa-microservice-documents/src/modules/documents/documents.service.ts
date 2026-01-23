@@ -35,6 +35,7 @@ import {
   PartyClient,
   Party,
 } from '@hsoa/hsoa-api-brokerage';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
 import { DocumentStorageEntity } from '../document-storage/entities/document-storage.entity';
 import { DocumentTypesService } from '../document-types/document-types.service';
@@ -67,6 +68,7 @@ export class DocumentsService {
     private readonly emailClient: EmailClient,
     private readonly partyClient: PartyClient,
     private readonly userClient: UserClient,
+    private readonly configService: ConfigService,
   ) {
     this.documentsRepo = new BaseRepository(documentRepository);
   }
@@ -133,7 +135,7 @@ export class DocumentsService {
           savedDoc.docDataJson?.envelopeId ?? '';
         esignDocument.requestJson = JSON.stringify('{}');
         esignDocument.responseJson = JSON.stringify('{}');
-        esignDocument.status = TransactionStatus.CLOSED;
+        esignDocument.status = TransactionStatus.PENDING;
         esignDocument.createdBy = 'system';
 
         const savedEsignDoc = await entityManager.save(
@@ -572,6 +574,7 @@ export class DocumentsService {
               recipient: recipientBuyerAgent,
               template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
               data: {
+                url: this.configService.getAppUrl('agent'),
                 buyerFirstName: primaryBuyerUser.user.firstName ?? '',
                 buyerLastName: primaryBuyerUser.user.lastName ?? '',
               },

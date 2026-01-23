@@ -1854,21 +1854,20 @@ export class AgreementService {
       AgreementService.name,
     );
 
+    // We're not setting the TransactionStatus to COMPLETED because that is done in the
+    // webhook that listens for the DocuSign completion event, not here.
     await withMicroserviceErrorHandling(
       () =>
         this.transactionClient.update(transactionId, {
           mortgageAddendum,
           phmSurvey: updatedPhmSurvey,
-          status: allBuyersSubmitted
-            ? TransactionStatus.COMPLETED
-            : transaction.status || undefined,
         }),
       `Failed to update transaction ${transactionId}`,
     );
 
     if (allBuyersSubmitted) {
       this.logger.log(
-        `[SubmitMortgageQuestionnaire] All buyers submitted. Transaction ${transactionId} marked as COMPLETE`,
+        `[SubmitMortgageQuestionnaire] All buyers submitted survey for Transaction ${transactionId}`,
         AgreementService.name,
       );
     }

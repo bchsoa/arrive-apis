@@ -27,6 +27,7 @@ import { TransactionStatus, PartyClient } from '@hsoa/hsoa-api-brokerage';
 import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailClient } from '@hsoa/hsoa-api-messaging';
 import { UserClient } from '@hsoa/hsoa-api-auth';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('DocumentsService', () => {
   let service: DocumentsService;
@@ -41,6 +42,10 @@ describe('DocumentsService', () => {
   let mockEmailClient: any;
   let mockPartyClient: any;
   let mockUserClient: any;
+
+  let mockConfigService: {
+    getDocuSignConfig: jest.Mock;
+  };
 
   const mockDocumentType = {
     id: 'type-1',
@@ -138,6 +143,12 @@ describe('DocumentsService', () => {
       findOne: jest.fn(),
     };
 
+    const mockAgentAppUrlConfig = 'http://localhost:59334';
+
+    mockConfigService = {
+      getDocuSignConfig: jest.fn().mockReturnValue(mockAgentAppUrlConfig),
+    };
+
     // Mock DataSource with QueryRunner
     const mockQueryRunner = {
       connect: jest.fn(),
@@ -199,6 +210,10 @@ describe('DocumentsService', () => {
         {
           provide: getRepositoryToken(DocumentEntity),
           useValue: mockDocumentRepository,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
         {
           provide: DocumentTypesService,
