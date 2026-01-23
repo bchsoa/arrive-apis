@@ -1,4 +1,9 @@
-import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  GetUserResponse,
+  User,
+  UserClient,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
   Logger,
@@ -90,6 +95,7 @@ export class AgreementService {
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly agentClient: AgentClient,
     private readonly userClient: UserClient,
+    private readonly consentClient: CommunicationConsentClient,
     private readonly http: HttpService,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
@@ -430,6 +436,46 @@ export class AgreementService {
 
   remove(id: number) {
     return `This action removes a #${id} agreement`;
+  }
+
+  async updateBuyerConsent(
+    buyerId: string,
+    request: { phone: string; tcpaConsentGiven: boolean },
+  ): Promise<void> {
+    // Upsert communication consent for buyer
+    await withMicroserviceErrorHandling(
+      () =>
+        this.consentClient.upsertByUserId(buyerId, {
+          phone: request.phone,
+          tcpaConsentGiven: request.tcpaConsentGiven,
+        }),
+      `Unable to update buyer consent for user ${buyerId}`,
+    );
+
+    this.logger.log(
+      `Updated TCPA consent for buyer ${buyerId}`,
+      AgreementService.name,
+    );
+  }
+
+  async updateAgentConsent(
+    agentId: string,
+    request: { phone: string; tcpaConsentGiven: boolean },
+  ): Promise<void> {
+    // Upsert communication consent for agent
+    await withMicroserviceErrorHandling(
+      () =>
+        this.consentClient.upsertByUserId(agentId, {
+          phone: request.phone,
+          tcpaConsentGiven: request.tcpaConsentGiven,
+        }),
+      `Unable to update agent consent for user ${agentId}`,
+    );
+
+    this.logger.log(
+      `Updated TCPA consent for agent ${agentId}`,
+      AgreementService.name,
+    );
   }
 
   async sendLink(hashedId: string): Promise<void> {
