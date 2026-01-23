@@ -7,6 +7,7 @@ import {
   CorrelationIdGenerator,
 } from '../utils/correlation-id.generator';
 import { sanitizeLog } from '../utils/log-sanitizer';
+import { LOGGER_INJECTION_TOKEN } from '../providers/logger.provider';
 
 interface RequestWithUser extends RequestWithCorrelationId {
   user?: { userId: string; email?: string };
@@ -15,7 +16,9 @@ interface RequestWithUser extends RequestWithCorrelationId {
 
 @Injectable()
 export class HttpLoggingMiddleware implements NestMiddleware {
-  constructor(@Inject('LOGGER') private readonly logger: Logger) {}
+  constructor(
+    @Inject(LOGGER_INJECTION_TOKEN) private readonly logger: Logger,
+  ) {}
 
   use(req: RequestWithUser, res: Response, next: NextFunction) {
     const startTime = Date.now();
@@ -68,7 +71,6 @@ export class HttpLoggingMiddleware implements NestMiddleware {
           : res.statusCode >= 400
             ? 'warn'
             : 'info';
-
       this.logger.log(logLevel, 'HTTP response', {
         correlationId,
         method: req.method,

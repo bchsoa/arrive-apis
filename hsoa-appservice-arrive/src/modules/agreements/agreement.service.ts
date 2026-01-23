@@ -21,9 +21,9 @@ import { BuyerDeliveryPreference } from './models/input/send-links.request';
 import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
 import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
 import {
-  AGENT_TAB_LABELS,
-  BUYER_TAB_LABELS,
-  COBUYER_TAB_LABELS,
+  AgentFieldLabels,
+  BuyerFieldLabels,
+  CoBuyerFieldLabels,
 } from './constants/docusign-tab-labels';
 import { CreateAgreementResponse } from './models/output/create.agreement.response';
 import { UpdateAgreementResponse } from './models/output/update.agreement.response';
@@ -80,6 +80,7 @@ import {
 import { convertToAgreementResponse } from './converters/agreement-response.converter';
 import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
+import { buildTextTabs } from './utils/tab-builder.util';
 
 @Injectable()
 export class AgreementService {
@@ -509,6 +510,8 @@ export class AgreementService {
           agentLastName: agreement.agent.lastName,
           agentPhoneNumber: agreement.agent.phone || '',
           agentEmail: agreement.agent.email || '',
+          // TODO: Replace with actual brokerage name
+          brokerageName: 'Long Realty',
         },
       });
       this.logger.log(
@@ -648,6 +651,8 @@ export class AgreementService {
                 agentLastName: agentUser.user.lastName,
                 agentPhoneNumber: agentUser.user.phone || '',
                 agentEmail: agentUser.user.email || '',
+                // TODO: Replace with actual brokerage name
+                brokerageName: 'Long Realty',
               },
             });
           this.logger.log(
@@ -1552,83 +1557,121 @@ export class AgreementService {
   }
 
   /**
-   * Build tabs for Agent role - includes broker info, agent info, dates, and commission
+   * Build tabs for Agent role - includes broker info, agent info, dates, commission,
+   * and buyer info
+   *
    * These fields are assigned to the Agent role in the DocuSign template
    */
   private buildAgentTabs(
     user: User,
     request: AgreementRequestData,
   ): SignerTabs {
-    const textTabs: { tabLabel: string; value: string }[] = [];
+    const textTabs = buildTextTabs([
+      // === Brokerage/Company Field ===
+      // Note: Using textTab instead of companyTab because companyTab values don't override template values
+      // TODO: Missing
+      {
+        label: AgentFieldLabels.brokerageName,
+        value: null,
+      }, // brokerageName
+      {
+        label: AgentFieldLabels.agreementCreatedDate,
+        value: this.formatDate(new Date()),
+      },
+      {
+        label: AgentFieldLabels.agreementStartDate,
+        value: this.formatDate(request.startDate),
+      },
+      {
+        label: AgentFieldLabels.agreementEndDate,
+        value: this.formatDate(request.endDate),
+      },
+      {
+        label: AgentFieldLabels.brokerageCommissionPercent,
+        value: request.commission?.toString(),
+        fallback: '0',
+      },
+      {
+        label: AgentFieldLabels.flatFeeCommission,
+        value: request.commissionFee?.toString(),
+        fallback: '0',
+      },
 
-    // Helper to add text tab - uses fallback when value not available
-    const addTextTab = (
-      tabLabel: string,
-      value: string | undefined | null,
-      fallback = 'TODO',
-    ) => {
-      textTabs.push({ tabLabel, value: value || fallback });
-    };
+      // TODO: Missing
+      {
+        label: AgentFieldLabels.brokerageCommissionMinimum,
+        value: null,
+        fallback: '0',
+      }, // request.commissionMinimum
 
-    // === Brokerage/Company Field ===
-    // Note: Using textTab instead of companyTab because companyTab values don't override template values
-    // TODO: Get brokerage name from user profile or config
-    addTextTab(AGENT_TAB_LABELS.BROKERAGE_NAME, null); // brokerageName
+      // === Broker Info ===
+      // TODO: Missing
+      {
+        label: AgentFieldLabels.brokerLicense,
+        value: null,
+      }, // brokerageLicense
 
-    // === Date Fields ===
-    addTextTab(
-      AGENT_TAB_LABELS.AGREEMENT_CREATED_DATE,
-      this.formatDate(new Date()),
-    );
-    addTextTab(
-      AGENT_TAB_LABELS.AGREEMENT_START_DATE,
-      this.formatDate(request.startDate),
-    );
-    addTextTab(
-      AGENT_TAB_LABELS.AGREEMENT_END_DATE,
-      this.formatDate(request.endDate),
-    );
+      // === Agent Info ===
+      // TODO: Missing
+      {
+        label: AgentFieldLabels.agentLicense,
+        value: null,
+      }, // user.agentLicense
+      {
+        label: AgentFieldLabels.agentStreetAddressLine,
+        value: user.profile?.streetAddress,
+      },
+      {
+        label: AgentFieldLabels.agentCityStateZipLine,
+        value: user.profile?.cityStateZip,
+      },
+      {
+        label: AgentFieldLabels.agentEmail,
+        value: user.email,
+      },
+      {
+        label: AgentFieldLabels.agentPhone,
+        value: user.phone,
+      },
+      {
+        label: BuyerFieldLabels.buyerFullName,
+        value: `${request.buyer.firstName} ${request.buyer.lastName}`,
+      },
+      {
+        label: BuyerFieldLabels.buyerEmail,
+        value: request.buyer.email,
+      },
+      {
+        label: BuyerFieldLabels.buyerPhone,
+        value: request.buyer.phone,
+      },
+      {
+        label: BuyerFieldLabels.buyerStreetAddressLine,
+        value: request.buyer.streetAddress,
+      },
+      {
+        label: BuyerFieldLabels.buyerCityStateZipLine,
+        value: request.buyer.cityStateZip,
+      },
+    ]);
 
-    // === Commission Fields ===
-    // Note: These are sent as textTabs because the DocuSign template uses Text fields, not Number fields
-    addTextTab(
-      AGENT_TAB_LABELS.BROKERAGE_COMMISSION_PERCENT,
-      request.commission?.toString(),
-      '0',
-    );
-    // TODO: Add these when available in request - using 0 as placeholder
-    addTextTab(AGENT_TAB_LABELS.FLAT_FEE_COMMISSION, null, '0'); // request.flatFeeCommission
-    addTextTab(AGENT_TAB_LABELS.BROKERAGE_COMMISSION_MINIMUM, null, '0'); // request.commissionMinimum
-
-    // === Broker Info ===
-    // TODO: Get broker license from brokerage config
-    addTextTab(AGENT_TAB_LABELS.BROKER_LICENSE, null); // brokerageLicense
-
-    // === Agent Info ===
-    // TODO: Get agent license from user profile
-    addTextTab(AGENT_TAB_LABELS.AGENT_LICENSE, null); // user.agentLicense
-
-    // Agent address
-    addTextTab(
-      AGENT_TAB_LABELS.AGENT_STREET_ADDRESS_LINE,
-      user.profile?.streetAddress,
-    );
-    addTextTab(
-      AGENT_TAB_LABELS.AGENT_CITY_STATE_ZIP_LINE,
-      user.profile?.cityStateZip,
-    );
-    addTextTab(AGENT_TAB_LABELS.AGENT_EMAIL, user.email);
-    addTextTab(AGENT_TAB_LABELS.AGENT_PHONE, user.phone);
-
-    const tabs: SignerTabs = {};
-    if (textTabs.length > 0) tabs.textTabs = textTabs;
+    // building co-buyers for agent tab
+    const coBuyers = request.buyer.coBuyers || [];
+    // we only support 1 co-buyer right now
+    if (coBuyers.length > 0) {
+      const coBuyer: CreateCoBuyerRequest = coBuyers[0];
+      const coTabs: SignerTabs = this.buildCoBuyerTabs(coBuyer);
+      if (coTabs.textTabs) {
+        textTabs.push(...coTabs.textTabs);
+      }
+    }
 
     this.logger.log(
       `[BuildAgentTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,
     );
 
-    return tabs;
+    return { textTabs };
   }
 
   /**
@@ -1636,34 +1679,38 @@ export class AgreementService {
    * These fields are assigned to the Buyer 1 role in the DocuSign template
    */
   private buildBuyerTabs(buyer: CreateBuyerRequest): SignerTabs {
-    const textTabs: { tabLabel: string; value: string }[] = [];
+    const textTabs = buildTextTabs([
+      // Buyer contact info
+      {
+        label: BuyerFieldLabels.buyerEmail,
+        value: buyer.email,
+      },
+      {
+        label: BuyerFieldLabels.buyerPhone,
+        value: buyer.phone,
+      },
 
-    // Helper to add text tab - uses TODO as fallback when value not available
-    const addTextTab = (
-      tabLabel: string,
-      value: string | undefined | null,
-      fallback = 'TODO',
-    ) => {
-      textTabs.push({ tabLabel, value: value || fallback });
-    };
-
-    // Buyer contact info
-    addTextTab(BUYER_TAB_LABELS.BUYER_EMAIL, buyer.email);
-    addTextTab(BUYER_TAB_LABELS.BUYER_PHONE, buyer.phone);
-
-    // Buyer address
-    addTextTab(BUYER_TAB_LABELS.BUYER_STREET_ADDRESS_LINE, buyer.streetAddress);
-    addTextTab(BUYER_TAB_LABELS.BUYER_CITY_STATE_ZIP_LINE, buyer.cityStateZip);
-
-    const tabs: SignerTabs = {};
-    if (textTabs.length > 0) tabs.textTabs = textTabs;
+      // Buyer address
+      {
+        label: BuyerFieldLabels.buyerStreetAddressLine,
+        value: buyer.streetAddress,
+      },
+      {
+        label: BuyerFieldLabels.buyerCityStateZipLine,
+        value: buyer.cityStateZip,
+      },
+      {
+        label: BuyerFieldLabels.buyerFullName,
+        value: `${buyer.firstName} ${buyer.lastName}`,
+      },
+    ]);
 
     this.logger.log(
       `[BuildBuyerTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,
     );
 
-    return tabs;
+    return { textTabs };
   }
 
   /**
@@ -1671,22 +1718,7 @@ export class AgreementService {
    * These fields are assigned to the Buyer 2 role in the DocuSign template
    */
   private buildCoBuyerTabs(coBuyer: CreateCoBuyerRequest): SignerTabs {
-    const textTabs: { tabLabel: string; value: string }[] = [];
-
-    // Helper to add text tab - uses TODO as fallback when value not available
-    const addTextTab = (
-      tabLabel: string,
-      value: string | undefined | null,
-      fallback = 'TODO',
-    ) => {
-      textTabs.push({ tabLabel, value: value || fallback });
-    };
-
-    // Co-Buyer contact info
-    addTextTab(COBUYER_TAB_LABELS.COBUYER_EMAIL, coBuyer.email);
-    addTextTab(COBUYER_TAB_LABELS.COBUYER_PHONE, coBuyer.phone);
-
-    // Co-Buyer address
+    // Co-Buyer address concatenation
     const streetAddress = coBuyer.addressOne
       ? coBuyer.addressTwo
         ? `${coBuyer.addressOne}, ${coBuyer.addressTwo}`
@@ -1696,18 +1728,39 @@ export class AgreementService {
       coBuyer.city && coBuyer.state && coBuyer.postalCode
         ? `${coBuyer.city}, ${coBuyer.state} ${coBuyer.postalCode}`
         : null;
-    addTextTab(COBUYER_TAB_LABELS.COBUYER_STREET_ADDRESS_LINE, streetAddress);
-    addTextTab(COBUYER_TAB_LABELS.COBUYER_CITY_STATE_ZIP_LINE, cityStateZip);
 
-    const tabs: SignerTabs = {};
-    if (textTabs.length > 0) tabs.textTabs = textTabs;
+    const textTabs = buildTextTabs([
+      // Co-Buyer contact info
+      {
+        label: CoBuyerFieldLabels.coBuyerEmail,
+        value: coBuyer.email,
+      },
+      {
+        label: CoBuyerFieldLabels.coBuyerPhone,
+        value: coBuyer.phone,
+      },
+
+      // Co-Buyer address
+      {
+        label: CoBuyerFieldLabels.coBuyerStreetAddressLine,
+        value: streetAddress,
+      },
+      {
+        label: CoBuyerFieldLabels.coBuyerCityStateZipLine,
+        value: cityStateZip,
+      },
+      {
+        label: CoBuyerFieldLabels.coBuyerFullName,
+        value: `${coBuyer.firstName} ${coBuyer.lastName}`,
+      },
+    ]);
 
     this.logger.log(
       `[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,
     );
 
-    return tabs;
+    return { textTabs };
   }
 
   async submitMortgageQuestionnaire(
@@ -1801,21 +1854,20 @@ export class AgreementService {
       AgreementService.name,
     );
 
+    // We're not setting the TransactionStatus to COMPLETED because that is done in the
+    // webhook that listens for the DocuSign completion event, not here.
     await withMicroserviceErrorHandling(
       () =>
         this.transactionClient.update(transactionId, {
           mortgageAddendum,
           phmSurvey: updatedPhmSurvey,
-          status: allBuyersSubmitted
-            ? TransactionStatus.COMPLETED
-            : transaction.status || undefined,
         }),
       `Failed to update transaction ${transactionId}`,
     );
 
     if (allBuyersSubmitted) {
       this.logger.log(
-        `[SubmitMortgageQuestionnaire] All buyers submitted. Transaction ${transactionId} marked as COMPLETE`,
+        `[SubmitMortgageQuestionnaire] All buyers submitted survey for Transaction ${transactionId}`,
         AgreementService.name,
       );
     }

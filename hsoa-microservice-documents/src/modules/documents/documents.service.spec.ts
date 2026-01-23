@@ -24,12 +24,17 @@ import {
 import { EsignDocumentsService } from '../esign-documents/esign-documents.service';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
 import { TransactionStatus, PartyClient } from '@hsoa/hsoa-api-brokerage';
-import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailClient } from '@hsoa/hsoa-api-messaging';
 import { UserClient } from '@hsoa/hsoa-api-auth';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('DocumentsService', () => {
   let service: DocumentsService;
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig' | 'getDocuSignConfig'
+  >;
   let mockDocumentRepository: any;
   let mockDocumentTypeService: any;
   let mockDocumentTemplateService: any;
@@ -71,6 +76,19 @@ describe('DocumentsService', () => {
   };
 
   beforeEach(async () => {
+    // Mock config service
+
+    const mockAgentAppUrlConfig = 'http://localhost:59334';
+
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-microservice-documents',
+        logLevel: 'debug',
+      }),
+      getDocuSignConfig: jest.fn().mockReturnValue(mockAgentAppUrlConfig),
+    };
+
     // Mock repository
     mockDocumentRepository = {
       save: jest.fn(),
@@ -192,13 +210,18 @@ describe('DocumentsService', () => {
       providers: [
         DocumentsService,
         {
-          provide: 'LOGGER',
-          useValue: LoggerFactory('test-documents-service', 'debug'),
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
+        loggerProvider,
         LoggerService,
         {
           provide: getRepositoryToken(DocumentEntity),
           useValue: mockDocumentRepository,
+        },
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
         {
           provide: DocumentTypesService,

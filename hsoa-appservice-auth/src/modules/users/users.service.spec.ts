@@ -5,7 +5,8 @@ import { DataSource, EntityManager } from 'typeorm';
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
-import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 // Mock repository type - less strict than jest.Mocked<Repository<T>>
 type MockRepository = {
@@ -51,11 +52,23 @@ describe('UsersService', () => {
       address: '123 Main St',
     } as unknown as UserProfileEntity,
   };
-
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig'
+  >;
   let mockEntityManager: MockEntityManager;
   let mockDataSource: MockDataSource;
 
   beforeEach(async () => {
+    // Mock config service
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-user-service',
+        logLevel: 'debug',
+      }),
+    };
+
     mockEntityManager = {
       save: jest
         .fn()
@@ -85,6 +98,12 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
+        loggerProvider,
+        LoggerService,
+        {
           provide: getRepositoryToken(AuthUserEntity),
           useValue: {
             findOne: jest.fn(),
@@ -98,11 +117,6 @@ describe('UsersService', () => {
             save: jest.fn(),
           },
         },
-        {
-          provide: 'LOGGER',
-          useValue: LoggerFactory('test-users-service', 'debug'),
-        },
-        LoggerService,
         {
           provide: DataSource,
           useValue: mockDataSource,

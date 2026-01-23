@@ -26,11 +26,18 @@ import {
   StorageProvider,
 } from './schemas/storage.schema';
 import {
+  EmailProvider,
   SendGridConfig,
   SendGridConfigSchema,
-} from './schemas/sendgrid.schema';
+} from './schemas/email.schema';
 import { EnvLoader } from './loaders/env-loader';
 import { ConfigValidator } from './validation/config-validator';
+import {
+  SMSProviderConfig,
+  SMSProvider,
+  TwilioConfig,
+  TwilioConfigSchema,
+} from './schemas/sms.schema';
 
 @Injectable()
 export class ConfigService {
@@ -211,28 +218,34 @@ export class ConfigService {
 
   /**
    * Load and validate Loki configuration
+   * Always returns a config object with isEnabled field (never null)
    */
-  getLokiConfig(serviceName: string): LokiConfig | null {
-    const isConfigured = EnvLoader.parseBoolean('LOKI_IS_CONFIGURED', false);
-    if (!isConfigured) {
-      return null;
-    }
+  getLokiConfig(serviceName?: string): LokiConfig {
+    const isEnabled = EnvLoader.parseBoolean('LOKI_ENABLED', false);
 
     const rawConfig = {
-      // required
-      host: EnvLoader.getString('LOKI_HOST'),
-      userName: EnvLoader.getString('LOKI_USERNAME'),
-      password: EnvLoader.getString('LOKI_PASSWORD'),
-      appName: EnvLoader.getString('APP_NAME'),
-      logLevel: EnvLoader.getString('LOG_LEVEL', 'info'),
-      // optional
-      isConfigured: true,
+      isEnabled,
+      // Only load other config when enabled
+      host: isEnabled ? EnvLoader.getString('LOKI_HOST') : undefined,
+      userName: isEnabled ? EnvLoader.getString('LOKI_USERNAME') : undefined,
+      password: isEnabled ? EnvLoader.getString('LOKI_PASSWORD') : undefined,
+      appName: isEnabled
+        ? EnvLoader.getString('APP_NAME', 'hsoa-app')
+        : undefined,
+      logLevel: isEnabled
+        ? EnvLoader.getString('LOG_LEVEL', 'info')
+        : undefined,
+      namespace: isEnabled
+        ? EnvLoader.getString('NAMESPACE', undefined)
+        : undefined,
+      env: isEnabled ? EnvLoader.getString('ENV', undefined) : undefined,
     };
 
     return ConfigValidator.validateOrExit(
       LokiConfigSchema,
       rawConfig as unknown,
-      serviceName,
+      // if serviceName is not provided (eg: in a lib) use logger config app name or default to unknown
+      serviceName ?? rawConfig.appName ?? 'Unknown App',
     );
   }
 
@@ -278,32 +291,71 @@ export class ConfigService {
   }
 
   /**
-   * Load and validate SendGrid configuration
+   * Load and validate email configuration
    */
-  getSendGridConfig(serviceName: string): SendGridConfig {
-    const rawConfig = {
-      // required
-      apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
-      senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
-      senderFirstName: EnvLoader.getString('SENDGRID_SENDER_FIRSTNAME'),
-      senderLastName: EnvLoader.getString('SENDGRID_SENDER_LASTNAME'),
-      arriveUnsubscribeGroupId: EnvLoader.parseInt(
-        'SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID',
-      ),
-      baaEmailTemplateId: EnvLoader.getString('SENDGRID_BAA_EMAIL_TEMPLATE_ID'),
-      baaCompletedAgentEmailTemplateId: EnvLoader.getString(
-        'SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID',
-      ),
-      baaCompletedBuyerEmailTemplateId: EnvLoader.getString(
-        'SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID',
-      ),
-    };
+  getEmailConfig(serviceName: string): SendGridConfig {
+    const provider = EnvLoader.getString(
+      'EMAIL_PROVIDER',
+      EmailProvider.SENDGRID,
+    ).toLocaleLowerCase();
 
-    return ConfigValidator.validateOrExit(
-      SendGridConfigSchema,
-      rawConfig as unknown,
-      serviceName,
-    );
+    if (provider == EmailProvider.SENDGRID.valueOf()) {
+      const rawConfig = {
+        provider: EmailProvider.SENDGRID,
+        // required
+        apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
+        senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
+        senderFirstName: EnvLoader.getString('SENDGRID_SENDER_FIRSTNAME'),
+        senderLastName: EnvLoader.getString('SENDGRID_SENDER_LASTNAME'),
+        arriveUnsubscribeGroupId: EnvLoader.parseInt(
+          'SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID',
+        ),
+        baaEmailTemplateId: EnvLoader.getString(
+          'SENDGRID_BAA_EMAIL_TEMPLATE_ID',
+        ),
+        baaCompletedAgentEmailTemplateId: EnvLoader.getString(
+          'SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID',
+        ),
+        baaCompletedBuyerEmailTemplateId: EnvLoader.getString(
+          'SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID',
+        ),
+      };
+
+      return ConfigValidator.validateOrExit(
+        SendGridConfigSchema,
+        rawConfig as unknown,
+        serviceName,
+      );
+    }
+
+    throw new Error(`Unsupported email provider: ${provider}`);
+  }
+
+  /**
+   * Load and validate SMS configuration
+   */
+  getSMSConfig(serviceName: string): SMSProviderConfig {
+    const provider = EnvLoader.getString(
+      'SMS_PROVIDER',
+      SMSProvider.TWILIO,
+    ).toLocaleLowerCase();
+
+    if (provider == SMSProvider.TWILIO.valueOf()) {
+      const rawConfig: TwilioConfig = {
+        provider: SMSProvider.TWILIO,
+        accountSID: EnvLoader.getString('TWILIO_ACCOUNT_SID'),
+        authToken: EnvLoader.getString('TWILIO_AUTH_TOKEN'),
+        from: EnvLoader.getString('TWILIO_SMS_FROM'),
+      };
+
+      return ConfigValidator.validateOrExit(
+        TwilioConfigSchema,
+        rawConfig,
+        serviceName,
+      );
+    }
+
+    throw new Error(`Unsupported sms provider: ${provider}`);
   }
 
   /**

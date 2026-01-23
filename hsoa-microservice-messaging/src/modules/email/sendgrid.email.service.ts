@@ -14,6 +14,7 @@ import { SendGridAttachment } from 'src/models/send-grid-attachment.model';
 import { SendGridTemplateParameters } from 'src/models/send-grid-template-parameters.model';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { EmailSenderService } from './email-sender.service';
 
 // file-type is ESM-only, use dynamic import
 async function getFileType(filePath: string) {
@@ -22,8 +23,9 @@ async function getFileType(filePath: string) {
 }
 
 @Injectable()
-export class SendgridEmailService {
-  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Real Estate Brokerage Services are offered through the network member franchisees of BHH Affiliates, LLC. Most franchisees are independently owned and operated. Berkshire Hathaway HomeServices and the Berkshire Hathaway HomeServices symbol are registered service marks of Columbia Insurance Company, a Berkshire Hathaway affiliate. Information not verified or guaranteed. If your property is currently listed with a Broker, this is not intended as a solicitation. Equal Housing Opportunity.`;
+export class SendgridEmailSenderService implements EmailSenderService {
+  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Equal Housing Opportunity.`;
+
   constructor(
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -31,7 +33,7 @@ export class SendgridEmailService {
 
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     sgMail.setApiKey(sendGridConfig.apiKey);
     const attachments: SendGridAttachment[] = [];
 
@@ -115,7 +117,7 @@ export class SendgridEmailService {
       this.logger.error(
         `Sendgrid send returned ${errorResponse.status ?? 500} message: ${errorResponse.message ?? errorMessage}`,
         errorResponse.errorCode ?? '',
-        SendgridEmailService.name,
+        SendgridEmailSenderService.name,
       );
       response.status = errorResponse.status ?? 500;
       response.message = errorResponse.message ?? errorMessage;
@@ -128,7 +130,7 @@ export class SendgridEmailService {
     payload: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     sgMail.setApiKey(sendGridConfig.apiKey);
 
     const sendGridTemplateParameters = this.getSendGridTemplateParameters(
@@ -161,6 +163,7 @@ export class SendgridEmailService {
         agent_last_name: payload.data?.['agentLastName'] ?? '',
         agent_email: payload.data?.['agentEmail'] ?? '',
         agent_phone: payload.data?.['agentPhoneNumber'] ?? '',
+        brokerage_name: payload.data?.['brokerageName'] ?? '',
         buyer_first_name: payload.data?.['buyerFirstName'] ?? '',
         buyer_last_name: payload.data?.['buyerLastName'] ?? '',
         footer_disclosure: this.footerDisclosure,
@@ -180,12 +183,17 @@ export class SendgridEmailService {
           enable: false,
         },
       },
-      asm: {
-        groupId: sendGridTemplateParameters.sendGridAsmGroupId ?? 0,
-        groupsToDisplay:
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay ?? [],
-      },
     };
+
+    if (
+      sendGridTemplateParameters.sendGridAsmGroupId &&
+      sendGridTemplateParameters.sendGridAsmGroupId > 0
+    ) {
+      msg.asm = {
+        groupId: sendGridTemplateParameters.sendGridAsmGroupId,
+        groupsToDisplay: sendGridTemplateParameters.sendGridAsmGroupsToDisplay,
+      };
+    }
 
     try {
       await sgMail.send(msg).then(() => {
@@ -204,7 +212,7 @@ export class SendgridEmailService {
       this.logger.error(
         `Sendgrid send returned ${errorResponse.status ?? 500} message: ${errorResponse.message ?? errorMessage}`,
         errorResponse.errorCode ?? '',
-        SendgridEmailService.name,
+        SendgridEmailSenderService.name,
       );
       response.status = errorResponse.status ?? 500;
       response.message = errorResponse.message ?? errorMessage;
@@ -216,7 +224,7 @@ export class SendgridEmailService {
   getSendGridTemplateParameters(
     template: EmailTemplate,
   ): SendGridTemplateParameters {
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     const sendGridTemplateParameters = new SendGridTemplateParameters();
     switch (template) {
       case EmailTemplate.BUYER_ARRIVE_APP_LINK:
@@ -227,12 +235,10 @@ export class SendgridEmailService {
           'ArriveAppLink',
         ];
         sendGridTemplateParameters.sendGridAsmGroupId =
-          sendGridConfig.arriveUnsubscribeGroupId as number | undefined;
-        if (sendGridTemplateParameters.sendGridAsmGroupId !== undefined) {
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
-            sendGridTemplateParameters.sendGridAsmGroupId,
-          ];
-        }
+          sendGridConfig.arriveUnsubscribeGroupId;
+        sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
+          sendGridTemplateParameters.sendGridAsmGroupId,
+        ];
         break;
       case EmailTemplate.BAA_COMPLETED_AGENT_EMAIL:
         sendGridTemplateParameters.sendGridTemplateId =
@@ -250,12 +256,10 @@ export class SendgridEmailService {
           'BAACompletedBuyerEmail',
         ];
         sendGridTemplateParameters.sendGridAsmGroupId =
-          sendGridConfig.arriveUnsubscribeGroupId as number | undefined;
-        if (sendGridTemplateParameters.sendGridAsmGroupId !== undefined) {
-          sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
-            sendGridTemplateParameters.sendGridAsmGroupId,
-          ];
-        }
+          sendGridConfig.arriveUnsubscribeGroupId;
+        sendGridTemplateParameters.sendGridAsmGroupsToDisplay = [
+          sendGridTemplateParameters.sendGridAsmGroupId,
+        ];
         break;
       default:
         throw new BadRequestException(`Unsupported message type: ${template}`);

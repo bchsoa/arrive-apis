@@ -1,12 +1,17 @@
 import { z } from 'zod';
 
 export const LokiConfigSchema = z.object({
-  host: z.string().min(1, 'Loki host is required'),
-  userName: z.string().min(1, 'Loki username is required'),
-  password: z.string().min(1, 'Loki password is required'),
-  appName: z.string().min(1, 'Application name is required'),
-  logLevel: z.string().min(1, 'Log level is required'),
-  isConfigured: z.boolean(),
+  // Whether Loki logging is enabled (from LOKI_ENABLED env var)
+  isEnabled: z.boolean(),
+  // Required when isEnabled=true
+  host: z.string().optional(),
+  userName: z.string().optional(),
+  password: z.string().optional(),
+  appName: z.string().optional(),
+  logLevel: z.string().optional(),
+  // Optional labels for filtering in Grafana
+  namespace: z.string().optional(),
+  env: z.string().optional(),
 });
 
 export type LokiConfig = z.infer<typeof LokiConfigSchema>;

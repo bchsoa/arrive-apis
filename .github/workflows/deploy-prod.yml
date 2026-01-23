@@ -442,6 +442,7 @@ jobs:
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/prod/docusign" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.NAMESPACE="arrive-apis" \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
@@ -449,8 +450,13 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
+            --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account.docusign.com" \
+            --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net/restapi" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=10 \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -580,8 +586,12 @@ jobs:
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/prod/rds" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.NAMESPACE="authservice" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -707,9 +717,13 @@ jobs:
             --set externalSecrets.secrets.DATABASE_PASSWORD.key="arrive/prod/rds" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.NAMESPACE="brokerage" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=8 \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -837,8 +851,12 @@ jobs:
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/prod/cognito" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.NAMESPACE="consumer" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -970,8 +988,12 @@ jobs:
             --set externalSecrets.secrets.TWILIO_SMS_FROM.key="arrive/prod/twilio" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.NAMESPACE="messaging" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -1117,6 +1139,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
+            --set configMapValues.NAMESPACE="documents" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
@@ -1124,8 +1147,13 @@ jobs:
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
+            --set configMapValues.BUYER_APP_URL="https://app.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
+            --set autoscaling.enabled=true \
+            --set autoscaling.minReplicas=1 \
+            --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s

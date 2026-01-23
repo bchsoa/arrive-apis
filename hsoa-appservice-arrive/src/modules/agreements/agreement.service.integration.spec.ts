@@ -34,7 +34,7 @@ import {
 } from '@hsoa/hsoa-api-documents';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
-import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
 import { PhmLambdaClient } from './clients/phm-lambda.client';
 
@@ -47,7 +47,10 @@ describe('AgreementService Integration Tests', () => {
   let mockSmsClient: jest.Mocked<SmsClient>;
   let mockDocusignService: jest.Mocked<DocusignService>;
   let mockAuthContextService: jest.Mocked<AuthContextService>;
-  let mockConfigService: jest.Mocked<ConfigService>;
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig' | 'getAppUrl' | 'getDocuSignConfig'
+  >;
   let mockDocumentTemplateClient: jest.Mocked<DocumentTemplateClient>;
   let mockDocumentTypeClient: jest.Mocked<DocumentTypeClient>;
   let mockDocumentClient: jest.Mocked<DocumentClient>;
@@ -119,6 +122,11 @@ describe('AgreementService Integration Tests', () => {
     } as any;
 
     mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-microservice-documents',
+        logLevel: 'debug',
+      }),
       getAppUrl: jest.fn(),
       getDocuSignConfig: jest.fn().mockReturnValue({
         integrationKey: 'test-integration-key',
@@ -255,10 +263,7 @@ describe('AgreementService Integration Tests', () => {
           provide: PhmLambdaClient,
           useValue: mockPhmLambdaClient,
         },
-        {
-          provide: 'LOGGER',
-          useValue: LoggerFactory('test-agreement-service', 'debug'),
-        },
+        loggerProvider,
         LoggerService,
       ],
     }).compile();

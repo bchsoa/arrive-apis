@@ -15,7 +15,8 @@
     "agentFirstName": "Secret",
     "agentLastName": "Agent",
     "agentPhoneNumber": "555-123-4567",
-    "agentEmail": "jschearer@bhhsne.com"
+    "agentEmail": "jschearer@bhhsne.com",
+    "brokerageName": "Long Realty"
   },
   "//usage": {
     "//startingDirectory": "hsoa-microservice-messaging",

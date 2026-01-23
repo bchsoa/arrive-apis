@@ -1,23 +1,23 @@
 import LokiTransport from 'winston-loki';
 import { format } from 'winston';
-import { getLokiConfig } from './loki-config';
-import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LokiConfig } from '@hsoa/hsoa-library-config';
 
 export const createLokiTransport = (
-  configService: ConfigService,
-  serviceName: string,
+  config: LokiConfig,
 ): LokiTransport | null => {
-  const config = getLokiConfig(configService, serviceName);
-  if (!config) {
-    return null;
-  }
-
   // Construct basicAuth from userName and password
+  // Non-null assertions safe here - fields are guaranteed when isEnabled=true
   const basicAuth = `${config.userName}:${config.password}`;
+
+  // Build labels for Grafana filtering
+  const labels: Record<string, string> = { app: config.appName! };
+  if (config.namespace) labels.namespace = config.namespace;
+  if (config.env) labels.env = config.env;
+
   return new LokiTransport({
-    host: config.host,
+    host: config.host!,
     basicAuth: basicAuth,
-    labels: { app: config.appName },
+    labels,
     json: true,
     level: config.logLevel,
     replaceTimestamp: true,

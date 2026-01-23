@@ -466,7 +466,7 @@ describe('ConfigService', () => {
     });
   });
 
-  describe('getSendGridConfig', () => {
+  describe('getEmailConfig', () => {
     beforeEach(() => {
       process.env.SENDGRID_API_KEY = 'test-api-key';
       process.env.SENDGRID_SENDER_EMAIL = 'sender@example.com';
@@ -483,7 +483,7 @@ describe('ConfigService', () => {
 
     it('should return validated SendGrid configuration', () => {
       const service = new ConfigService();
-      const sendgridConfig = service.getSendGridConfig('messaging');
+      const sendgridConfig = service.getEmailConfig('messaging');
 
       expect(sendgridConfig.apiKey).toBe('test-api-key');
       expect(sendgridConfig.senderEmail).toBe('sender@example.com');
@@ -500,12 +500,20 @@ describe('ConfigService', () => {
       );
     });
 
+    it('should default to Sendgrid provider when not specified', () => {
+      delete process.env.EMAIL_PROVIDER;
+
+      const service = new ConfigService();
+      const emailConfig = service.getEmailConfig('messaging');
+      expect(emailConfig.provider).toBe('sendgrid');
+    });
+
     it('should return SendGrid configuration with custom template ID', () => {
       process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID =
         'd-1234567890abcdef1234567890abcd';
 
       const service = new ConfigService();
-      const sendgridConfig = service.getSendGridConfig('messaging');
+      const sendgridConfig = service.getEmailConfig('messaging');
 
       expect(sendgridConfig.baaEmailTemplateId).toBe(
         'd-1234567890abcdef1234567890abcd',
@@ -516,7 +524,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_API_KEY;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_API_KEY is required',
       );
     });
@@ -525,7 +533,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_SENDER_EMAIL;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_SENDER_EMAIL is required',
       );
     });
@@ -534,7 +542,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_SENDER_FIRSTNAME;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_SENDER_FIRSTNAME is required',
       );
     });
@@ -543,7 +551,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_SENDER_LASTNAME;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_SENDER_LASTNAME is required',
       );
     });
@@ -552,7 +560,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID is required',
       );
     });
@@ -561,7 +569,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_BAA_EMAIL_TEMPLATE_ID is required',
       );
     });
@@ -570,7 +578,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID is required',
       );
     });
@@ -579,7 +587,7 @@ describe('ConfigService', () => {
       delete process.env.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID;
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'Environment variable SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID is required',
       );
     });
@@ -595,7 +603,7 @@ describe('ConfigService', () => {
 
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'process.exit called',
       );
       expect(mockExit).toHaveBeenCalledWith(1);
@@ -615,7 +623,7 @@ describe('ConfigService', () => {
 
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'process.exit called',
       );
       expect(mockExit).toHaveBeenCalledWith(1);
@@ -635,7 +643,7 @@ describe('ConfigService', () => {
 
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'process.exit called',
       );
       expect(mockExit).toHaveBeenCalledWith(1);
@@ -655,13 +663,59 @@ describe('ConfigService', () => {
 
       const service = new ConfigService();
 
-      expect(() => service.getSendGridConfig('messaging')).toThrow(
+      expect(() => service.getEmailConfig('messaging')).toThrow(
         'process.exit called',
       );
       expect(mockExit).toHaveBeenCalledWith(1);
 
       mockExit.mockRestore();
       mockConsoleError.mockRestore();
+    });
+  });
+
+  describe('getSMSConfig', () => {
+    beforeEach(() => {
+      process.env.SMS_PROVIDER = 'twilio';
+      process.env.TWILIO_ACCOUNT_SID = 'test-twilio-account-sid';
+      process.env.TWILIO_AUTH_TOKEN = 'test-twilio-auth-token';
+      process.env.TWILIO_SMS_FROM = '+11231231234';
+    });
+
+    it('should return sms configuration from environment variables', () => {
+      const service = new ConfigService();
+      const smsConfig = service.getSMSConfig('messaging');
+
+      expect(smsConfig.provider).toBe('twilio');
+      expect(smsConfig.accountSID).toBe('test-twilio-account-sid');
+      expect(smsConfig.authToken).toBe('test-twilio-auth-token');
+      expect(smsConfig.from).toBe('+11231231234');
+    });
+
+    it('should throw error when required field is missing', () => {
+      delete process.env.TWILIO_ACCOUNT_SID;
+      const service = new ConfigService();
+
+      expect(() => service.getSMSConfig('messaging')).toThrow(
+        'Environment variable TWILIO_ACCOUNT_SID is required',
+      );
+    });
+
+    it('should default to twilio provider when not specified', () => {
+      delete process.env.SMS_PROVIDER;
+
+      const service = new ConfigService();
+      const smsConfig = service.getSMSConfig('messaging');
+
+      expect(smsConfig.provider).toBe('twilio');
+    });
+
+    it('should throw error for unsupported provider', () => {
+      process.env.SMS_PROVIDER = 'clerk';
+      const service = new ConfigService();
+
+      expect(() => service.getSMSConfig('messaging')).toThrow(
+        'Unsupported sms provider: clerk',
+      );
     });
   });
 

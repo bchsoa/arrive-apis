@@ -1,5 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { EmailFactory } from './email.factory';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import {
   SendEmailRequest,
   SendEmailResponse,
@@ -7,31 +6,36 @@ import {
   EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+import type { EmailSenderService } from './email-sender.service';
+import { EMAIL_SENDER_SERVICE_INJECTION_TOKEN } from './email-sender.provider';
 
 @Injectable()
 export class EmailService {
   constructor(
-    private readonly emailFactory: EmailFactory,
     private readonly configService: ConfigService,
+    private readonly logger: LoggerService,
+    @Inject(EMAIL_SENDER_SERVICE_INJECTION_TOKEN)
+    private readonly emailSenderService: EmailSenderService,
   ) {}
 
   async sendEmail(request: SendEmailRequest): Promise<SendEmailResponse> {
-    const factoryService = this.emailFactory.getMessageService();
-    return await factoryService.sendEmail(request);
+    const emailSenderService = this.emailSenderService;
+    return await emailSenderService.sendEmail(request);
   }
 
   async sendTemplatedEmail(
     request: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {
-    const factoryService = this.emailFactory.getMessageService();
-    return await factoryService.sendTemplatedEmail(request);
+    const emailSenderService = this.emailSenderService;
+    return await emailSenderService.sendTemplatedEmail(request);
   }
 
   async sendEmailTemplate(
     request: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {
     this.validateTemplatePayload(request.template, request.data);
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     const sendPayload: SendEmailTemplateRequest = {
       template: request.template,
       recipient: request.recipient,
@@ -49,143 +53,128 @@ export class EmailService {
     template: EmailTemplate,
     data: Record<string, string> | undefined,
   ): void {
+    if (!data) {
+      this.logger.error(
+        `Payload data is required for templated emails`,
+        undefined,
+        EmailService.name,
+      );
+      throw new BadRequestException({
+        statusCode: 400,
+        message: `Payload data is required for templated emails`,
+      });
+    }
+
     switch (template) {
       case EmailTemplate.BUYER_ARRIVE_APP_LINK:
-        if (!data) {
+        this.validateTemplatePayloadforAgentSignature(data);
+        if (!data['url'] || data['url'] === '') {
+          this.logger.error(
+            `Url is required in payload data for email template ${template}`,
+            undefined,
+            EmailService.name,
+          );
           throw new BadRequestException({
             statusCode: 400,
-            message: `Payload data not provided`,
-          });
-        }
-        if (!data['url']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Url missing from payload data`,
-          });
-        }
-        if (!data['agentFirstName']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent first name missing from payload data`,
-          });
-        }
-        if (!data['agentLastName']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent last name missing from payload data`,
-          });
-        }
-        if (!data['agentPhoneNumber']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent phone missing from payload data`,
-          });
-        }
-        if (!data['agentEmail']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent email missing from payload data`,
+            message: `Url is required in payload data for email template ${template}`,
           });
         }
         break;
       case EmailTemplate.BAA_COMPLETED_AGENT_EMAIL:
-        if (!data) {
+        if (!data['buyerFirstName'] || data['buyerFirstName'] === '') {
+          this.logger.error(
+            `Buyer first name is required in payload data for email template ${template}`,
+            undefined,
+            EmailService.name,
+          );
           throw new BadRequestException({
             statusCode: 400,
-            message: `Payload data not provided`,
+            message: `Buyer first name is required in payload data for email template ${template}`,
           });
         }
-        if (!data['buyerFirstName']) {
+        if (!data['buyerLastName'] || data['buyerLastName'] === '') {
+          this.logger.error(
+            `Buyer last name is required in payload data for email template ${template}`,
+            undefined,
+            EmailService.name,
+          );
           throw new BadRequestException({
             statusCode: 400,
-            message: `Buyer first name missing from payload data`,
-          });
-        }
-        if (!data['buyerLastName']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Buyer last name missing from payload data`,
+            message: `Buyer last name is required in payload data for email template ${template}`,
           });
         }
         break;
       case EmailTemplate.BAA_COMPLETED_BUYER_EMAIL:
-        if (!data) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Payload data not provided`,
-          });
-        }
-        if (!data['agentFirstName']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent first name missing from payload data`,
-          });
-        }
-        if (!data['agentLastName']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent last name missing from payload data`,
-          });
-        }
-        if (!data['agentPhoneNumber']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent phone missing from payload data`,
-          });
-        }
-        if (!data['agentEmail']) {
-          throw new BadRequestException({
-            statusCode: 400,
-            message: `Agent email missing from payload data`,
-          });
-        }
+        this.validateTemplatePayloadforAgentSignature(data);
         break;
       default:
-        throw new BadRequestException(`Unsupported message type: ${template}`);
+        this.logger.error(
+          `Unsupported email message template: ${template}`,
+          undefined,
+          EmailService.name,
+        );
+        throw new BadRequestException({
+          statusCode: 400,
+          message: `Unsupported email message template: ${template}`,
+        });
     }
   }
 
-  async sendEmailNoTemplate(
-    request: SendEmailTemplateRequest,
-  ): Promise<SendEmailResponse> {
-    let bodyText: string = '';
-    let bodyHtml: string = '';
-    let subject: string = '';
-    let replyTo: string =
-      this.configService.getSendGridConfig('arrive').senderEmail ?? '';
-    let messageCategories = '';
-
-    if (!request.data) {
+  validateTemplatePayloadforAgentSignature(data: Record<string, string>): void {
+    if (!data['agentFirstName'] || data['agentFirstName'] === '') {
+      this.logger.error(
+        `Agent first name is required in payload data for agent signature in email template`,
+        undefined,
+        EmailService.name,
+      );
       throw new BadRequestException({
         statusCode: 400,
-        message: `Payload data not provided`,
+        message: `Agent first name is required in payload data for agent signature in email template`,
       });
     }
-    if (!request.data['url']) {
+    if (!data['agentLastName'] || data['agentLastName'] === '') {
+      this.logger.error(
+        `Agent last name is required in payload data for agent signature in email template`,
+        undefined,
+        EmailService.name,
+      );
       throw new BadRequestException({
         statusCode: 400,
-        message: `Url missing from payload data`,
+        message: `Agent last name is required in payload data for agent signature in email template`,
       });
     }
-    if (request.sender && request.sender.emailAddress) {
-      replyTo = request.sender.emailAddress;
+    if (!data['agentPhoneNumber'] || data['agentPhoneNumber'] === '') {
+      this.logger.error(
+        `Agent phone number is required in payload data for agent signature in email template`,
+        undefined,
+        EmailService.name,
+      );
+      throw new BadRequestException({
+        statusCode: 400,
+        message: `Agent phone number is required in payload data for agent signature in email template`,
+      });
     }
-
-    const arriveUrl = request.data['url'] ?? '';
-    subject = 'Welcome to Arrive';
-    bodyText = `Welcome to Arrive ${request.recipient.firstName}! Please click the link to access your account: ${arriveUrl}`;
-    bodyHtml = `<table width="100%" border="0" cellspacing="0" cellpadding="0"><tr><td align="center"><table align="center" width="600" border="0" cellspacing="0" cellpadding="0" style="margin: 0 auto;"><tr><td><h1>Welcome to Arrive ${request.recipient.firstName}!</h1><p>To access your account, please click the link below:</p><p><a href="${arriveUrl}">Click Here to Access Your Account</a></p></td></tr></table></td></tr></table>`;
-    messageCategories = request.template;
-
-    const sendPayload: SendEmailRequest = {
-      to: request.recipient.emailAddress,
-      replyTo: replyTo,
-      subject: subject,
-      text: bodyText,
-      html: bodyHtml,
-      messageCategories: messageCategories,
-      partyId: request.recipient.partyId,
-    };
-    return await this.sendEmail(sendPayload);
+    if (!data['agentEmail'] || data['agentEmail'] === '') {
+      this.logger.error(
+        `Agent email is required in payload data for agent signature in email template`,
+        undefined,
+        EmailService.name,
+      );
+      throw new BadRequestException({
+        statusCode: 400,
+        message: `Agent email is required in payload data for agent signature in email template`,
+      });
+    }
+    if (!data['brokerageName'] || data['brokerageName'] === '') {
+      this.logger.error(
+        `Brokerage name is required in payload data for agent signature in email template`,
+        undefined,
+        EmailService.name,
+      );
+      throw new BadRequestException({
+        statusCode: 400,
+        message: `Brokerage name is required in payload data for agent signature in email template`,
+      });
+    }
   }
 }

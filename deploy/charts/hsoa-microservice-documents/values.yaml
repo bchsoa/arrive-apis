@@ -71,6 +71,12 @@ externalSecrets:
     DOCUSIGN_BAA_TEMPLATE_ID:
       key: arrive/sandbox/docusign
       property: baaTemplateId
+    LOKI_PASSWORD:
+      key: arrive/sandbox/loki-push
+      property: password
+    LOKI_HOST:
+      key: arrive/sandbox/loki-push
+      property: host
 
 migrations:
   enabled: true
@@ -117,6 +123,23 @@ configMapValues:
   # are NOT set here to avoid confusion. They come from:
   #   - PR builds: workflow --set commands → ConfigMap
   #   - Sandbox/Prod: External Secrets → Secret
+  # Loki logging configuration (centralized logging)
+  LOKI_ENABLED: "true"
+  LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
+  LOKI_USERNAME: "arrive"
+  APP_NAME: "microservice-documents"
+  LOG_LEVEL: "info"
+
+# # Prometheus metrics configuration
+# metrics:
+#   enabled: true
+#   path: /metrics
+#   serviceMonitor:
+#     enabled: true
+#     interval: 30s
+#     scrapeTimeout: 10s
+#     labels:
+#       release: prometheus
 
 resources:
   requests:
@@ -145,3 +168,30 @@ readinessProbe:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# Horizontal Pod Autoscaler (HPA) configuration
+# Requires metrics-server to be installed in the cluster (already deployed in EKS Auto Mode)
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+  # Optional: Configure scale-down behavior to prevent flapping
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 10
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+        - type: Pods
+          value: 4
+          periodSeconds: 15
+      selectPolicy: Max

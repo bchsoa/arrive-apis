@@ -70,19 +70,6 @@ export class TransactionsService {
         // Try to find existing user by email
         const existingUser = await this.userClient.findByEmail(party.email!);
         userId = existingUser.user.id;
-
-        // Update existing user with new info (address, phone, name may have changed)
-        await this.userClient.update(userId, {
-          firstName: party.firstName!,
-          middleName: party.middleName,
-          lastName: party.lastName!,
-          phone: party.phone!,
-          address1: party.address1,
-          address2: party.address2,
-          city: party.city,
-          state: party.state,
-          postalCode: party.postalCode,
-        });
       } catch {
         // User doesn't exist, create new user in auth.users
         const createUserRequest: CreateUserRequest = {
