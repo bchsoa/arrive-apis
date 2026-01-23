@@ -317,6 +317,7 @@ export class ConfigService {
     }
 
     const rawConfig = {
+      enabled: EnvLoader.parseBoolean('POSTHOG_ENABLED', true),
       apiKey,
       host: EnvLoader.getString('POSTHOG_HOST', 'https://us.i.posthog.com'),
       flushAt: EnvLoader.parseInt('POSTHOG_FLUSH_AT', 1),

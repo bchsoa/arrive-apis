@@ -22,6 +22,7 @@ catalogs:
     docusign-esign: ^8.5.0
     file-type: ^21.1.0
     nest-winston: ^1.10.2
+    posthog-node: ^5.21.0
     reflect-metadata: ^0.2.2
     rxjs: ^7.8.1
     typescript: ^5.7.3

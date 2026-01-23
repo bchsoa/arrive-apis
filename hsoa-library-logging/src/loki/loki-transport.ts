@@ -8,7 +8,7 @@ export const createLokiTransport = (
   serviceName: string,
 ): LokiTransport | null => {
   const config = getLokiConfig(configService, serviceName);
-  if (!config || !config.isConfigured) {
+  if (!config) {
     return null;
   }
 

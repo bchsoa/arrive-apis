@@ -11,6 +11,7 @@ import { AppService } from './app.service';
 import { AgreementsModule } from './modules/agreements/agreements.module';
 import { EsignModule } from './modules/esign/esign.module';
 import { ProfileModule } from './modules/profile/profile.module';
+import { PostHogModule } from './modules/posthog/posthog.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { ProfileModule } from './modules/profile/profile.module';
     AgreementsModule,
     EsignModule,
     ProfileModule,
+    PostHogModule,
   ],
   controllers: [],
   providers: [AppService],

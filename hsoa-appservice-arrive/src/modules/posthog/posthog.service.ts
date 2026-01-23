@@ -16,17 +16,23 @@ export class PostHogService implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     const postHogConfig = this.configService.getPostHogConfig('arrive');
 
-    if (postHogConfig) {
+    if (postHogConfig && postHogConfig.enabled) {
       this.client = new PostHog(postHogConfig.apiKey, {
         host: postHogConfig.host,
-        // flush immediately for testing
+        // Use config-driven flush settings
         flushAt: postHogConfig.flushAt,
         flushInterval: postHogConfig.flushInterval,
       });
       this.isEnabled = true;
       this.logger.logWithMeta('info', 'PostHog client initialized', { 
-        host: postHogConfig.host 
+        host: postHogConfig.host,
+        flushAt: postHogConfig.flushAt,
+        flushInterval: postHogConfig.flushInterval
       });
+    } else if (postHogConfig && !postHogConfig.enabled) {
+      this.logger.warn(
+        'PostHog is configured but disabled via POSTHOG_ENABLED=false',
+      );
     } else {
       this.logger.warn(
         'PostHog API key not configured, feature flags disabled',

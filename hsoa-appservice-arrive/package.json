@@ -41,7 +41,7 @@
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
     "docusign-esign": "catalog:",
-    "posthog-node": "^5.21.0",
+    "posthog-node": "catalog:",
     "helmet": "^8.1.0",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
