@@ -625,6 +625,8 @@ export class DocumentsService {
               agentLastName: primaryBuyerAgent.user.lastName || '',
               agentPhoneNumber: primaryBuyerAgent.user.phone || '',
               agentEmail: primaryBuyerAgent.user.email || '',
+              // TODO: Replace with actual brokerage name
+              brokerageName: 'Long Realty',
             },
           },
         );

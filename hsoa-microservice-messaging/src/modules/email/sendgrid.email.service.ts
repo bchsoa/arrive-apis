@@ -23,7 +23,7 @@ async function getFileType(filePath: string) {
 
 @Injectable()
 export class SendgridEmailService {
-  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Real Estate Brokerage Services are offered through the network member franchisees of BHH Affiliates, LLC. Most franchisees are independently owned and operated. Berkshire Hathaway HomeServices and the Berkshire Hathaway HomeServices symbol are registered service marks of Columbia Insurance Company, a Berkshire Hathaway affiliate. Information not verified or guaranteed. If your property is currently listed with a Broker, this is not intended as a solicitation. Equal Housing Opportunity.`;
+  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Equal Housing Opportunity.`;
   constructor(
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -161,6 +161,7 @@ export class SendgridEmailService {
         agent_last_name: payload.data?.['agentLastName'] ?? '',
         agent_email: payload.data?.['agentEmail'] ?? '',
         agent_phone: payload.data?.['agentPhoneNumber'] ?? '',
+        brokerage_name: payload.data?.['brokerageName'] ?? '',
         buyer_first_name: payload.data?.['buyerFirstName'] ?? '',
         buyer_last_name: payload.data?.['buyerLastName'] ?? '',
         footer_disclosure: this.footerDisclosure,

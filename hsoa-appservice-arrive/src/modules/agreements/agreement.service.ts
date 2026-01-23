@@ -509,6 +509,8 @@ export class AgreementService {
           agentLastName: agreement.agent.lastName,
           agentPhoneNumber: agreement.agent.phone || '',
           agentEmail: agreement.agent.email || '',
+          // TODO: Replace with actual brokerage name
+          brokerageName: 'Long Realty',
         },
       });
       this.logger.log(
@@ -648,6 +650,8 @@ export class AgreementService {
                 agentLastName: agentUser.user.lastName,
                 agentPhoneNumber: agentUser.user.phone || '',
                 agentEmail: agentUser.user.email || '',
+                // TODO: Replace with actual brokerage name
+                brokerageName: 'Long Realty',
               },
             });
           this.logger.log(
