@@ -17,6 +17,10 @@ import {
 } from './schemas/docusign.schema';
 import { LokiConfig, LokiConfigSchema } from './schemas/loki.schema';
 import {
+  PostHogConfig,
+  PostHogConfigSchema,
+} from './schemas/posthog.schema';
+import {
   ProviderConfig,
   S3ConfigSchema,
   StorageProvider,
@@ -297,6 +301,30 @@ export class ConfigService {
 
     return ConfigValidator.validateOrExit(
       SendGridConfigSchema,
+      rawConfig as unknown,
+      serviceName,
+    );
+  }
+
+  /**
+   * Load and validate PostHog configuration
+   */
+  getPostHogConfig(serviceName: string): PostHogConfig | null {
+    // Return null if API key is not configured (PostHog is optional)
+    const apiKey = process.env.POSTHOG_API_KEY;
+    if (!apiKey) {
+      return null;
+    }
+
+    const rawConfig = {
+      apiKey,
+      host: EnvLoader.getString('POSTHOG_HOST', 'https://us.i.posthog.com'),
+      flushAt: EnvLoader.parseInt('POSTHOG_FLUSH_AT', 1),
+      flushInterval: EnvLoader.parseInt('POSTHOG_FLUSH_INTERVAL', 0),
+    };
+
+    return ConfigValidator.validateOrExit(
+      PostHogConfigSchema,
       rawConfig as unknown,
       serviceName,
     );

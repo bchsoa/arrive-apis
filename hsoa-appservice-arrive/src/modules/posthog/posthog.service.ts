@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 import { PostHog } from 'posthog-node';
 
 @Injectable()
@@ -7,21 +8,25 @@ export class PostHogService implements OnModuleInit, OnModuleDestroy {
   private client: PostHog | null = null;
   private isEnabled = false;
 
-  constructor(private readonly logger: LoggerService) {}
+  constructor(
+    private readonly logger: LoggerService,
+    private readonly configService: ConfigService,
+  ) {}
 
   onModuleInit() {
-    const apiKey = process.env.POSTHOG_API_KEY;
-    const host = process.env.POSTHOG_HOST || 'https://us.i.posthog.com';
+    const postHogConfig = this.configService.getPostHogConfig('arrive');
 
-    if (apiKey) {
-      this.client = new PostHog(apiKey, {
-        host,
+    if (postHogConfig) {
+      this.client = new PostHog(postHogConfig.apiKey, {
+        host: postHogConfig.host,
         // flush immediately for testing
-        flushAt: 1,
-        flushInterval: 0,
+        flushAt: postHogConfig.flushAt,
+        flushInterval: postHogConfig.flushInterval,
       });
       this.isEnabled = true;
-      this.logger.logWithMeta('info', 'PostHog client initialized', { host });
+      this.logger.logWithMeta('info', 'PostHog client initialized', { 
+        host: postHogConfig.host 
+      });
     } else {
       this.logger.warn(
         'PostHog API key not configured, feature flags disabled',
