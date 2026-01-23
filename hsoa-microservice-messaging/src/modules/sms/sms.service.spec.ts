@@ -4,7 +4,7 @@ import { SmsService } from './sms.service';
 import { SendSmsTemplateRequest, SmsTemplate } from '@hsoa/hsoa-api-messaging';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
-import { smsSenderServiceProvider } from './sms.module';
+import { smsSenderServiceProvider } from './sms-sender.provider';
 
 describe('SmsService', () => {
   let service: SmsService;

@@ -14,6 +14,7 @@ import { SendGridAttachment } from 'src/models/send-grid-attachment.model';
 import { SendGridTemplateParameters } from 'src/models/send-grid-template-parameters.model';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { EmailSenderService } from './email-sender.service';
 
 // file-type is ESM-only, use dynamic import
 async function getFileType(filePath: string) {
@@ -22,8 +23,9 @@ async function getFileType(filePath: string) {
 }
 
 @Injectable()
-export class SendgridEmailService {
+export class SendgridEmailSenderService implements EmailSenderService {
   private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Equal Housing Opportunity.`;
+
   constructor(
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -31,7 +33,7 @@ export class SendgridEmailService {
 
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     sgMail.setApiKey(sendGridConfig.apiKey);
     const attachments: SendGridAttachment[] = [];
 
@@ -115,7 +117,7 @@ export class SendgridEmailService {
       this.logger.error(
         `Sendgrid send returned ${errorResponse.status ?? 500} message: ${errorResponse.message ?? errorMessage}`,
         errorResponse.errorCode ?? '',
-        SendgridEmailService.name,
+        SendgridEmailSenderService.name,
       );
       response.status = errorResponse.status ?? 500;
       response.message = errorResponse.message ?? errorMessage;
@@ -128,7 +130,7 @@ export class SendgridEmailService {
     payload: SendEmailTemplateRequest,
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     sgMail.setApiKey(sendGridConfig.apiKey);
 
     const sendGridTemplateParameters = this.getSendGridTemplateParameters(
@@ -210,7 +212,7 @@ export class SendgridEmailService {
       this.logger.error(
         `Sendgrid send returned ${errorResponse.status ?? 500} message: ${errorResponse.message ?? errorMessage}`,
         errorResponse.errorCode ?? '',
-        SendgridEmailService.name,
+        SendgridEmailSenderService.name,
       );
       response.status = errorResponse.status ?? 500;
       response.message = errorResponse.message ?? errorMessage;
@@ -222,7 +224,7 @@ export class SendgridEmailService {
   getSendGridTemplateParameters(
     template: EmailTemplate,
   ): SendGridTemplateParameters {
-    const sendGridConfig = this.configService.getSendGridConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive');
     const sendGridTemplateParameters = new SendGridTemplateParameters();
     switch (template) {
       case EmailTemplate.BUYER_ARRIVE_APP_LINK:

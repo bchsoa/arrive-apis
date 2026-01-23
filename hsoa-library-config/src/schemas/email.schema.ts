@@ -1,6 +1,24 @@
 import { z } from 'zod';
 
+/**
+ * Email provider types
+ */
+export enum EmailProvider {
+  SENDGRID = 'sendgrid',
+}
+
+/**
+ * Base email configuration schema
+ */
+export const EmailConfigSchema = z.object({
+  provider: z.nativeEnum(EmailProvider),
+});
+
+/**
+ * SendGrid configuration schema
+ */
 export const SendGridConfigSchema = z.object({
+  provider: z.literal(EmailProvider.SENDGRID),
   apiKey: z.string().min(1, 'SendGrid API Key is required'),
   senderEmail: z.string().email('SendGrid Sender Email must be a valid email'),
   senderFirstName: z.string().min(1, 'SendGrid Sender First Name is required'),
@@ -29,4 +47,13 @@ export const SendGridConfigSchema = z.object({
     ),
 });
 
+/**
+ * Type definitions
+ */
+export type EmailConfig = z.infer<typeof EmailConfigSchema>;
 export type SendGridConfig = z.infer<typeof SendGridConfigSchema>;
+
+/**
+ * Union type for all provider configs
+ */
+export type EmailProviderConfig = SendGridConfig; // | MailChimpConfig

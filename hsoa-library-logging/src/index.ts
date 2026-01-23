@@ -14,7 +14,7 @@ export { LogSanitizer, sanitizeLog } from './utils/log-sanitizer';
 
 // Logging
 export { LoggingModule } from './logging.module';
-export { LoggerFactory } from './winston/logger.factory';
+export { loggerProvider } from './providers/logger.provider';
 export { LoggerService } from './services/logger.service';
 export { createLokiTransport } from './loki/loki-transport';
 export { getLokiConfig } from './loki/loki-config';

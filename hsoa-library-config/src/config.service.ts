@@ -22,9 +22,10 @@ import {
   StorageProvider,
 } from './schemas/storage.schema';
 import {
+  EmailProvider,
   SendGridConfig,
   SendGridConfigSchema,
-} from './schemas/sendgrid.schema';
+} from './schemas/email.schema';
 import { EnvLoader } from './loaders/env-loader';
 import { ConfigValidator } from './validation/config-validator';
 import {
@@ -215,7 +216,7 @@ export class ConfigService {
    * Load and validate Loki configuration
    * Always returns a config object with isEnabled field (never null)
    */
-  getLokiConfig(serviceName: string): LokiConfig {
+  getLokiConfig(serviceName?: string): LokiConfig {
     const isEnabled = EnvLoader.parseBoolean('LOKI_ENABLED', false);
 
     const rawConfig = {
@@ -224,7 +225,9 @@ export class ConfigService {
       host: isEnabled ? EnvLoader.getString('LOKI_HOST') : undefined,
       userName: isEnabled ? EnvLoader.getString('LOKI_USERNAME') : undefined,
       password: isEnabled ? EnvLoader.getString('LOKI_PASSWORD') : undefined,
-      appName: isEnabled ? EnvLoader.getString('APP_NAME') : undefined,
+      appName: isEnabled
+        ? EnvLoader.getString('APP_NAME', 'hsoa-app')
+        : undefined,
       logLevel: isEnabled
         ? EnvLoader.getString('LOG_LEVEL', 'info')
         : undefined,
@@ -237,7 +240,8 @@ export class ConfigService {
     return ConfigValidator.validateOrExit(
       LokiConfigSchema,
       rawConfig as unknown,
-      serviceName,
+      // if serviceName is not provided (eg: in a lib) use logger config app name or default to unknown
+      serviceName ?? rawConfig.appName ?? 'Unknown App',
     );
   }
 
@@ -283,32 +287,44 @@ export class ConfigService {
   }
 
   /**
-   * Load and validate SendGrid configuration
+   * Load and validate email configuration
    */
-  getSendGridConfig(serviceName: string): SendGridConfig {
-    const rawConfig = {
-      // required
-      apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
-      senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
-      senderFirstName: EnvLoader.getString('SENDGRID_SENDER_FIRSTNAME'),
-      senderLastName: EnvLoader.getString('SENDGRID_SENDER_LASTNAME'),
-      arriveUnsubscribeGroupId: EnvLoader.parseInt(
-        'SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID',
-      ),
-      baaEmailTemplateId: EnvLoader.getString('SENDGRID_BAA_EMAIL_TEMPLATE_ID'),
-      baaCompletedAgentEmailTemplateId: EnvLoader.getString(
-        'SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID',
-      ),
-      baaCompletedBuyerEmailTemplateId: EnvLoader.getString(
-        'SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID',
-      ),
-    };
+  getEmailConfig(serviceName: string): SendGridConfig {
+    const provider = EnvLoader.getString(
+      'EMAIL_PROVIDER',
+      EmailProvider.SENDGRID,
+    ).toLocaleLowerCase();
 
-    return ConfigValidator.validateOrExit(
-      SendGridConfigSchema,
-      rawConfig as unknown,
-      serviceName,
-    );
+    if (provider == EmailProvider.SENDGRID.valueOf()) {
+      const rawConfig = {
+        provider: EmailProvider.SENDGRID,
+        // required
+        apiKey: EnvLoader.getString('SENDGRID_API_KEY'),
+        senderEmail: EnvLoader.getString('SENDGRID_SENDER_EMAIL'),
+        senderFirstName: EnvLoader.getString('SENDGRID_SENDER_FIRSTNAME'),
+        senderLastName: EnvLoader.getString('SENDGRID_SENDER_LASTNAME'),
+        arriveUnsubscribeGroupId: EnvLoader.parseInt(
+          'SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID',
+        ),
+        baaEmailTemplateId: EnvLoader.getString(
+          'SENDGRID_BAA_EMAIL_TEMPLATE_ID',
+        ),
+        baaCompletedAgentEmailTemplateId: EnvLoader.getString(
+          'SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID',
+        ),
+        baaCompletedBuyerEmailTemplateId: EnvLoader.getString(
+          'SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID',
+        ),
+      };
+
+      return ConfigValidator.validateOrExit(
+        SendGridConfigSchema,
+        rawConfig as unknown,
+        serviceName,
+      );
+    }
+
+    throw new Error(`Unsupported email provider: ${provider}`);
   }
 
   /**

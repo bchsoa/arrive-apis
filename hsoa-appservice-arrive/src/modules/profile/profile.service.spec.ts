@@ -6,10 +6,15 @@ import { NotFoundException } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
 import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
-import { LoggerService, LoggerFactory } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('ProfileService', () => {
   let service: ProfileService;
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig'
+  >;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockAgentClient: jest.Mocked<AgentClient>;
 
@@ -18,6 +23,15 @@ describe('ProfileService', () => {
   const INTERNAL_USER_ID = 'internal-uuid-xyz789'; // What's stored in our database
 
   beforeEach(async () => {
+    // Mock config service
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-profile-service',
+        logLevel: 'debug',
+      }),
+    };
+
     mockUserClient = {
       findBySub: jest.fn(),
       findOne: jest.fn(),
@@ -32,9 +46,14 @@ describe('ProfileService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProfileService,
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
+        loggerProvider,
+        LoggerService,
         { provide: UserClient, useValue: mockUserClient },
         { provide: AgentClient, useValue: mockAgentClient },
-        { provide: LoggerService, useValue: LoggerFactory('test', 'debug') },
       ],
     }).compile();
 

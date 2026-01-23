@@ -3,10 +3,15 @@ import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { UserClient } from '@hsoa/hsoa-api-auth';
-import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('JwtStrategy', () => {
   let strategy: JwtStrategy;
+
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig' | 'getCognito'
+  >;
 
   const mockCognitoConfig = {
     userPoolId: 'us-east-1_TestPool',
@@ -14,11 +19,6 @@ describe('JwtStrategy', () => {
     region: 'us-east-1',
     authority: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_TestPool',
   };
-
-  const mockConfigService = {
-    getCognito: jest.fn().mockReturnValue(mockCognitoConfig),
-  };
-
   const mockUserClient = {
     findBySub: jest.fn().mockResolvedValue({
       user: {
@@ -39,6 +39,16 @@ describe('JwtStrategy', () => {
   };
 
   beforeEach(async () => {
+    // Mock config service
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-jwt-strategy',
+        logLevel: 'debug',
+      }),
+      getCognito: jest.fn().mockReturnValue(mockCognitoConfig),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         JwtStrategy,
@@ -46,15 +56,12 @@ describe('JwtStrategy', () => {
           provide: ConfigService,
           useValue: mockConfigService,
         },
+        loggerProvider,
+        LoggerService,
         {
           provide: UserClient,
           useValue: mockUserClient,
         },
-        {
-          provide: 'LOGGER',
-          useValue: LoggerFactory('test-jwt-strategy-service', 'debug'),
-        },
-        LoggerService,
       ],
     }).compile();
 

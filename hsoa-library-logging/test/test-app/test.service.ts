@@ -1,9 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { LOGGER_INJECTION_TOKEN } from '../../src/providers/logger.provider';
 import { Logger } from 'winston';
 
 @Injectable()
 export class TestService {
-  constructor(@Inject('LOGGER') private readonly logger: Logger) {}
+  constructor(
+    @Inject(LOGGER_INJECTION_TOKEN) private readonly logger: Logger,
+  ) {}
 
   createUser(userData: { name: string; email: string }) {
     this.logger.info('Creating user', { userData });

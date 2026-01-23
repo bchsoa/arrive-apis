@@ -8,7 +8,7 @@ import {
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import * as bcrypt from 'bcryptjs';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
@@ -20,6 +20,7 @@ import {
   GetUsersResponse,
   GetUserResponse,
 } from '@hsoa/hsoa-api-auth';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('UsersService Integration Tests', () => {
   let postgresContainer: StartedPostgreSqlContainer;
@@ -27,6 +28,12 @@ describe('UsersService Integration Tests', () => {
   let usersService: UsersService;
   let userRepository: Repository<AuthUserEntity>;
   let module: TestingModule;
+
+  // Mocked so we can use loggerProvider
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig'
+  >;
 
   // Increase timeout for integration tests
   jest.setTimeout(60000);
@@ -36,6 +43,14 @@ describe('UsersService Integration Tests', () => {
   // ============================================================================
 
   beforeAll(async () => {
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-users-service',
+        logLevel: 'debug',
+      }),
+    };
+
     // Start PostgreSQL testcontainer
     postgresContainer = await new PostgreSqlContainer('postgres:16-alpine')
       .withDatabase('test')
@@ -89,9 +104,10 @@ describe('UsersService Integration Tests', () => {
       providers: [
         UsersService,
         {
-          provide: 'LOGGER',
-          useValue: LoggerFactory('test-users-integration', 'debug'),
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
+        loggerProvider,
         LoggerService,
       ],
     }).compile();

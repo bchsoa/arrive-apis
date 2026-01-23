@@ -4,8 +4,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
 import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
-import { LoggerService, LoggerFactory } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ProfileService } from '../src/modules/profile/profile.service';
+import { ConfigService } from '@hsoa/hsoa-library-config';
 
 /**
  * Integration test demonstrating the bug where getProfile looks up agents
@@ -18,12 +19,25 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
   let service: ProfileService;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockAgentClient: jest.Mocked<AgentClient>;
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig'
+  >;
 
   // These represent two different identifiers for the same user
   const COGNITO_SUB = 'cognito-sub-abc123';
   const INTERNAL_USER_ID = 'internal-uuid-xyz789';
 
   beforeAll(async () => {
+    // Mock config service
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-profile-service',
+        logLevel: 'debug',
+      }),
+    };
+
     mockUserClient = {
       findBySub: jest.fn(),
       findOne: jest.fn(),
@@ -38,9 +52,14 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       providers: [
         ProfileService,
+        {
+          provide: ConfigService,
+          useValue: mockConfigService,
+        },
+        loggerProvider,
+        LoggerService,
         { provide: UserClient, useValue: mockUserClient },
         { provide: AgentClient, useValue: mockAgentClient },
-        { provide: LoggerService, useValue: LoggerFactory('test', 'debug') },
       ],
     }).compile();
 

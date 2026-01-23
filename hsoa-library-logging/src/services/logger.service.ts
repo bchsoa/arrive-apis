@@ -3,11 +3,14 @@ import {
   LoggerService as NestLoggerService,
   Inject,
 } from '@nestjs/common';
+import { LOGGER_INJECTION_TOKEN } from '../providers/logger.provider';
 import { Logger } from 'winston';
 
 @Injectable()
 export class LoggerService implements NestLoggerService {
-  constructor(@Inject('LOGGER') private readonly logger: Logger) {}
+  constructor(
+    @Inject(LOGGER_INJECTION_TOKEN) private readonly logger: Logger,
+  ) {}
 
   log(message: string, context?: string) {
     this.logger.log('info', message, { context });
