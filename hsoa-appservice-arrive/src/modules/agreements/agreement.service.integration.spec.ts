@@ -23,7 +23,11 @@ import {
   BrokerageTransaction,
   Party,
 } from '@hsoa/hsoa-api-brokerage';
-import { UserClient, User } from '@hsoa/hsoa-api-auth';
+import {
+  UserClient,
+  User,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import { EmailClient, SmsClient } from '@hsoa/hsoa-api-messaging';
 import {
   DocumentTemplateClient,
@@ -262,6 +266,12 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: PhmLambdaClient,
           useValue: mockPhmLambdaClient,
+        },
+        {
+          provide: CommunicationConsentClient,
+          useValue: {
+            upsertByUserId: jest.fn(),
+          },
         },
         loggerProvider,
         LoggerService,

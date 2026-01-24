@@ -4,7 +4,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { ProfileService } from './profile.service';
-import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
+import {
+  UserClient,
+  User,
+  GetUserResponse,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
@@ -54,6 +59,12 @@ describe('ProfileService', () => {
         LoggerService,
         { provide: UserClient, useValue: mockUserClient },
         { provide: AgentClient, useValue: mockAgentClient },
+        {
+          provide: CommunicationConsentClient,
+          useValue: {
+            upsertByUserId: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
