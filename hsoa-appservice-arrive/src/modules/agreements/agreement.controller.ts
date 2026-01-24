@@ -43,7 +43,6 @@ import { SendLinksRequest } from './models/input/send-links.request';
 import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
 import { SubmitMortgageQuestionnaireRequest } from './models/input/submit-mortgage-questionnaire.request';
 import { SubmitMortgageQuestionnaireResponse } from './models/output/submit-mortgage-questionnaire.response';
-import { UpdateBuyerConsentRequest } from './models/input/update-buyer-consent.request';
 
 @ApiTags('Agreements')
 @Controller('/api/v1/agreements')
@@ -219,61 +218,6 @@ export class AgreementController {
   })
   remove(@Param('id') id: string) {
     return this.agreementsService.remove(+id);
-  }
-
-  @Post('buyers/:buyerId/tcpa-consent')
-  // No auth guard - buyer accesses via hash URL, not authenticated
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Update buyer TCPA consent',
-    description: 'Allows a buyer to provide TCPA consent for communications',
-  })
-  @ApiParam({
-    name: 'buyerId',
-    description: 'Buyer user ID (from agreement hash)',
-    example: '019b7f7e-8cbd-706a-a0c8-54aa169beba7',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'TCPA consent updated successfully',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Buyer not found',
-  })
-  async updateBuyerConsent(
-    @Param('buyerId') buyerId: string,
-    @Body() request: UpdateBuyerConsentRequest,
-  ): Promise<void> {
-    return this.agreementsService.updateBuyerConsent(buyerId, request);
-  }
-
-  @Post('agents/:agentId/tcpa-consent')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Update agent TCPA consent',
-    description: 'Allows an agent to provide TCPA consent for communications',
-  })
-  @ApiParam({
-    name: 'agentId',
-    description: 'Agent user ID',
-    example: '548874b8-d021-707b-d0c6-5a844aba6d98',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'TCPA consent updated successfully',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Agent not found',
-  })
-  async updateAgentConsent(
-    @Param('agentId') agentId: string,
-    @Body() request: UpdateBuyerConsentRequest,
-  ): Promise<void> {
-    return this.agreementsService.updateAgentConsent(agentId, request);
   }
 
   @Post(':hash/esign/buyer/initiate')

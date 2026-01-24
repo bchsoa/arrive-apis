@@ -439,46 +439,6 @@ export class AgreementService {
     return `This action removes a #${id} agreement`;
   }
 
-  async updateBuyerConsent(
-    buyerId: string,
-    request: { phone: string; tcpaConsentGiven: boolean },
-  ): Promise<void> {
-    // Upsert communication consent for buyer
-    await withMicroserviceErrorHandling(
-      () =>
-        this.consentClient.upsertByUserId(buyerId, {
-          phone: request.phone,
-          tcpaConsentGiven: request.tcpaConsentGiven,
-        }),
-      `Unable to update buyer consent for user ${buyerId}`,
-    );
-
-    this.logger.log(
-      `Updated TCPA consent for buyer ${buyerId}`,
-      AgreementService.name,
-    );
-  }
-
-  async updateAgentConsent(
-    agentId: string,
-    request: { phone: string; tcpaConsentGiven: boolean },
-  ): Promise<void> {
-    // Upsert communication consent for agent
-    await withMicroserviceErrorHandling(
-      () =>
-        this.consentClient.upsertByUserId(agentId, {
-          phone: request.phone,
-          tcpaConsentGiven: request.tcpaConsentGiven,
-        }),
-      `Unable to update agent consent for user ${agentId}`,
-    );
-
-    this.logger.log(
-      `Updated TCPA consent for agent ${agentId}`,
-      AgreementService.name,
-    );
-  }
-
   async sendLink(hashedId: string): Promise<void> {
     this.logger.log(
       `[SendLink] Starting sendLink for hashedId: ${hashedId}`,
