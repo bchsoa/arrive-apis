@@ -8,7 +8,7 @@ import { ConfigService, LokiConfig } from '@hsoa/hsoa-library-config';
  */
 export const getLokiConfig = (
   configService: ConfigService,
-  serviceName: string,
+  serviceName?: string,
 ): LokiConfig => {
   return configService.getLokiConfig(serviceName);
 };

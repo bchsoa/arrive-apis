@@ -1,13 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
 import { EmailController } from './email.controller';
 import { EmailService } from './email.service';
-import { EmailFactory } from './email.factory';
-import { SendgridEmailService } from './sendgrid.email.service';
+import { emailSenderServiceProvider } from './email-sender.provider';
 
 @Module({
-  imports: [ConfigModule],
   controllers: [EmailController],
-  providers: [EmailFactory, EmailService, SendgridEmailService],
+  providers: [EmailService, emailSenderServiceProvider],
 })
 export class EmailModule {}

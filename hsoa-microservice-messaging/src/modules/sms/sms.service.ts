@@ -7,18 +7,19 @@ import {
 } from '@hsoa/hsoa-api-messaging';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import type { SmsSenderService } from './sms-sender.service';
+import { SMS_SENDER_SERVICE_INJECTION_TOKEN } from './sms-sender.provider';
 
 @Injectable()
 export class SmsService {
   constructor(
     private readonly logger: LoggerService,
-    @Inject('SmsSenderService')
+    @Inject(SMS_SENDER_SERVICE_INJECTION_TOKEN)
     private readonly smsSenderService: SmsSenderService,
   ) {}
 
   async sendSms(request: SendSmsRequest): Promise<SendSmsResponse> {
-    const smsSendingService = this.smsSenderService;
-    return await smsSendingService.sendSms(request);
+    const smsSenderService = this.smsSenderService;
+    return await smsSenderService.sendSms(request);
   }
 
   async sendSmsTemplate(

@@ -15,10 +15,14 @@ import {
   DocuSignApiError,
   DocumentNotFoundError,
 } from './errors/document-retrieval.errors';
-import { LoggerFactory, LoggerService } from '@hsoa/hsoa-library-logging';
+import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('DocumentStorageService', () => {
   let service: DocumentStorageService;
+  let mockConfigService: Pick<
+    jest.Mocked<ConfigService>,
+    'getEnvironment' | 'getLokiConfig' | 'getDocuSignConfig'
+  >;
   let mockRepository: {
     save: jest.Mock;
     find: jest.Mock;
@@ -26,9 +30,6 @@ describe('DocumentStorageService', () => {
     remove: jest.Mock;
     update: jest.Mock;
     create: jest.Mock;
-  };
-  let mockConfigService: {
-    getDocuSignConfig: jest.Mock;
   };
   let mockStorageProvider: {
     upload: jest.Mock;
@@ -62,6 +63,16 @@ describe('DocumentStorageService', () => {
   };
 
   beforeEach(async () => {
+    // Mock config service
+    mockConfigService = {
+      getEnvironment: jest.fn().mockReturnValue('test'),
+      getLokiConfig: jest.fn().mockReturnValue({
+        appName: 'test-document-storage-service',
+        logLevel: 'debug',
+      }),
+      getDocuSignConfig: jest.fn().mockReturnValue(mockDocuSignConfig),
+    };
+
     mockRepository = {
       save: jest.fn(),
       find: jest.fn(),
@@ -69,10 +80,6 @@ describe('DocumentStorageService', () => {
       remove: jest.fn(),
       update: jest.fn(),
       create: jest.fn(),
-    };
-
-    mockConfigService = {
-      getDocuSignConfig: jest.fn().mockReturnValue(mockDocuSignConfig),
     };
 
     mockStorageProvider = {
@@ -84,17 +91,14 @@ describe('DocumentStorageService', () => {
       providers: [
         DocumentStorageService,
         {
-          provide: 'LOGGER',
-          useValue: LoggerFactory('test-document-storage-service', 'debug'),
+          provide: ConfigService,
+          useValue: mockConfigService,
         },
+        loggerProvider,
         LoggerService,
         {
           provide: getRepositoryToken(DocumentStorageEntity),
           useValue: mockRepository,
-        },
-        {
-          provide: ConfigService,
-          useValue: mockConfigService,
         },
         {
           provide: StorageProvider,
@@ -509,24 +513,21 @@ describe('DocumentStorageService', () => {
       mockConfigService.getDocuSignConfig.mockReturnValueOnce({
         ...mockDocuSignConfig,
         privateKeyBase64: undefined,
-      });
+      } as any as ReturnType<(typeof mockConfigService)['getDocuSignConfig']>);
 
       // Recreate service with new config
       const module: TestingModule = await Test.createTestingModule({
         providers: [
           DocumentStorageService,
           {
-            provide: 'LOGGER',
-            useValue: LoggerFactory('test-document-storage-service', 'debug'),
+            provide: ConfigService,
+            useValue: mockConfigService,
           },
+          loggerProvider,
           LoggerService,
           {
             provide: getRepositoryToken(DocumentStorageEntity),
             useValue: mockRepository,
-          },
-          {
-            provide: ConfigService,
-            useValue: mockConfigService,
           },
           {
             provide: StorageProvider,

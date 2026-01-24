@@ -10,6 +10,7 @@ import { Request, Response } from 'express';
 import { Logger } from 'winston';
 import { RequestWithCorrelationId } from '../types/express-request';
 import { sanitizeLog } from '../utils/log-sanitizer';
+import { LOGGER_INJECTION_TOKEN } from '../providers/logger.provider';
 
 interface RequestWithUser extends Request {
   user?: { userId: string };
@@ -18,7 +19,9 @@ interface RequestWithUser extends Request {
 
 @Catch()
 export class ExceptionLoggingFilter implements ExceptionFilter {
-  constructor(@Inject('LOGGER') private readonly logger: Logger) {}
+  constructor(
+    @Inject(LOGGER_INJECTION_TOKEN) private readonly logger: Logger,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();

@@ -1,17 +1,10 @@
 import LokiTransport from 'winston-loki';
 import { format } from 'winston';
-import { getLokiConfig } from './loki-config';
-import { ConfigService } from '@hsoa/hsoa-library-config';
+import { LokiConfig } from '@hsoa/hsoa-library-config';
 
 export const createLokiTransport = (
-  configService: ConfigService,
-  serviceName: string,
+  config: LokiConfig,
 ): LokiTransport | null => {
-  const config = getLokiConfig(configService, serviceName);
-  if (!config.isEnabled) {
-    return null;
-  }
-
   // Construct basicAuth from userName and password
   // Non-null assertions safe here - fields are guaranteed when isEnabled=true
   const basicAuth = `${config.userName}:${config.password}`;
