@@ -1,7 +1,15 @@
 import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { handleMicroserviceError } from '@hsoa/hsoa-library-commons';
-import { UserClient, GetUserResponse, User } from '@hsoa/hsoa-api-auth';
+import {
+  handleMicroserviceError,
+  withMicroserviceErrorHandling,
+} from '@hsoa/hsoa-library-commons';
+import {
+  UserClient,
+  GetUserResponse,
+  User,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import { AgentClient, CreateAgentRequest } from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
@@ -12,6 +20,7 @@ export class ProfileService {
   constructor(
     private readonly userClient: UserClient,
     private readonly agentClient: AgentClient,
+    private readonly consentClient: CommunicationConsentClient,
     private readonly logger: LoggerService,
   ) {}
 
@@ -156,5 +165,25 @@ export class ProfileService {
         },
       });
     }
+  }
+
+  async updateTcpaConsent(
+    userId: string,
+    request: { phone: string; tcpaConsentGiven: boolean },
+  ): Promise<void> {
+    // Upsert communication consent for user
+    await withMicroserviceErrorHandling(
+      () =>
+        this.consentClient.upsertByUserId(userId, {
+          phone: request.phone,
+          tcpaConsentGiven: request.tcpaConsentGiven,
+        }),
+      `Unable to update TCPA consent for user ${userId}`,
+    );
+
+    this.logger.log(
+      `Updated TCPA consent for user ${userId}`,
+      ProfileService.name,
+    );
   }
 }
