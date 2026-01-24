@@ -1,14 +1,25 @@
-import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsString, IsUUID } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCommunicationConsentRequest {
-  @IsOptional()
+  @ApiProperty({
+    description: 'User ID associated with the consent',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
   @IsUUID()
-  userId?: string;
+  userId: string;
 
-  @IsOptional()
+  @ApiProperty({
+    description: 'Phone number for TCPA consent',
+    example: '+15551234567',
+  })
   @IsString()
-  phone?: string;
+  phone: string;
 
+  @ApiProperty({
+    description: 'Whether TCPA consent was given',
+    example: true,
+  })
   @IsBoolean()
   tcpaConsentGiven: boolean;
 }

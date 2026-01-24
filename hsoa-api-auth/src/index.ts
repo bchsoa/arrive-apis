@@ -11,6 +11,7 @@ export * from './api/users/output/get.users.response';
 export * from './http/user.client';
 
 export * from './api/communication-consents/communication-consent.model';
+export * from './api/communication-consents/communication-consents.operations';
 export * from './api/communication-consents/input/create-communication-consent.request';
 export * from './api/communication-consents/input/update-communication-consent.request';
 export * from './api/communication-consents/output/create-communication-consent.response';

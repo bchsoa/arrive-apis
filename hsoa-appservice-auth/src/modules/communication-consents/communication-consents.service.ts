@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -6,12 +10,15 @@ import {
   UpdateCommunicationConsentRequest,
   CreateCommunicationConsentResponse,
   GetCommunicationConsentResponse,
+  CommunicationConsentsOperations,
 } from '@hsoa/hsoa-api-auth';
 import { CommunicationConsentEntity } from './entities/communication-consent.entity';
 import { convertToCommunicationConsent } from './converters/communication-consent.converter';
 
 @Injectable()
-export class CommunicationConsentsService {
+export class CommunicationConsentsService
+  implements CommunicationConsentsOperations
+{
   constructor(
     @InjectRepository(CommunicationConsentEntity)
     private consentRepository: Repository<CommunicationConsentEntity>,
@@ -28,9 +35,7 @@ export class CommunicationConsentsService {
 
     const saved = await this.consentRepository.save(consent);
 
-    const response = new CreateCommunicationConsentResponse();
-    response.consent = convertToCommunicationConsent(saved);
-    return response;
+    return { id: saved.id };
   }
 
   async findByUserId(userId: string): Promise<GetCommunicationConsentResponse> {
@@ -89,15 +94,18 @@ export class CommunicationConsentsService {
         consent = new CommunicationConsentEntity();
         consent.createdBy = 'system';
         consent.userId = userId;
+        if (request.phone === undefined) {
+          throw new BadRequestException(
+            'Phone is required when creating consent',
+          );
+        }
         consent.phone = request.phone;
         consent.tcpaConsentGiven = request.tcpaConsentGiven ?? false;
       }
 
       const saved = await this.consentRepository.save(consent);
 
-      const response = new CreateCommunicationConsentResponse();
-      response.consent = convertToCommunicationConsent(saved);
-      return response;
+      return { id: saved.id };
     } catch (error) {
       console.error('Error in upsertByUserId:', error);
       throw error;

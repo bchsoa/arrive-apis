@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   HttpCode,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CommunicationConsentsService } from './communication-consents.service';
 import {
@@ -15,6 +16,7 @@ import {
   CreateCommunicationConsentResponse,
   GetCommunicationConsentResponse,
 } from '@hsoa/hsoa-api-auth';
+import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 
 @Controller('/api/v1/auth/communication-consents')
 export class CommunicationConsentsController {
@@ -24,20 +26,23 @@ export class CommunicationConsentsController {
 
   @Post()
   @HttpCode(201)
+  @UseInterceptors(
+    new LocationHeaderInterceptor('/api/v1/auth/communication-consents'),
+  )
   async create(
     @Body() request: CreateCommunicationConsentRequest,
   ): Promise<CreateCommunicationConsentResponse> {
     return this.communicationConsentsService.create(request);
   }
 
-  @Get('user/:userId')
+  @Get('users/:userId')
   async findByUserId(
     @Param('userId') userId: string,
   ): Promise<GetCommunicationConsentResponse> {
     return this.communicationConsentsService.findByUserId(userId);
   }
 
-  @Patch('user/:userId')
+  @Patch('users/:userId')
   @HttpCode(200)
   async update(
     @Param('userId') userId: string,
@@ -46,7 +51,7 @@ export class CommunicationConsentsController {
     return this.communicationConsentsService.update(userId, request);
   }
 
-  @Put('user/:userId')
+  @Put('users/:userId')
   @HttpCode(200)
   async upsert(
     @Param('userId') userId: string,
