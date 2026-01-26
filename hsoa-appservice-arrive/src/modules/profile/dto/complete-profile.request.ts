@@ -6,7 +6,9 @@ import {
   IsEmail,
   IsUUID,
   IsPhoneNumber,
+  IsEnum,
 } from 'class-validator';
+import { AgentCommunicationPreference } from '@hsoa/hsoa-api-brokerage';
 
 export class CompleteProfileRequest {
   @ApiProperty({ description: 'User ID from Cognito (sub)' })
@@ -74,4 +76,19 @@ export class CompleteProfileRequest {
   @IsOptional()
   @IsNumber()
   commissionPercentage?: number;
+
+  @ApiProperty({
+    description:
+      'Determines who affiliates should reach out to first regarding additional services',
+    enum: AgentCommunicationPreference,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(AgentCommunicationPreference)
+  communicationPreference?: AgentCommunicationPreference;
+
+  @ApiProperty({ description: 'Default flat fee commission', required: false })
+  @IsOptional()
+  @IsNumber()
+  flatFeeCommission?: number;
 }

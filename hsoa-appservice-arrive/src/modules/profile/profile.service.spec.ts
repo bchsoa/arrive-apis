@@ -5,7 +5,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { ProfileService } from './profile.service';
 import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
-import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
+import {
+  AgentClient,
+  AgentCommunicationPreference,
+  GetAgentResponse,
+} from '@hsoa/hsoa-api-brokerage';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
@@ -88,6 +92,8 @@ describe('ProfileService', () => {
         licenseNumber: 'LIC-12345',
         licenseState: 'KS',
         commissionPercentage: 3.0,
+        communicationPreference: AgentCommunicationPreference.BUYER,
+        flatFeeCommission: 250,
       };
 
       // findBySub correctly finds the user
@@ -121,6 +127,10 @@ describe('ProfileService', () => {
       expect(result?.agentId).toBe('agent-id-123');
       expect(result?.licenseNumber).toBe('LIC-12345');
       expect(result?.commissionPercentage).toBe(3.0);
+      expect(result?.communicationPreference).toBe(
+        AgentCommunicationPreference.BUYER,
+      );
+      expect(result?.flatFeeCommission).toBe(250);
     });
 
     it('should return user data even when agent lookup uses wrong ID', async () => {
@@ -206,12 +216,18 @@ describe('ProfileService', () => {
         lastName: 'Doe',
         phone: '+15035551234',
         email: 'agent@example.com',
+        commissionPercentage: 2.25,
+        communicationPreference: AgentCommunicationPreference.AGENT,
+        flatFeeCommission: 375,
       });
 
       // Assert: Agent should be created with INTERNAL user ID
       expect(mockAgentClient.createOrUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: INTERNAL_USER_ID, // NOT COGNITO_SUB
+          commissionPercentage: 2.25,
+          communicationPreference: AgentCommunicationPreference.AGENT,
+          flatFeeCommission: 375,
         }),
       );
       expect(result.agentId).toBe('new-agent-id');

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsOptional } from 'class-validator';
+import { AgentCommunicationPreference } from '@hsoa/hsoa-api-brokerage';
 
 export class GetProfileResponse {
   @ApiProperty({ description: 'User ID' })
@@ -56,6 +57,19 @@ export class GetProfileResponse {
   @ApiProperty({ description: 'Commission percentage', required: false })
   @IsOptional()
   commissionPercentage?: number;
+
+  @ApiProperty({
+    description:
+      'Determines who affiliates should reach out to first regarding additional services',
+    enum: AgentCommunicationPreference,
+    required: false,
+  })
+  @IsOptional()
+  communicationPreference?: AgentCommunicationPreference;
+
+  @ApiProperty({ description: 'Default flat fee commission', required: false })
+  @IsOptional()
+  flatFeeCommission?: number;
 
   @ApiProperty({ description: 'Profile completed', default: false })
   profileCompleted: boolean;

@@ -43,6 +43,8 @@ export class ProfileService {
         licenseNumber: agent?.licenseNumber,
         licenseState: agent?.licenseState,
         commissionPercentage: agent?.commissionPercentage,
+        communicationPreference: agent?.communicationPreference,
+        flatFeeCommission: agent?.flatFeeCommission,
         profileCompleted: !!agent,
       };
     } catch {
@@ -55,7 +57,10 @@ export class ProfileService {
   ): Promise<CompleteProfileResponse> {
     const existingUser = await this.findAndValidateUser(request.userId);
     await this.updateUserInformation(existingUser.user, request);
-    const agentId = await this.createOrUpdateAgentProfile(existingUser.user.id);
+    const agentId = await this.createOrUpdateAgentProfile(
+      existingUser.user.id,
+      request,
+    );
 
     return {
       userId: request.userId,
@@ -116,10 +121,19 @@ export class ProfileService {
     }
   }
 
-  private async createOrUpdateAgentProfile(userId: string): Promise<string> {
+  private async createOrUpdateAgentProfile(
+    userId: string,
+    request: CompleteProfileRequest,
+  ): Promise<string> {
     const agentRequest: CreateAgentRequest = {
       userId,
       createdBy: 'system-jit',
+      companyId: request.companyId,
+      licenseNumber: request.licenseNumber,
+      licenseState: request.licenseState,
+      commissionPercentage: request.commissionPercentage,
+      communicationPreference: request.communicationPreference,
+      flatFeeCommission: request.flatFeeCommission,
     };
 
     try {
