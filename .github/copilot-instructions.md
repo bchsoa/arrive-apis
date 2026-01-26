@@ -33,7 +33,7 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Use explicit mapping between entities and DTOs (avoid returning entities directly from controllers).
 - Injection pattern: TypeORM repositories are injected with `@InjectRepository(Entity)` in services.
 - **Type safety**: Avoid using `:any` type annotations. Use proper types, interfaces, or `unknown` with type guards when the type is truly dynamic.
- - **Operations interfaces**: Place operation contracts in `hsoa-api-*` and implement them in **both HTTP clients and server services AND controllers** to prevent drift. All three components (client, service, controller) should implement the same operations interface.
+ - **Operations interfaces**: Place operation contracts in `hsoa-api-*` and implement them in **both HTTP clients and controllers** to prevent drift between API contract and implementation. Services do NOT implement the operations interface since they are not part of the API contract.
  - **UUID generation in application layer**: Do NOT use database defaults like `gen_random_uuid()` for ID columns. IDs are generated in the application via `BaseEntity`'s `@BeforeInsert()` hook using `uuidv7()`. Migration ID columns should be `uuid NOT NULL` with `isPrimary: true` but no `default` property.
  - **Create endpoints return IDs**: POST/create responses should return the created resource ID (not the full entity/DTO) and apply `LocationHeaderInterceptor` to populate the `Location` header.
  - **Swagger decorations**: Add `@ApiProperty` decorations to DTOs in API packages to keep documentation consistent.
@@ -79,10 +79,10 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
      // ... other methods
    }
    ```
- - Service implements operations and returns ID on create:
+ - Service does NOT implement operations (not part of API contract), but returns ID on create:
    ```ts
    @Injectable()
-   export class FeaturesService implements FeatureOperations {
+   export class FeaturesService {
      async create(req: CreateFeatureRequest): Promise<CreateFeatureResponse> {
        const saved = await this.repo.save({ /* map from req */ });
        return { id: saved.id };
@@ -136,8 +136,8 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Add/update migrations under `src/db/migrations` if DB changes are required.
 - Run `npm run lint` and `npm test` in the affected package locally; include test changes if logic changed.
 - Update service `package.json` scripts only when necessary and explain why in PR description.
- - Define/update the operations interface in `hsoa-api-*` and ensure both client and service implement it.
- - **CRITICAL**: Controllers must also implement the operations interface to ensure type safety and prevent drift between API contract and implementation.
+ - Define/update the operations interface in `hsoa-api-*` and ensure both HTTP client and controller implement it.
+ - **CRITICAL**: Only controllers and HTTP clients implement the operations interface (not services). Services are not part of the API contract.
  - Confirm create endpoints return only IDs and apply `LocationHeaderInterceptor` on POST routes.
  - Add/verify Swagger `@ApiProperty` decorations on DTOs.
  - Use plural resource names in routes (e.g., `/users/:userId`).

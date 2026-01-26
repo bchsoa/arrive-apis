@@ -15,11 +15,14 @@ import {
   UpdateCommunicationConsentRequest,
   CreateCommunicationConsentResponse,
   GetCommunicationConsentResponse,
+  CommunicationConsentsOperations,
 } from '@hsoa/hsoa-api-auth';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 
 @Controller('/api/v1/auth/communication-consents')
-export class CommunicationConsentsController {
+export class CommunicationConsentsController
+  implements CommunicationConsentsOperations
+{
   constructor(
     private readonly communicationConsentsService: CommunicationConsentsService,
   ) {}
@@ -53,7 +56,7 @@ export class CommunicationConsentsController {
 
   @Put('users/:userId')
   @HttpCode(200)
-  async upsert(
+  async upsertByUserId(
     @Param('userId') userId: string,
     @Body() request: UpdateCommunicationConsentRequest,
   ): Promise<CreateCommunicationConsentResponse> {

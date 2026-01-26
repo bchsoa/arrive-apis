@@ -10,15 +10,12 @@ import {
   UpdateCommunicationConsentRequest,
   CreateCommunicationConsentResponse,
   GetCommunicationConsentResponse,
-  CommunicationConsentsOperations,
 } from '@hsoa/hsoa-api-auth';
 import { CommunicationConsentEntity } from './entities/communication-consent.entity';
 import { convertToCommunicationConsent } from './converters/communication-consent.converter';
 
 @Injectable()
-export class CommunicationConsentsService
-  implements CommunicationConsentsOperations
-{
+export class CommunicationConsentsService {
   constructor(
     @InjectRepository(CommunicationConsentEntity)
     private consentRepository: Repository<CommunicationConsentEntity>,

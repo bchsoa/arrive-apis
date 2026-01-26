@@ -17,7 +17,7 @@ export class BLD327CreateCommunicationConsents1769152000000
           {
             name: 'user_id',
             type: 'uuid',
-            isNullable: true,
+            isNullable: false,
           },
           {
             name: 'email',
@@ -27,7 +27,7 @@ export class BLD327CreateCommunicationConsents1769152000000
           {
             name: 'phone',
             type: 'varchar',
-            isNullable: true,
+            isNullable: false,
           },
           {
             name: 'tcpa_consent_given',
@@ -69,17 +69,18 @@ export class BLD327CreateCommunicationConsents1769152000000
       true,
     );
 
-    // Note: No FK constraint on user_id to allow consent for users without auth accounts
-    // (e.g., agents/buyers who haven't created accounts yet)
+    // Add FK constraint to auth_users
+    await queryRunner.query(
+      `ALTER TABLE "auth"."communication_consents" ADD CONSTRAINT "fk_communication_consents_user_id" FOREIGN KEY ("user_id") REFERENCES "auth"."auth_users"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`,
+    );
 
-    // Create unique index on user_id (when not null)
+    // Create unique index on user_id
     await queryRunner.createIndex(
       'communication_consents',
       new TableIndex({
         name: 'idx_communication_consents_user_id',
         columnNames: ['user_id'],
         isUnique: true,
-        where: 'user_id IS NOT NULL',
       }),
     );
 
@@ -94,6 +95,9 @@ export class BLD327CreateCommunicationConsents1769152000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `ALTER TABLE "auth"."communication_consents" DROP CONSTRAINT "fk_communication_consents_user_id"`,
+    );
     await queryRunner.dropTable('auth.communication_consents', true);
   }
 }
