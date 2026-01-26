@@ -1,3 +1,12 @@
+# Application URLS
+- dev: https://agent-new.dev.arrivehome.net/
+- test: https://agent-test.arrivehome.net/
+- stage: https://agent.stage.arrivehome.net/
+
+# DB Access to non-local environments
+
+DB access is via VPN and you can request that from Yev.
+
 # Backend services for [Arrive](https://hsoa.atlassian.net/wiki/spaces/IVE/pages/2523138/Welcome+to+HSOA+Product+Engineering)
 
 The backend services consist of a combination of Microservices, Libraries, and APIs
