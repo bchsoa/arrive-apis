@@ -3,8 +3,7 @@ import LokiTransport from 'winston-loki';
 import { sanitizeLog } from '../utils/log-sanitizer';
 import { createLokiTransport } from '../loki/loki-transport';
 import { Provider } from '@nestjs/common';
-import { ConfigService } from '@hsoa/hsoa-library-config';
-import { getLokiConfig } from '../loki/loki-config';
+import { ConfigService, LoggingProvider } from '@hsoa/hsoa-library-config';
 
 // Used in @Inject decorator
 export const LOGGER_INJECTION_TOKEN = 'LOGGER';
@@ -13,15 +12,16 @@ export const loggerProvider: Provider = {
   provide: LOGGER_INJECTION_TOKEN,
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => {
-    const loggingConfig = getLokiConfig(configService);
-
+    const loggingConfig = configService.getLoggingConfig();
+    const provider = loggingConfig.provider;
     const appName = loggingConfig.appName;
     const logLevel = loggingConfig.logLevel;
-
     const isProduction = configService.getEnvironment() === 'production';
 
     const allTransports: Array<
-      transports.ConsoleTransportInstance | LokiTransport
+      | transports.ConsoleTransportInstance
+      | transports.FileTransportInstance
+      | LokiTransport
     > = [];
 
     // Sanitization format
@@ -44,35 +44,56 @@ export const loggerProvider: Provider = {
       format.json(),
     );
 
-    // Console-specific format
-    const consoleFormat = format.combine(
-      format.timestamp({}),
-      format.colorize(),
-      format.align(),
-      format.printf(({ level, message, timestamp, correlationId, ...meta }) => {
-        const correlationIdStr =
-          correlationId && typeof correlationId === 'string'
-            ? ` [${String(correlationId)}]`
-            : '';
-        const metaStr = Object.keys(meta).length
-          ? JSON.stringify(meta, null, 2)
-          : '';
-        return `${String(timestamp)} [${appName}] ${String(level)}: ${String(message)}${correlationIdStr} ${metaStr}`.trim();
-      }),
-    );
-
     // Always add console transport for local debugging and kubectl logs
-    if (!isProduction) {
+    if (provider == LoggingProvider.CONSOLE || !isProduction) {
+      // Console-specific format
+      const consoleFormat = format.combine(
+        format.timestamp({}),
+        format.colorize(),
+        format.align(),
+        format.printf(
+          ({ level, message, timestamp, correlationId, ...meta }) => {
+            const correlationIdStr =
+              correlationId && typeof correlationId === 'string'
+                ? ` [${String(correlationId)}]`
+                : '';
+            const metaStr = Object.keys(meta).length
+              ? JSON.stringify(meta, null, 2)
+              : '';
+            return `${String(timestamp)} [${appName}] ${String(level)}: ${String(message)}${correlationIdStr} ${metaStr}`.trim();
+          },
+        ),
+      );
+
       allTransports.push(
         new transports.Console({
-          level: 'debug',
           format: consoleFormat,
         }),
       );
     }
+    // Local file transport
+    if (provider == LoggingProvider.FILE) {
+      const cwd = process.cwd();
 
-    // Add Loki transport when configured (regardless of NODE_ENV)
-    if (loggingConfig.isEnabled) {
+      allTransports.push(
+        // App specific log file
+        new transports.File({
+          filename: `${cwd}/../logs/${appName ?? 'unspecified-app'}.log`,
+          options: {
+            flags: 'w',
+          },
+        }),
+        // Combined log file
+        new transports.File({
+          filename: `${cwd}/../logs/combined.log`,
+          options: {
+            flags: 'w',
+          },
+        }),
+      );
+    }
+    // Loki transport
+    else if (provider == LoggingProvider.LOKI) {
       const lokiTransport = createLokiTransport(loggingConfig);
       if (lokiTransport) {
         allTransports.push(lokiTransport);
@@ -80,7 +101,7 @@ export const loggerProvider: Provider = {
     }
 
     return new Logger({
-      level: process.env.LOG_LEVEL || logLevel || 'info',
+      level: logLevel,
       format: customFormat,
       transports: allTransports,
       defaultMeta: { service: appName },

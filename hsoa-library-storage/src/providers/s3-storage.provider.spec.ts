@@ -32,7 +32,7 @@ describe('S3StorageProvider', () => {
   let provider: S3StorageProvider;
   let mockS3Client: { send: jest.Mock };
   let mockLoggerService: {
-    log: jest.Mock;
+    info: jest.Mock;
     error: jest.Mock;
     warn: jest.Mock;
     debug: jest.Mock;
@@ -51,7 +51,7 @@ describe('S3StorageProvider', () => {
 
     // Mock LoggerService
     mockLoggerService = {
-      log: jest.fn(),
+      info: jest.fn(),
       error: jest.fn(),
       warn: jest.fn(),
       debug: jest.fn(),

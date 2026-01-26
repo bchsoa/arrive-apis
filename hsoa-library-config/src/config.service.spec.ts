@@ -405,6 +405,43 @@ describe('ConfigService', () => {
     });
   });
 
+  describe('getLoggingConfig', () => {
+    beforeEach(() => {
+      process.env.LOGGING_PROVIDER = 'console';
+      process.env.APP_NAME = 'test-app-name';
+      process.env.LOG_LEVEL = 'debug';
+    });
+
+    it('should return validated logging configuration for console provider', () => {
+      const service = new ConfigService();
+      const loggingConfig = service.getLoggingConfig();
+
+      expect(loggingConfig.provider).toBe('console');
+      expect(loggingConfig.appName).toBe('test-app-name');
+      expect(loggingConfig.logLevel).toBe('debug');
+    });
+
+    it('should default to console provider when not specified', () => {
+      delete process.env.LOGGING_PROVIDER;
+      const service = new ConfigService();
+      const loggingConfig = service.getLoggingConfig();
+
+      expect(loggingConfig.provider).toBe('console');
+    });
+
+    it('should throw error for unsupported provider', () => {
+      process.env.LOGGING_PROVIDER = 'unsupported-provider';
+      const service = new ConfigService();
+      expect(() => service.getLoggingConfig()).toThrow(
+        'Unsupported logging provider: unsupported-provider',
+      );
+    });
+
+    it('test', () => {
+      expect(true).toBe(true);
+    });
+  });
+
   describe('getStorageConfig', () => {
     beforeEach(() => {
       process.env.AWS_ACCESS_KEY_ID = 'test-access-key';

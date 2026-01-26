@@ -124,7 +124,7 @@ configMapValues:
   #   - PR builds: workflow --set commands → ConfigMap
   #   - Sandbox/Prod: External Secrets → Secret
   # Loki logging configuration (centralized logging)
-  LOKI_ENABLED: "true"
+  LOGGING_PROVIDER: "loki"
   LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
   LOKI_USERNAME: "arrive"
   APP_NAME: "microservice-documents"

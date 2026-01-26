@@ -5,6 +5,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { VersionService } from '@hsoa/hsoa-library-health';
+import { GlobalExceptionFilter } from '@hsoa/hsoa-library-commons';
 import helmet from 'helmet';
 import { extractOrigin } from './utils/extract-origin';
 
@@ -14,6 +15,14 @@ async function bootstrap() {
   });
   const configService = app.get(ConfigService);
   const logger = app.get(LoggerService);
+
+  // Register global exception filter for standardized error responses
+  app.useGlobalFilters(
+    new GlobalExceptionFilter({
+      serviceName: 'hsoa-appservice-arrive',
+      logger,
+    }),
+  );
 
   // Security headers - safe configuration for API
   app.use(
@@ -40,7 +49,10 @@ async function bootstrap() {
     .filter(Boolean)
     .map(extractOrigin);
 
-  logger.log(`CORS allowed origins: ${allowedOrigins.join(', ')}`, 'Bootstrap');
+  logger.info(
+    `CORS allowed origins: ${allowedOrigins.join(', ')}`,
+    'Bootstrap',
+  );
 
   app.enableCors({
     origin: (origin, callback) => {
@@ -89,7 +101,7 @@ async function bootstrap() {
       },
     });
 
-    logger.log(
+    logger.info(
       `Swagger UI available at: http://localhost:${configService.getServicePort('arrive')}/api-docs`,
       'Bootstrap',
     );
@@ -100,15 +112,15 @@ async function bootstrap() {
 
   const versionService = app.get(VersionService);
   const versionInfo = versionService.getVersionInfo();
-  logger.log(
+  logger.info(
     `Application is running on: http://localhost:${port}`,
     'Bootstrap',
   );
-  logger.log(
+  logger.info(
     `Swagger UI is available at: http://localhost:${port}/api-docs`,
     'Bootstrap',
   );
-  logger.log(
+  logger.info(
     `Version: ${versionInfo.version}, Commit: ${versionInfo.commit}, Build Time: ${versionInfo.buildTime}`,
     'Bootstrap',
   );

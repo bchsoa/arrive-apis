@@ -80,7 +80,7 @@ configMapValues:
   NODE_ENV: "development"
   # Database - service-specific configuration only
   DATABASE_SCHEMA: "brokerage"
-  DATABASE_SSL: "true"  # Production default (RDS requires SSL)
+  DATABASE_SSL: "true" # Production default (RDS requires SSL)
   # Service URLs - overridden by workflow for cross-namespace communication
   AUTH_SERVICE_URL: "http://auth:3001"
   # DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD
@@ -88,7 +88,7 @@ configMapValues:
   #   - PR builds: workflow --set commands → ConfigMap
   #   - Sandbox/Prod: External Secrets → Secret
   # Loki logging configuration (centralized logging)
-  LOKI_ENABLED: "true"
+  LOGGING_PROVIDER: "loki"
   LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
   LOKI_USERNAME: "arrive"
   APP_NAME: "microservice-brokerage"

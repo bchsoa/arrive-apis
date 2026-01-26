@@ -61,6 +61,20 @@ export class EnvLoader {
   }
 
   /**
+   * Get optional string value
+   */
+  static getOptionalString(
+    key: string,
+    defaultValue?: string,
+  ): string | undefined {
+    const value = process.env[key];
+    if (!value) {
+      if (defaultValue !== undefined) return defaultValue;
+    }
+    return value;
+  }
+
+  /**
    * Get array from comma-separated string
    */
   static getArray(key: string, defaultValue: string[] = []): string[] {

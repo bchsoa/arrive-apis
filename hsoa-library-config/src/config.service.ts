@@ -15,15 +15,24 @@ import {
   DocuSignConfig,
   DocuSignConfigSchema,
 } from './schemas/docusign.schema';
-import { LokiConfig, LokiConfigSchema } from './schemas/loki.schema';
 import {
-  ProviderConfig,
+  ConsoleLoggingConfig,
+  ConsoleLoggingConfigSchema,
+  LocalFileLoggingConfig,
+  LocalFileLoggingConfigSchema,
+  LoggingProvider,
+  LoggingProviderConfig,
+  LokiConfig,
+  LokiConfigSchema,
+} from './schemas/logging.schema';
+import {
+  StorageProviderConfig,
   S3ConfigSchema,
   StorageProvider,
 } from './schemas/storage.schema';
 import {
   EmailProvider,
-  SendGridConfig,
+  EmailProviderConfig,
   SendGridConfigSchema,
 } from './schemas/email.schema';
 import { EnvLoader } from './loaders/env-loader';
@@ -34,6 +43,7 @@ import {
   TwilioConfig,
   TwilioConfigSchema,
 } from './schemas/sms.schema';
+import z from 'zod';
 
 @Injectable()
 export class ConfigService {
@@ -213,42 +223,72 @@ export class ConfigService {
   }
 
   /**
-   * Load and validate Loki configuration
-   * Always returns a config object with isEnabled field (never null)
+   * Load and validate logging configuration
    */
-  getLokiConfig(serviceName?: string): LokiConfig {
-    const isEnabled = EnvLoader.parseBoolean('LOKI_ENABLED', false);
+  getLoggingConfig(serviceName?: string): LoggingProviderConfig {
+    const provider = EnvLoader.getString(
+      'LOGGING_PROVIDER',
+      LoggingProvider.CONSOLE,
+    ).toLocaleLowerCase();
 
-    const rawConfig = {
-      isEnabled,
-      // Only load other config when enabled
-      host: isEnabled ? EnvLoader.getString('LOKI_HOST') : undefined,
-      userName: isEnabled ? EnvLoader.getString('LOKI_USERNAME') : undefined,
-      password: isEnabled ? EnvLoader.getString('LOKI_PASSWORD') : undefined,
-      appName: isEnabled
-        ? EnvLoader.getString('APP_NAME', 'hsoa-app')
-        : undefined,
-      logLevel: isEnabled
-        ? EnvLoader.getString('LOG_LEVEL', 'info')
-        : undefined,
-      namespace: isEnabled
-        ? EnvLoader.getString('NAMESPACE', undefined)
-        : undefined,
-      env: isEnabled ? EnvLoader.getString('ENV', undefined) : undefined,
+    const baseRawConfig = {
+      appName: EnvLoader.getString('APP_NAME', 'hsoa-app'),
+      logLevel: EnvLoader.getString('LOG_LEVEL', 'info'),
     };
 
-    return ConfigValidator.validateOrExit(
-      LokiConfigSchema,
-      rawConfig as unknown,
-      // if serviceName is not provided (eg: in a lib) use logger config app name or default to unknown
-      serviceName ?? rawConfig.appName ?? 'Unknown App',
-    );
+    // if serviceName is not provided (eg: in a lib) use logger config app name or default to unknown
+    const serviceOrAppName =
+      serviceName ?? baseRawConfig.appName ?? 'Unknown App';
+
+    let rawConfig: LoggingProviderConfig | undefined;
+    let configSchema: z.ZodObject<any> | undefined;
+
+    if (provider == LoggingProvider.CONSOLE.valueOf()) {
+      const consoleConfig: ConsoleLoggingConfig = {
+        provider: LoggingProvider.CONSOLE,
+
+        ...baseRawConfig,
+      };
+      rawConfig = consoleConfig;
+      configSchema = ConsoleLoggingConfigSchema;
+    } else if (provider == LoggingProvider.FILE.valueOf()) {
+      const localFileConfig: LocalFileLoggingConfig = {
+        provider: LoggingProvider.FILE,
+
+        ...baseRawConfig,
+      };
+      rawConfig = localFileConfig;
+      configSchema = LocalFileLoggingConfigSchema;
+    } else if (provider == LoggingProvider.LOKI.valueOf()) {
+      const lokiConfig: LokiConfig = {
+        provider: LoggingProvider.LOKI,
+        host: EnvLoader.getString('LOKI_HOST'),
+        userName: EnvLoader.getString('LOKI_USERNAME'),
+        password: EnvLoader.getString('LOKI_PASSWORD'),
+        namespace: EnvLoader.getOptionalString('NAMESPACE'),
+        env: EnvLoader.getOptionalString('ENV'),
+
+        ...baseRawConfig,
+      };
+      rawConfig = lokiConfig;
+      configSchema = LokiConfigSchema;
+    }
+
+    if (rawConfig && configSchema) {
+      return ConfigValidator.validateOrExit(
+        configSchema,
+        rawConfig as unknown,
+        serviceOrAppName,
+      ) as LoggingProviderConfig;
+    }
+
+    throw new Error(`Unsupported logging provider: ${provider}`);
   }
 
   /**
    * Load and validate storage configuration
    */
-  getStorageConfig(serviceName: string): ProviderConfig {
+  getStorageConfig(serviceName: string): StorageProviderConfig {
     const provider = EnvLoader.getString(
       'STORAGE_PROVIDER',
       's3',
@@ -280,7 +320,7 @@ export class ConfigService {
         S3ConfigSchema,
         rawConfig as unknown,
         serviceName,
-      ) as ProviderConfig;
+      ) as StorageProviderConfig;
     }
 
     throw new Error(`Unsupported storage provider: ${provider}`);
@@ -289,7 +329,7 @@ export class ConfigService {
   /**
    * Load and validate email configuration
    */
-  getEmailConfig(serviceName: string): SendGridConfig {
+  getEmailConfig(serviceName: string): EmailProviderConfig {
     const provider = EnvLoader.getString(
       'EMAIL_PROVIDER',
       EmailProvider.SENDGRID,

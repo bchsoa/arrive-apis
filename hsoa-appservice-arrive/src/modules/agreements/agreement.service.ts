@@ -12,8 +12,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
-import { PhmLambdaClient } from './clients/phm-lambda.client';
-import { PhmPayloadData } from './types/phm-payload.types';
+import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { UpdateAgreementRequest } from './models/input/update-agreement.request';
@@ -165,12 +164,12 @@ export class AgreementService {
         documents,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[CreateAgreement] Created agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
         AgreementService.name,
       );
     } else {
-      this.logger.log(
+      this.logger.info(
         `[CreateAgreement] Saved draft agreement with ${buyers.length} buyer(s) for transaction ${transactionId} (no DocuSign envelope)`,
         AgreementService.name,
       );
@@ -192,7 +191,7 @@ export class AgreementService {
 
     const { buyerRequest, coBuyerRequests } = this.buildPartyRequests(request);
 
-    this.logger.log(
+    this.logger.info(
       `[UpdateAgreement] Updating draft transaction ${transactionId}`,
       AgreementService.name,
     );
@@ -239,12 +238,12 @@ export class AgreementService {
         documents,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[UpdateAgreement] Updated agreement with ${buyers.length} buyer(s) for transaction ${transactionId}`,
         AgreementService.name,
       );
     } else {
-      this.logger.log(
+      this.logger.info(
         `[UpdateAgreement] Updated draft agreement with ${buyers.length} buyer(s) for transaction ${transactionId} (no DocuSign envelope)`,
         AgreementService.name,
       );
@@ -276,6 +275,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionsResponse>(
         () => this.transactionClient.findAll(agentUserId),
         'Failed to retrieve transactions',
+        this.logger,
+        AgreementService.name,
       );
 
     // Build agreements for each transaction
@@ -298,7 +299,7 @@ export class AgreementService {
   }
 
   async findOne(id: string): Promise<GetAgreementResponse> {
-    this.logger.log(
+    this.logger.info(
       `[FindOne] Looking up agreement by hash`,
       AgreementService.name,
     );
@@ -310,7 +311,7 @@ export class AgreementService {
     try {
       const decoded = unhash(id);
       [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
-      this.logger.log(
+      this.logger.info(
         `[FindOne] Decoded - buyerId: ${buyerId}, transactionId: ${transactionId}`,
         AgreementService.name,
       );
@@ -327,15 +328,19 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(transactionId),
         `Transaction with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     const partiesResponse =
       await withMicroserviceErrorHandling<GetPartiesResponse>(
         () => this.partyClient.findByTransactionId(transactionId),
         `Parties with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
-    this.logger.log(
+    this.logger.info(
       `[FindOne] Found ${partiesResponse.parties.length} parties for transaction`,
       AgreementService.name,
     );
@@ -382,7 +387,7 @@ export class AgreementService {
       );
     }
 
-    this.logger.log(
+    this.logger.info(
       `[FindOne] Found ${buyerParty.partyType} party: ${buyerParty.id}`,
       AgreementService.name,
     );
@@ -401,11 +406,15 @@ export class AgreementService {
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(buyerParty.userId!),
       `User with ID ${buyerParty.userId} not found`,
+      this.logger,
+      AgreementService.name,
     );
 
     const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(agentParty.userId!),
       `User with ID ${agentParty.userId} not found`,
+      this.logger,
+      AgreementService.name,
     );
 
     // Fetch documents associated with the brokerage transaction documents
@@ -418,6 +427,8 @@ export class AgreementService {
             ),
           ),
         `Unable to retrieve documents for brokerage transaction ${brokerageTransactionResponse.transaction.id}`,
+        this.logger,
+        AgreementService.name,
       );
 
     const response = convertToAgreementResponse(
@@ -440,20 +451,25 @@ export class AgreementService {
   }
 
   async sendLink(hashedId: string): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Starting sendLink for hashedId: ${hashedId}`,
       AgreementService.name,
     );
 
     const expandedId = extractBuyerAndTransaction(unhash(hashedId));
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Expanded ID - buyerId: ${expandedId[0]}, transactionId: ${expandedId[1]}`,
 
       AgreementService.name,
     );
 
-    const transaction = await this.transactionClient.findOne(expandedId[1]);
-    this.logger.log(
+    const transaction = await withMicroserviceErrorHandling(
+      () => this.transactionClient.findOne(expandedId[1]),
+      `Failed to retrieve transaction ${expandedId[1]}`,
+      this.logger,
+      AgreementService.name,
+    );
+    this.logger.info(
       `[SendLink] Found transaction: ${transaction.transaction.id}`,
       AgreementService.name,
     );
@@ -461,11 +477,11 @@ export class AgreementService {
     const agreement = await this.buildAgreementFromTransaction(
       transaction.transaction,
     );
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Built agreement for buyer: ${agreement.buyer.firstName} ${agreement.buyer.lastName} (${agreement.buyer.email})`,
       AgreementService.name,
     );
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Agent: ${agreement.agent.firstName} ${agreement.agent.lastName} (${agreement.agent.email})`,
       AgreementService.name,
     );
@@ -484,61 +500,58 @@ export class AgreementService {
     };
 
     const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Buyer app URL: ${buyerAppUrl}`,
       AgreementService.name,
     );
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Sending email via SendGrid...`,
       AgreementService.name,
     );
-    this.logger.log(
+    this.logger.info(
       `[SendLink] Template: ${EmailTemplate.BUYER_ARRIVE_APP_LINK}`,
       AgreementService.name,
     );
-    this.logger.log(
+    this.logger.info(
       `[SendLink] To: ${recipient.emailAddress}`,
       AgreementService.name,
     );
-    this.logger.log(
+    this.logger.info(
       `[SendLink] From: ${sender.emailAddress}`,
       AgreementService.name,
     );
 
-    try {
-      const res: SendEmailResponse = await this.emailClient.sendEmailTemplate({
-        recipient,
-        sender,
-        template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
-        data: {
-          url: buyerAppUrl,
-          agentFirstName: agreement.agent.firstName,
-          agentLastName: agreement.agent.lastName,
-          agentPhoneNumber: agreement.agent.phone || '',
-          agentEmail: agreement.agent.email || '',
-          // TODO: Replace with actual brokerage name
-          brokerageName: 'Long Realty',
-        },
-      });
-      this.logger.log(
-        `[SendLink] Email sent successfully! Response: ${JSON.stringify(res)}`,
-        AgreementService.name,
-      );
-    } catch (error) {
-      this.logger.error(
-        `[SendLink] Failed to send email: ${error instanceof Error ? error.message : String(error)}`,
-        error instanceof Error ? error.stack : String(error),
-        AgreementService.name,
-      );
-      throw error;
-    }
+    const res: SendEmailResponse = await withMicroserviceErrorHandling(
+      () =>
+        this.emailClient.sendEmailTemplate({
+          recipient,
+          sender,
+          template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
+          data: {
+            url: buyerAppUrl,
+            agentFirstName: agreement.agent.firstName,
+            agentLastName: agreement.agent.lastName,
+            agentPhoneNumber: agreement.agent.phone || '',
+            agentEmail: agreement.agent.email || '',
+            // TODO: Replace with actual brokerage name
+            brokerageName: 'Long Realty',
+          },
+        }),
+      `Failed to send email to ${recipient.emailAddress}`,
+      this.logger,
+      AgreementService.name,
+    );
+    this.logger.info(
+      `[SendLink] Email sent successfully! Response: ${JSON.stringify(res)}`,
+      AgreementService.name,
+    );
   }
 
   async sendLinks(
     transactionId: string,
     deliveries: Array<BuyerDeliveryPreference>,
   ): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `[SendLinks] Starting sendLinks for transaction ${transactionId} with ${deliveries.length} delivery preferences`,
       AgreementService.name,
     );
@@ -548,6 +561,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetPartiesResponse>(
         () => this.partyClient.findByTransactionId(transactionId),
         `Parties for transaction ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     // Find the agent party
@@ -571,10 +586,12 @@ export class AgreementService {
     const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(agentParty.userId!),
       `Agent user with ID ${agentParty.userId} not found`,
+      this.logger,
+      AgreementService.name,
     );
 
     if (!agentUser.user.firstName || !agentUser.user.lastName) {
-      throw new ConflictException(
+      throw new BadRequestException(
         'Agent profile is incomplete. Please complete your profile with first and last name before sending links.',
       );
     }
@@ -592,7 +609,7 @@ export class AgreementService {
     // Process each delivery preference sequentially
     for (let i = 0; i < deliveries.length; i++) {
       const delivery = deliveries[i];
-      this.logger.log(
+      this.logger.info(
         `[SendLinks] [${i + 1}/${deliveries.length}] START processing delivery for partyId ${delivery.partyId}: email=${delivery.sendEmail}, sms=${delivery.sendSms}`,
         AgreementService.name,
       );
@@ -614,6 +631,8 @@ export class AgreementService {
       const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
         () => this.userClient.findOne(buyerParty.userId!),
         `Buyer user with ID ${buyerParty.userId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
       // Generate the hashedId for this buyer (using userId, not party id)
@@ -622,7 +641,7 @@ export class AgreementService {
       );
 
       const buyerAppUrl = `${this.configService.getAppUrl('buyer')}/#/${hashedId}`;
-      this.logger.log(
+      this.logger.info(
         `[SendLinks] Buyer ${buyerUser.user.firstName} ${buyerUser.user.lastName} app URL: ${buyerAppUrl}`,
         AgreementService.name,
       );
@@ -636,66 +655,47 @@ export class AgreementService {
           partyId: buyerParty.id,
         };
 
-        this.logger.log(
+        this.logger.info(
           `[SendLinks] [${i + 1}/${deliveries.length}] Sending email to ${recipient.emailAddress}...`,
           AgreementService.name,
         );
 
         try {
-          this.logger.log(
+          this.logger.info(
             `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendEmailTemplate`,
             AgreementService.name,
           );
-          const res: SendEmailResponse =
-            await this.emailClient.sendEmailTemplate({
-              recipient,
-              sender,
-              template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
-              data: {
-                url: buyerAppUrl,
-                agentFirstName: agentUser.user.firstName,
-                agentLastName: agentUser.user.lastName,
-                agentPhoneNumber: agentUser.user.phone || '',
-                agentEmail: agentUser.user.email || '',
-                // TODO: Replace with actual brokerage name
-                brokerageName: 'Long Realty',
-              },
-            });
-          this.logger.log(
+          const res: SendEmailResponse = await withMicroserviceErrorHandling(
+            () =>
+              this.emailClient.sendEmailTemplate({
+                recipient,
+                sender,
+                template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
+                data: {
+                  url: buyerAppUrl,
+                  agentFirstName: agentUser.user.firstName!,
+                  agentLastName: agentUser.user.lastName!,
+                  agentPhoneNumber: agentUser.user.phone || '',
+                  agentEmail: agentUser.user.email || '',
+                  // TODO: Replace with actual brokerage name
+                  brokerageName: 'Long Realty',
+                },
+              }),
+            `Failed to send email to ${recipient.emailAddress}`,
+            this.logger,
+            AgreementService.name,
+          );
+          this.logger.info(
             `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - success. Response: ${JSON.stringify(res)}`,
             AgreementService.name,
           );
         } catch (error) {
           const errorMessage =
             error instanceof Error ? error.message : String(error);
-          const errorStack = error instanceof Error ? error.stack : undefined;
-          const httpError = error as {
-            response?: { data: unknown };
-            message?: string;
-          };
-          const errorDetails = httpError.response?.data || errorMessage;
-          this.logger.error(
-            `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send email to ${recipient.emailAddress}: ${errorMessage}`,
-            errorStack,
-            AgreementService.name,
-          );
-          this.logger.error(
-            `[SendLinks] Error details: ${JSON.stringify(errorDetails, null, 2)}`,
-            undefined,
-            AgreementService.name,
-          );
-          this.logger.error(
-            `[SendLinks] Error stack:`,
-            errorStack,
-            AgreementService.name,
-          );
           failures.push({
             partyId: delivery.partyId,
             email: recipient.emailAddress,
-            error:
-              typeof errorDetails === 'string'
-                ? errorDetails
-                : JSON.stringify(errorDetails),
+            error: errorMessage,
           });
           // Continue with other deliveries even if one fails
         }
@@ -724,41 +724,43 @@ export class AgreementService {
             phone: agentUser.user.phone || '',
           };
 
-          this.logger.log(
+          this.logger.info(
             `[SendLinks] [${i + 1}/${deliveries.length}] Sending SMS to ${smsRecipient.phone}...`,
             AgreementService.name,
           );
 
           try {
-            this.logger.log(
+            this.logger.info(
               `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendSmsTemplate`,
               AgreementService.name,
             );
-            const smsRes: SendSmsResponse =
-              await this.smsClient.sendSmsTemplate({
-                recipient: smsRecipient,
-                sender: smsSender,
-                template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
-                data: {
-                  url: buyerAppUrl,
-                  // TODO: Replace with actual brokerage name
-                  brokerageName: 'Long Realty',
-                },
-              });
-            this.logger.log(
+            const smsRes: SendSmsResponse = await withMicroserviceErrorHandling(
+              () =>
+                this.smsClient.sendSmsTemplate({
+                  recipient: smsRecipient,
+                  sender: smsSender,
+                  template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
+                  data: {
+                    url: buyerAppUrl,
+                    // TODO: Replace with actual brokerage name
+                    brokerageName: 'Long Realty',
+                  },
+                }),
+              `Failed to send SMS to ${smsRecipient.phone}`,
+              this.logger,
+              AgreementService.name,
+            );
+            this.logger.info(
               `[SendLinks] [${i + 1}/${deliveries.length}] AFTER await - SMS success. Response status: ${smsRes.status}`,
               AgreementService.name,
             );
           } catch (error) {
-            this.logger.error(
-              `[SendLinks] [${i + 1}/${deliveries.length}] Failed to send SMS to ${smsRecipient.phone}: ${error instanceof Error ? error.message : String(error)}`,
-              error instanceof Error ? error.stack : String(error),
-              AgreementService.name,
-            );
+            const errorMessage =
+              error instanceof Error ? error.message : String(error);
             failures.push({
               partyId: delivery.partyId,
               email: smsRecipient.phone, // Reusing email field for phone in error tracking
-              error: `SMS failed: ${error instanceof Error ? error.message : String(error)}`,
+              error: `SMS failed: ${errorMessage}`,
             });
             // Continue with other deliveries even if one fails
           }
@@ -780,7 +782,7 @@ export class AgreementService {
       throw new BadRequestException(`Failed to send links to: ${failedEmails}`);
     }
 
-    this.logger.log(
+    this.logger.info(
       `[SendLinks] Completed sendLinks successfully for transaction ${transactionId}`,
       AgreementService.name,
     );
@@ -798,7 +800,7 @@ export class AgreementService {
     try {
       const decoded = unhash(hash);
       [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
-      this.logger.log(
+      this.logger.info(
         `[InitiateBuyerSigning] Decoded hash - buyerId: ${buyerId}, transactionId: ${transactionId}`,
         AgreementService.name,
       );
@@ -815,10 +817,12 @@ export class AgreementService {
     const buyerResponse = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(buyerId),
       `Buyer with ID ${buyerId} not found`,
+      this.logger,
+      AgreementService.name,
     );
     const buyer = buyerResponse.user;
 
-    this.logger.log(
+    this.logger.info(
       `[InitiateBuyerSigning] Initiating buyer signing for transaction ${transactionId} by ${buyer.email} (buyerId: ${buyerId})`,
       AgreementService.name,
     );
@@ -828,6 +832,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(transactionId),
         `Transaction with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     const envelopeId = transactionResponse.transaction.envelopeId;
@@ -838,7 +844,7 @@ export class AgreementService {
       );
     }
 
-    this.logger.log(
+    this.logger.info(
       `[InitiateBuyerSigning] Using existing envelope ${envelopeId} for transaction ${transactionId}`,
       AgreementService.name,
     );
@@ -886,7 +892,7 @@ export class AgreementService {
     const agentEmail = user.email;
     const agentName = `${user.firstName} ${user.lastName}`.trim();
 
-    this.logger.log(
+    this.logger.info(
       `[InitiateAgentSigning] Initiating agent signing for transaction ${transactionId} by ${agentEmail}`,
       AgreementService.name,
     );
@@ -896,6 +902,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(transactionId),
         `Transaction with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     // Verify the authenticated agent owns this transaction
@@ -903,6 +911,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetPartiesResponse>(
         () => this.partyClient.findByTransactionId(transactionId),
         `Parties for transaction ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
     const agentParty = partiesResponse.parties.find(
       (p) => p.partyType === PartyType.BUYER_AGENT,
@@ -919,7 +929,7 @@ export class AgreementService {
       );
     }
 
-    this.logger.log(
+    this.logger.info(
       `[InitiateAgentSigning] Using existing envelope ${envelopeId} for transaction ${transactionId}`,
       AgreementService.name,
     );
@@ -945,7 +955,7 @@ export class AgreementService {
   async getAgreementPreview(
     envelopeId: string,
   ): Promise<DocusignEnvelopePreviewResponse> {
-    this.logger.log(
+    this.logger.info(
       `Getting preview for envelopeId: ${envelopeId}`,
       AgreementService.name,
     );
@@ -960,7 +970,7 @@ export class AgreementService {
   }
 
   async getEnvelopeDocument(envelopeId: string): Promise<Buffer> {
-    this.logger.log(
+    this.logger.info(
       `Getting PDF for envelope: ${envelopeId}`,
       AgreementService.name,
     );
@@ -1036,19 +1046,25 @@ export class AgreementService {
     coBuyerRequests: CreatePartyRequest[],
     request: CreateAgreementRequest,
   ): Promise<string> {
-    const response = await this.transactionClient.create({
-      agentId: user.id,
-      parties: [buyerRequest, ...coBuyerRequests],
-      commission: request.commission,
-      commissionBasedOn: request.commissionBasedOn,
-      commissionFee: request.commissionFee,
-      startDate: request.startDate,
-      endDate: request.endDate,
-      state: request.state,
-      data: '',
-      isDraft: request.isDraft,
-      agentToBuyerNotes: request.agentToBuyerNotes,
-    });
+    const response = await withMicroserviceErrorHandling(
+      () =>
+        this.transactionClient.create({
+          agentId: user.id,
+          parties: [buyerRequest, ...coBuyerRequests],
+          commission: request.commission,
+          commissionBasedOn: request.commissionBasedOn,
+          commissionFee: request.commissionFee,
+          startDate: request.startDate,
+          endDate: request.endDate,
+          state: request.state,
+          data: '',
+          isDraft: request.isDraft,
+          agentToBuyerNotes: request.agentToBuyerNotes,
+        }),
+      'Failed to create brokerage transaction',
+      this.logger,
+      AgreementService.name,
+    );
 
     if (!response || !response.id) {
       throw new BadRequestException('Could not create Agreement');
@@ -1058,6 +1074,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(response.id),
         `Transaction with ID ${response.id} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     return transactionResponse.transaction.id;
@@ -1089,6 +1107,8 @@ export class AgreementService {
           agentToBuyerNotes: request.agentToBuyerNotes,
         }),
       `Failed to update draft transaction ${transactionId}`,
+      this.logger,
+      AgreementService.name,
     );
   }
 
@@ -1104,6 +1124,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetPartiesResponse>(
         () => this.partyClient.findByTransactionId(transactionId),
         `Parties for transaction ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     const primaryBuyerParty = partiesResponse.parties.find(
@@ -1193,7 +1215,7 @@ export class AgreementService {
       const agentName = `${user.firstName} ${user.lastName}`.trim();
       const agentEmail = user.email;
 
-      this.logger.log(
+      this.logger.info(
         `[CreateAgreement] Creating DocuSign envelope with Agent: ${agentEmail}, Buyer: ${request.buyer.email}`,
         AgreementService.name,
       );
@@ -1238,12 +1260,12 @@ export class AgreementService {
         signers,
       });
 
-      this.logger.log(
+      this.logger.info(
         `[CreateAgreement] Envelope created: ${envelopeId}`,
         AgreementService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `Updating Transaction with Envelope ID ${envelopeId}`,
         AgreementService.name,
       );
@@ -1253,15 +1275,17 @@ export class AgreementService {
             envelopeId: envelopeId,
           }),
         `Unable to update transaction with transactionId ${transactionId}`,
+        this.logger,
+        AgreementService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[CreateAgreement] Fetching document metadata...`,
         AgreementService.name,
       );
       documents = await this.docusignService.listDocuments(envelopeId);
 
-      this.logger.log(
+      this.logger.info(
         `[CreateAgreement] Created DocuSign envelope ${envelopeId} with ${documents.length} document(s) for transaction ${transactionId}`,
         AgreementService.name,
       );
@@ -1303,32 +1327,43 @@ export class AgreementService {
     }
 
     try {
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Step 1: Fetching document type for transaction ${transactionId}`,
         AgreementService.name,
       );
-      const documentType = await this.documentTypeClient.findByDocumentTypeCode(
-        DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
+      const documentType = await withMicroserviceErrorHandling(
+        () =>
+          this.documentTypeClient.findByDocumentTypeCode(
+            DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
+          ),
+        `Failed to fetch document type for transaction ${transactionId}`,
+        this.logger,
+        AgreementService.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Document type found: ${documentType.documentType.id}`,
         AgreementService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Step 2: Fetching document template`,
         AgreementService.name,
       );
-      const documentTemplate =
-        await this.documentTemplateClient.findByDocumentTypeCode(
-          DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
-        );
-      this.logger.log(
+      const documentTemplate = await withMicroserviceErrorHandling(
+        () =>
+          this.documentTemplateClient.findByDocumentTypeCode(
+            DocumentTypeCode.BUYER_AGENCY_AGREEMENT,
+          ),
+        `Failed to fetch document template for transaction ${transactionId}`,
+        this.logger,
+        AgreementService.name,
+      );
+      this.logger.info(
         `[CreateDocumentAndSigners] Document template found: ${documentTemplate.documentTemplate.id}`,
         AgreementService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Step 3: Creating document record`,
         AgreementService.name,
       );
@@ -1354,13 +1389,15 @@ export class AgreementService {
               createdBy: user.id,
             }),
           `Error creating Document for transaction ID ${transactionId}`,
+          this.logger,
+          AgreementService.name,
         );
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Document created: ${createDocumentResponse.id}`,
         AgreementService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Step 4: Finding buyer agent party`,
         AgreementService.name,
       );
@@ -1373,14 +1410,14 @@ export class AgreementService {
           `Buyer agent not found for transaction ${transactionId}`,
         );
       }
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Buyer agent found: ${buyerAgent.id}`,
         AgreementService.name,
       );
 
       let signerOrder = 1;
 
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Step 5: Creating agent document signer`,
         AgreementService.name,
       );
@@ -1397,13 +1434,15 @@ export class AgreementService {
             createdBy: user.id,
           }),
         `Error creating Document Signer for transaction ID ${transactionId}`,
+        this.logger,
+        AgreementService.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Agent document signer created successfully`,
         AgreementService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Step 6: Creating ${buyers.length} buyer document signer(s)`,
         AgreementService.name,
       );
@@ -1422,10 +1461,12 @@ export class AgreementService {
                 createdBy: user.id,
               }),
             `Error creating Document Signer for transaction ID ${transactionId}`,
+            this.logger,
+            AgreementService.name,
           ),
         ),
       );
-      this.logger.log(
+      this.logger.info(
         `[CreateDocumentAndSigners] Buyer document signers creation complete`,
         AgreementService.name,
       );
@@ -1476,6 +1517,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetPartiesResponse>(
         () => this.partyClient.findByTransactionId(transaction.id),
         `Parties for transaction ${transaction.id} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     // Find buyer, co-buyer, and agent parties
@@ -1507,11 +1550,15 @@ export class AgreementService {
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(buyerParty.userId!),
       `User with ID ${buyerParty.userId} not found`,
+      this.logger,
+      AgreementService.name,
     );
 
     const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(agentParty.userId!),
       `User with ID ${agentParty.userId} not found`,
+      this.logger,
+      AgreementService.name,
     );
 
     // Fetch documents associated with the brokerage transaction documents
@@ -1522,6 +1569,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetDocumentsResponse>(
         () => this.documentClient.findByIds(documentIds),
         `Unable to retrieve documents for brokerage transaction ${transaction.id}`,
+        this.logger,
+        AgreementService.name,
       );
 
     // Get user details for all co-buyers in parallel
@@ -1531,6 +1580,8 @@ export class AgreementService {
           await withMicroserviceErrorHandling<GetUserResponse>(
             () => this.userClient.findOne(coBuyerParty.userId!),
             `User with ID ${coBuyerParty.userId} not found`,
+            this.logger,
+            AgreementService.name,
           );
         return {
           user: coBuyerUserResponse.user,
@@ -1672,7 +1723,7 @@ export class AgreementService {
       }
     }
 
-    this.logger.log(
+    this.logger.info(
       `[BuildAgentTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,
     );
@@ -1711,7 +1762,7 @@ export class AgreementService {
       },
     ]);
 
-    this.logger.log(
+    this.logger.info(
       `[BuildBuyerTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,
     );
@@ -1761,7 +1812,7 @@ export class AgreementService {
       },
     ]);
 
-    this.logger.log(
+    this.logger.info(
       `[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,
     );
@@ -1773,18 +1824,18 @@ export class AgreementService {
     hash: string,
     request: SubmitMortgageQuestionnaireRequest,
   ): Promise<SubmitMortgageQuestionnaireResponse> {
-    this.logger.log(
+    this.logger.info(
       `[SubmitMortgageQuestionnaire] Processing submission for hash: ${hash}`,
       AgreementService.name,
     );
 
     const decoded = unhash(hash);
-    this.logger.log(
+    this.logger.info(
       `[SubmitMortgageQuestionnaire] Decoded hash: "${decoded}" (length: ${decoded.length})`,
     );
     const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
 
-    this.logger.log(
+    this.logger.info(
       `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
       AgreementService.name,
     );
@@ -1792,6 +1843,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(transactionId),
         `Transaction with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
       );
 
     const transaction = transactionResponse.transaction;
@@ -1831,6 +1884,8 @@ export class AgreementService {
       await withMicroserviceErrorHandling<GetPartiesResponse>(
         () => this.partyClient.findByTransactionId(transactionId),
         `Failed to retrieve parties for transaction ${transactionId}`,
+        this.logger,
+        AgreementService.name,
       );
 
     const buyers = partiesResponse.parties.filter(
@@ -1838,7 +1893,7 @@ export class AgreementService {
         p.partyType === PartyType.BUYER || p.partyType === PartyType.COBUYER,
     );
 
-    this.logger.log(
+    this.logger.info(
       `[SubmitMortgageQuestionnaire] Found ${buyers.length} buyers for transaction ${transactionId}`,
       AgreementService.name,
     );
@@ -1850,13 +1905,12 @@ export class AgreementService {
       [buyerId]: phmSurveyData,
     };
 
-    const allBuyersSubmitted =
-      Object.keys(updatedPhmSurvey).length >= buyers.length;
+    const anyBuyerSubmitted = Object.entries(updatedPhmSurvey).length >= 1;
     const isTransactionComplete =
-      allBuyersSubmitted && transaction.status === TransactionStatus.COMPLETED;
+      anyBuyerSubmitted && transaction.status === TransactionStatus.COMPLETED;
 
-    this.logger.log(
-      `[SubmitMortgageQuestionnaire] Buyers submitted: ${Object.keys(updatedPhmSurvey).length}/${buyers.length}, Transaction status: ${transaction.status}, Will send to PHM: ${isTransactionComplete}`,
+    this.logger.info(
+      `[SubmitMortgageQuestionnaire] Buyers submitted: ${Object.entries(updatedPhmSurvey).length}/${buyers.length}, Transaction status: ${transaction.status}, Will send to PHM: ${isTransactionComplete}`,
       AgreementService.name,
     );
 
@@ -1869,40 +1923,36 @@ export class AgreementService {
           phmSurvey: updatedPhmSurvey,
         }),
       `Failed to update transaction ${transactionId}`,
+      this.logger,
+      AgreementService.name,
     );
 
-    if (allBuyersSubmitted) {
-      this.logger.log(
-        `[SubmitMortgageQuestionnaire] All buyers submitted survey for Transaction ${transactionId}`,
+    if (anyBuyerSubmitted) {
+      this.logger.info(
+        `[SubmitMortgageQuestionnaire] Some buyer submitted survey for Transaction ${transactionId}`,
         AgreementService.name,
       );
     }
 
     // Only send to PHM Lambda if transaction is COMPLETE (all buyers have signed and submitted)
     if (isTransactionComplete) {
-      this.logger.log(
+      this.logger.info(
         `[SubmitMortgageQuestionnaire] Transaction is COMPLETE. Sending to PHM Lambda...`,
         AgreementService.name,
       );
-      this.sendToPhmLambda(transaction, buyers, updatedPhmSurvey).catch(
-        (error) => {
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
-          const errorStack = error instanceof Error ? error.stack : undefined;
-          this.logger.error(
-            `[SubmitMortgageQuestionnaire] Failed to send to PHM Lambda: ${errorMessage}`,
-            errorStack,
-          );
-        },
+      await this.phmLambdaClient.sendToPhmLambda(
+        transaction,
+        buyers,
+        updatedPhmSurvey,
       );
     } else {
-      this.logger.log(
+      this.logger.info(
         `[SubmitMortgageQuestionnaire] Transaction not yet COMPLETE. PHM survey data stored but not sent to Lambda.`,
         AgreementService.name,
       );
     }
 
-    this.logger.log(
+    this.logger.info(
       `[SubmitMortgageQuestionnaire] Successfully submitted questionnaire for transaction ${transactionId}`,
       AgreementService.name,
     );
@@ -1910,259 +1960,7 @@ export class AgreementService {
     return {
       message: 'Mortgage questionnaire submitted successfully',
       transactionId,
-      isTransactionComplete: allBuyersSubmitted,
-    };
-  }
-
-  private async sendToPhmLambda(
-    transaction: BrokerageTransaction,
-    buyers: Party[],
-    phmSurveyData: Record<string, any>,
-  ): Promise<void> {
-    try {
-      const { agentEmail, agentUser } = await this.fetchAgentInfo(transaction);
-      const buyerUsers = await this.fetchBuyerProfiles(buyers);
-      const agreements = await this.fetchTransactionAgreements(transaction);
-      const executionDates = await this.fetchRecipientExecutionDates(
-        transaction.envelopeId,
-        buyers,
-      );
-
-      const payloadData = this.buildPhmPayloadData(
-        transaction,
-        { agentEmail, agentUser },
-        buyers,
-        buyerUsers,
-        executionDates,
-        agreements,
-        phmSurveyData,
-      );
-
-      await withMicroserviceErrorHandling(
-        () => this.phmLambdaClient.sendMortgageQuestionnaire(payloadData),
-        `Failed to send PHM survey data to Lambda for transaction ${transaction.id}`,
-      );
-    } catch (error) {
-      this.logger.error(
-        `[SendToPhmLambda] Error preparing PHM payload: ${error}`,
-      );
-      throw error;
-    }
-  }
-
-  private async fetchAgentInfo(transaction: BrokerageTransaction): Promise<{
-    agentEmail: string;
-    agentUser: User;
-  }> {
-    this.logger.log(
-      `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
-    );
-
-    if (!transaction.envelopeId) {
-      throw new Error(
-        `Transaction ${transaction.id} has no envelopeId - cannot fetch agent info`,
-      );
-    }
-
-    let agentEmail = '';
-    let agentUserId = '';
-
-    if (transaction.envelopeId) {
-      this.logger.log(
-        `[SendToPhmLambda] Fetching DocuSign recipients to get agent info from envelope ${transaction.envelopeId}`,
-      );
-      const envelopeStatus = await this.docusignService.getEnvelopeStatus(
-        transaction.envelopeId,
-      );
-      const recipients = envelopeStatus.recipients?.signers || [];
-
-      const agentRecipient = recipients.find((r: any) =>
-        r.clientUserId?.startsWith('agent-'),
-      );
-
-      if (agentRecipient) {
-        agentEmail = agentRecipient.email || '';
-        agentUserId = agentRecipient.clientUserId?.replace('agent-', '') || '';
-        this.logger.log(
-          `[SendToPhmLambda] Found agent email from DocuSign: ${agentEmail}, userId: ${agentUserId}`,
-        );
-      }
-    }
-
-    if (!agentEmail || !agentUserId) {
-      this.logger.log(
-        `[SendToPhmLambda] Agent not found in DocuSign, fetching from parties...`,
-      );
-      const partiesResponse =
-        await withMicroserviceErrorHandling<GetPartiesResponse>(
-          () => this.partyClient.findByTransactionId(transaction.id),
-          `Failed to retrieve parties for transaction ${transaction.id}`,
-        );
-
-      const agentParty = partiesResponse.parties.find(
-        (p) => p.partyType === PartyType.BUYER_AGENT,
-      );
-
-      if (agentParty?.userId) {
-        agentUserId = agentParty.userId;
-        this.logger.log(
-          `[SendToPhmLambda] Found agent party with userId: ${agentUserId}`,
-        );
-      }
-    }
-
-    if (!agentUserId) {
-      this.logger.error(
-        `[SendToPhmLambda] Could not determine agent userId for transaction ${transaction.id}`,
-      );
-      throw new Error('Agent email is required for PHM Lambda submission');
-    }
-
-    const agentUserResponse = await withMicroserviceErrorHandling(
-      () => this.userClient.findOne(agentUserId),
-      `Failed to fetch agent user profile ${agentUserId}`,
-    );
-
-    const agentUser = agentUserResponse.user;
-
-    if (!agentEmail && agentUser.email) {
-      agentEmail = agentUser.email;
-      this.logger.log(
-        `[SendToPhmLambda] Using agent email from user profile: ${agentEmail}`,
-      );
-    }
-
-    return {
-      agentEmail,
-      agentUser,
-    };
-  }
-
-  private async fetchBuyerProfiles(buyers: Party[]): Promise<User[]> {
-    this.logger.log(
-      `[SendToPhmLambda] Fetching buyer user profiles for ${buyers.length} buyers`,
-    );
-
-    return Promise.all(
-      buyers.map(async (buyer) => {
-        if (!buyer.userId) {
-          throw new Error(`Buyer ${buyer.id} has no userId assigned`);
-        }
-        const userResponse = await withMicroserviceErrorHandling(
-          () => this.userClient.findOne(buyer.userId!),
-          `Failed to fetch buyer user profile ${buyer.userId}`,
-        );
-        return userResponse.user;
-      }),
-    );
-  }
-
-  private async fetchTransactionAgreements(
-    transaction: BrokerageTransaction,
-  ): Promise<any[]> {
-    this.logger.log(
-      `[SendToPhmLambda] Fetching transaction agreements for transaction ${transaction.id}`,
-    );
-
-    const transactionWithAgreements =
-      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
-        () => this.transactionClient.findOne(transaction.id),
-        `Failed to fetch transaction agreements ${transaction.id}`,
-      );
-
-    return (
-      transactionWithAgreements.transaction.brokerageTransactionAgreements || []
-    );
-  }
-
-  private async fetchRecipientExecutionDates(
-    envelopeId: string | undefined | null,
-    buyers: Party[],
-  ): Promise<Map<string, string | null>> {
-    const executionDates: Map<string, string | null> = new Map();
-
-    if (!envelopeId) {
-      return executionDates;
-    }
-
-    this.logger.log(
-      `[SendToPhmLambda] Fetching DocuSign recipients for envelope ${envelopeId}`,
-    );
-
-    const envelopeStatus =
-      await this.docusignService.getEnvelopeStatus(envelopeId);
-    const recipients = envelopeStatus.recipients?.signers || [];
-
-    buyers.forEach((buyer) => {
-      if (buyer.userId) {
-        const clientUserId = `buyer-${buyer.userId}`;
-        const recipient = recipients.find(
-          (r: any) => r.clientUserId === clientUserId,
-        );
-        executionDates.set(buyer.userId, recipient?.signedDateTime || null);
-      }
-    });
-
-    return executionDates;
-  }
-
-  private buildPhmPayloadData(
-    transaction: BrokerageTransaction,
-    agentInfo: { agentEmail: string; agentUser: User },
-    buyers: Party[],
-    buyerUsers: User[],
-    executionDates: Map<string, string | null>,
-    agreements: any[],
-    phmSurveyData: Record<string, any>,
-  ): PhmPayloadData {
-    const primaryAgreement = agreements.length > 0 ? agreements[0] : null;
-
-    this.logger.log(
-      `[BuildPhmPayloadData] Agent info - email: "${agentInfo.agentEmail}", firstName: "${agentInfo.agentUser.firstName}", phone: "${agentInfo.agentUser.phone}"`,
-    );
-    this.logger.log(
-      `[BuildPhmPayloadData] Building payload for ${buyers.length} buyer(s) and ${buyerUsers.length} buyer user(s)`,
-    );
-
-    buyers.forEach((buyer, index) => {
-      const buyerUser = buyerUsers[index];
-      this.logger.log(
-        `[BuildPhmPayloadData] Buyer ${index}: party.userId="${buyer.userId}", user.email="${buyerUser?.email}", user.firstName="${buyerUser?.firstName}"`,
-      );
-    });
-
-    return {
-      transactionId: transaction.id,
-      envelopeId: transaction.envelopeId || '',
-      agentId: transaction.buyerAgentId || '',
-      agentEmail: agentInfo.agentEmail,
-      agentFirstName: agentInfo.agentUser.firstName || null,
-      agentLastName: agentInfo.agentUser.lastName || null,
-      agentPhone: agentInfo.agentUser.phone || null,
-      agentCommissionPercentage: null,
-      contractStartDate: primaryAgreement?.startDate || null,
-      contractEndDate: primaryAgreement?.endDate || null,
-      contractSignedDate:
-        primaryAgreement?.signedAt || transaction.contractDate || null,
-      buyers: buyers.map((buyer, index) => {
-        const buyerUser = buyerUsers[index];
-        const buyerSurvey = phmSurveyData[buyer.userId || ''];
-        const buyerUserId = buyer.userId || '';
-        return {
-          buyerId: buyer.id,
-          firstName: buyerUser.firstName || null,
-          lastName: buyerUser.lastName || null,
-          email: buyerUser.email || null,
-          phone: buyerUser.phone || null,
-          address1: buyerUser.profile?.address1 || null,
-          address2: buyerUser.profile?.address2 || null,
-          city: buyerUser.profile?.city || null,
-          state: buyerUser.profile?.state || null,
-          postalCode: buyerUser.profile?.postalCode || null,
-          executionDate: executionDates.get(buyerUserId) || null,
-          phmSurvey: buyerSurvey,
-        };
-      }),
+      isTransactionComplete: anyBuyerSubmitted,
     };
   }
 }

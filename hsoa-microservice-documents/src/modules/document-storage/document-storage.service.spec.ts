@@ -21,7 +21,7 @@ describe('DocumentStorageService', () => {
   let service: DocumentStorageService;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig' | 'getDocuSignConfig'
+    'getEnvironment' | 'getLoggingConfig' | 'getDocuSignConfig'
   >;
   let mockRepository: {
     save: jest.Mock;
@@ -66,7 +66,7 @@ describe('DocumentStorageService', () => {
     // Mock config service
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-document-storage-service',
         logLevel: 'debug',
       }),
@@ -778,7 +778,7 @@ describe('DocumentStorageService', () => {
       const envelopeId = 'envelope-success';
       const fileName = 'success.pdf';
       const buffer = Buffer.from('success content');
-      const loggerSpy = jest.spyOn(service['logger'], 'log');
+      const loggerSpy = jest.spyOn(service['logger'], 'info');
 
       mockStorageProvider.upload.mockResolvedValueOnce({
         bucket: 'test-bucket',

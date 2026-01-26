@@ -17,7 +17,7 @@ export const EmailConfigSchema = z.object({
 /**
  * SendGrid configuration schema
  */
-export const SendGridConfigSchema = z.object({
+export const SendGridConfigSchema = EmailConfigSchema.extend({
   provider: z.literal(EmailProvider.SENDGRID),
   apiKey: z.string().min(1, 'SendGrid API Key is required'),
   senderEmail: z.string().email('SendGrid Sender Email must be a valid email'),

@@ -79,7 +79,15 @@
         "SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID",
         "TWILIO_ACCOUNT_SID",
         "TWILIO_AUTH_TOKEN",
-        "TWILIO_SMS_FROM"
+        "TWILIO_SMS_FROM",
+        "LOGGING_PROVIDER",
+        "APP_NAME",
+        "LOG_LEVEL",
+        "LOKI_HOST",
+        "LOKI_USERNAME",
+        "LOKI_PASSWORD",
+        "NAMESPACE",
+        "ENV"
       ]
     },
     "test": {

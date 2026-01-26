@@ -1004,6 +1004,9 @@ importers:
       '@hsoa/hsoa-api-auth':
         specifier: workspace:*
         version: link:../hsoa-api-auth
+      '@hsoa/hsoa-library-commons':
+        specifier: workspace:*
+        version: link:../hsoa-library-commons
       '@hsoa/hsoa-library-config':
         specifier: workspace:*
         version: link:../hsoa-library-config

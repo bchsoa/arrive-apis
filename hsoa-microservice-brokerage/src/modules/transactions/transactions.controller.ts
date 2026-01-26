@@ -40,7 +40,11 @@ export class TransactionsController implements BrokerageTransactionOperations {
   @Get()
   async findAll(
     @Query('agentUserId') agentUserId?: string,
+    @Query('envelopeId') envelopeId?: string,
   ): Promise<GetBrokerageTransactionsResponse> {
+    if (envelopeId) {
+      return await this.transactionsService.findByEnvelopeId(envelopeId);
+    }
     return await this.transactionsService.findAll(agentUserId);
   }
 

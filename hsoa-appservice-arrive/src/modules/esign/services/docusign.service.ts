@@ -199,15 +199,15 @@ export class DocusignService {
           ? 'https://apps-d.docusign.com'
           : 'https://apps.docusign.com';
 
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] Environment: ${isDemo ? 'demo' : 'production'}`,
           DocusignService.name,
         );
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] Setting frameAncestors: [${options.origin}, ${docusignAppsDomain}]`,
           DocusignService.name,
         );
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] Setting messageOrigins: [${docusignAppsDomain}]`,
           DocusignService.name,
         );
@@ -310,7 +310,7 @@ export class DocusignService {
               (signer.tabs.textTabs?.length || 0) +
               (signer.tabs.numberTabs?.length || 0) +
               (signer.tabs.companyTabs?.length || 0);
-            this.logger.log(
+            this.logger.info(
               `[DocuSign] Adding ${tabCount} pre-filled tab(s) for ${signer.roleName}: ${JSON.stringify(tabs, null, 2)}`,
               DocusignService.name,
             );
@@ -322,7 +322,7 @@ export class DocusignService {
 
       envelopeDefinition.templateRoles = templateRoles;
 
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] Creating draft envelope with ${templateRoles.length} signer(s): ${templateRoles.map((r) => `${r.roleName}: ${r.email}`).join(', ')}`,
         DocusignService.name,
       );
@@ -347,7 +347,7 @@ export class DocusignService {
           null,
           2,
         );
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] DEBUG - Recipients after creation: ${logJson}`,
           DocusignService.name,
         );
@@ -359,13 +359,13 @@ export class DocusignService {
             envelopeResults.envelopeId,
             recipient.recipientId,
           );
-          this.logger.log(
+          this.logger.info(
             `[DocuSign] DEBUG - ${recipient.roleName} (recipientId: ${recipient.recipientId}) textTabs:`,
             DocusignService.name,
           );
           // Log full tab details including position
           for (const tab of recipientTabs.textTabs || []) {
-            this.logger.log(
+            this.logger.info(
               `    ${tab.tabLabel}: value="${tab.value}" locked=${tab.locked} page=${tab.pageNumber} x=${tab.xPosition} y=${tab.yPosition} tabId=${tab.tabId}`,
               DocusignService.name,
             );
@@ -415,7 +415,7 @@ export class DocusignService {
         documentId,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] Existing prefill tabs: ${JSON.stringify(existingTabs.prefillTabs, null, 2)}`,
         DocusignService.name,
       );
@@ -431,7 +431,7 @@ export class DocusignService {
             ...existingTab,
             value: matchingValue.value,
           });
-          this.logger.log(
+          this.logger.info(
             `[DocuSign] Setting prefill tab "${existingTab.tabLabel}" = "${matchingValue.value}"`,
             DocusignService.name,
           );
@@ -451,7 +451,7 @@ export class DocusignService {
           documentId,
           { tabs },
         );
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] Updated ${updatedTextTabs.length} prefill tabs`,
           DocusignService.name,
         );
@@ -623,11 +623,11 @@ export class DocusignService {
         accountId,
         options.envelopeId,
       );
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] Envelope recipients: ${JSON.stringify(recipients.signers, null, 2)}`,
         DocusignService.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] Looking for signer with clientUserId: ${options.signerClientUserId}`,
         DocusignService.name,
       );
@@ -643,7 +643,7 @@ export class DocusignService {
         );
       }
 
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] Found matching recipient: ${matchingRecipient.name} (${matchingRecipient.email}), clientUserId: ${matchingRecipient.clientUserId}`,
         DocusignService.name,
       );
@@ -655,7 +655,7 @@ export class DocusignService {
       );
 
       for (const emptyRecipient of emptyRecipients) {
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] Removing unfilled recipient: ${emptyRecipient.roleName} (recipientId: ${emptyRecipient.recipientId})`,
           DocusignService.name,
         );
@@ -667,7 +667,7 @@ export class DocusignService {
       }
 
       if (envelope.status === 'created') {
-        this.logger.log(
+        this.logger.info(
           '[DocuSign] Updating envelope status to sent...',
           DocusignService.name,
         );
@@ -675,7 +675,7 @@ export class DocusignService {
           await envelopesApi.update(accountId, options.envelopeId, {
             envelope: { status: 'sent' },
           });
-          this.logger.log(
+          this.logger.info(
             '[DocuSign] Envelope status updated to sent',
             DocusignService.name,
           );
@@ -693,13 +693,13 @@ export class DocusignService {
           throw updateError;
         }
       } else {
-        this.logger.log(
+        this.logger.info(
           `[DocuSign] Envelope already in '${envelope.status}' status`,
           DocusignService.name,
         );
       }
 
-      this.logger.log(
+      this.logger.info(
         '[DocuSign] Creating recipient view...',
         DocusignService.name,
       );
@@ -773,7 +773,7 @@ export class DocusignService {
       this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
 
       const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] listDocuments: Fetching for envelope ${envelopeId}`,
         DocusignService.name,
       );
@@ -782,7 +782,7 @@ export class DocusignService {
         envelopeId,
       );
 
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] listDocuments: Raw response: ${JSON.stringify(documentsResponse, null, 2)}`,
         DocusignService.name,
       );
@@ -796,7 +796,7 @@ export class DocusignService {
           pageCount: Array.isArray(doc.pages) ? doc.pages.length : 0,
         }));
 
-      this.logger.log(
+      this.logger.info(
         `[DocuSign] listDocuments: Returning ${docs.length} document(s)`,
         DocusignService.name,
       );

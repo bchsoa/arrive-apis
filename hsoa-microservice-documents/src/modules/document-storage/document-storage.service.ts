@@ -102,7 +102,7 @@ export class DocumentStorageService {
   async getDocument(
     request: DownloadDocusignDocumentRequest,
   ): Promise<DownloadDocusignDocumentResponse> {
-    this.logger.log(
+    this.logger.info(
       `Downloading document from DocuSign - envelopeId: ${request.envelopeId}, documentId: ${request.documentId || 'combined'}`,
       DocumentStorageService.name,
     );
@@ -112,7 +112,7 @@ export class DocumentStorageService {
         request.envelopeId,
       );
 
-      this.logger.log(
+      this.logger.info(
         `Successfully retrieved document from DocuSign - size: ${documentBuffer.length} bytes`,
         DocumentStorageService.name,
       );
@@ -335,7 +335,7 @@ export class DocumentStorageService {
         operation: SignedUrlType.GET,
       });
 
-      this.logger.log(
+      this.logger.info(
         `Successfully uploaded document to S3 - s3Uri: ${s3Uri}, size: ${buffer.length} bytes`,
         DocumentStorageService.name,
       );

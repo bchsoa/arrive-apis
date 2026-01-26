@@ -226,7 +226,7 @@ Loki integration is configured using the `@hsoa/hsoa-library-config` package wit
 
 ```bash
 # Loki Configuration
-LOKI_ENABLED=true
+LOGGING_PROVIDER=loki
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
@@ -234,7 +234,7 @@ APP_NAME=my-app
 LOG_LEVEL=info
 ```
 
-**Note:** All Loki configuration is validated using the `LokiConfigSchema` from `@hsoa/hsoa-library-config`. If `LOKI_ENABLED=false` or the environment variable is not set, Loki integration will be disabled and logs will only go to the console.
+**Note:** All Loki configuration is validated using the `LokiConfigSchema` from `@hsoa/hsoa-library-config`. If `LOGGING_PROVIDER != 'loki'` or the environment variable is not set, Loki integration will be disabled.
 
 #### Manual Loki Transport Setup
 
@@ -262,7 +262,7 @@ LOG_LEVEL=info
 NODE_ENV=production
 
 # Loki Configuration (optional)
-LOKI_ENABLED=true
+LOGGING_PROVIDER=loki
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
@@ -272,9 +272,11 @@ LOG_LEVEL=info
 
 **Configuration Notes:**
 - `APP_NAME` and `LOG_LEVEL` are used by the `LoggingModule` to configure the Winston logger
-- Loki configuration is loaded from `ConfigService.getLokiConfig()` with schema validation
-- If Loki is not configured (`LOKI_ENABLED=false`), the logger will only output to console
-- In production (`NODE_ENV=production`), Loki transport is enabled if configured; otherwise, console transport is used
+- Logging configuration is loaded from `ConfigService.getLoggingConfig()` with schema validation
+- Provider specific configuration (e.g. `LokiConfigSchema`) schemas exist in the `schemas/logging.schema.ts` file
+- In any non production environment (`NODE_ENV != production`), console logging will be enabled in addition to whatever provider is specified with `LOGGING_PROVIDER`
+- If Loki is not configured (`LOGGING_PROVIDER != 'loki'`), the logger will only output to console and/or file (`LOGGING_PROVIDER = 'file'`)
+
 
 ### Custom Winston Configuration
 
@@ -516,7 +518,7 @@ APP_NAME=your-service-name
 NODE_ENV=development
 
 # Loki Configuration (optional for dev)
-LOKI_ENABLED=true
+LOGGING_PROVIDER=loki
 ```
 
 **.env.production:**
@@ -528,7 +530,7 @@ APP_NAME=your-service-name
 NODE_ENV=production
 
 # Loki Configuration (required for production)
-LOKI_ENABLED=true
+LOGGING_PROVIDER=loki
 LOKI_HOST=http://loki:3100
 LOKI_USERNAME=your-username
 LOKI_PASSWORD=your-password
@@ -542,7 +544,7 @@ LOG_LEVEL=error
 APP_NAME=your-service-name
 NODE_ENV=test
 
-LOKI_ENABLED=false
+LOGGING_PROVIDER=console
 ```
 
 #### 6. Feature Module Integration

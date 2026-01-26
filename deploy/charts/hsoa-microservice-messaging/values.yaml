@@ -92,7 +92,7 @@ configMapValues:
   # No database configuration needed - messaging uses SendGrid/Twilio APIs only
   # SENDGRID_* and TWILIO_* credentials are provided via External Secrets
   # Loki logging configuration (centralized logging)
-  LOKI_ENABLED: "true"
+  LOGGING_PROVIDER: "loki"
   LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
   LOKI_USERNAME: "arrive"
   APP_NAME: "microservice-messaging"

@@ -10,7 +10,12 @@ import {
   GetUserResponse,
   CommunicationConsentClient,
 } from '@hsoa/hsoa-api-auth';
-import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
+import {
+  AgentClient,
+  AgentCommunicationPreference,
+  GetAgentResponse,
+}
+from '@hsoa/hsoa-api-brokerage';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
@@ -18,7 +23,7 @@ describe('ProfileService', () => {
   let service: ProfileService;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig'
+    'getEnvironment' | 'getLoggingConfig'
   >;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockAgentClient: jest.Mocked<AgentClient>;
@@ -31,7 +36,7 @@ describe('ProfileService', () => {
     // Mock config service
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-profile-service',
         logLevel: 'debug',
       }),
@@ -99,6 +104,8 @@ describe('ProfileService', () => {
         licenseNumber: 'LIC-12345',
         licenseState: 'KS',
         commissionPercentage: 3.0,
+        communicationPreference: AgentCommunicationPreference.BUYER,
+        flatFeeCommission: 250,
       };
 
       // findBySub correctly finds the user
@@ -132,6 +139,10 @@ describe('ProfileService', () => {
       expect(result?.agentId).toBe('agent-id-123');
       expect(result?.licenseNumber).toBe('LIC-12345');
       expect(result?.commissionPercentage).toBe(3.0);
+      expect(result?.communicationPreference).toBe(
+        AgentCommunicationPreference.BUYER,
+      );
+      expect(result?.flatFeeCommission).toBe(250);
     });
 
     it('should return user data even when agent lookup uses wrong ID', async () => {
@@ -173,7 +184,9 @@ describe('ProfileService', () => {
     });
 
     it('should throw NotFoundException when user not found', async () => {
-      mockUserClient.findBySub.mockRejectedValue(new Error('Not found'));
+      mockUserClient.findBySub.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
       await expect(service.getProfile(COGNITO_SUB)).rejects.toThrow(
         NotFoundException,
@@ -217,12 +230,18 @@ describe('ProfileService', () => {
         lastName: 'Doe',
         phone: '+15035551234',
         email: 'agent@example.com',
+        commissionPercentage: 2.25,
+        communicationPreference: AgentCommunicationPreference.AGENT,
+        flatFeeCommission: 375,
       });
 
       // Assert: Agent should be created with INTERNAL user ID
       expect(mockAgentClient.createOrUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: INTERNAL_USER_ID, // NOT COGNITO_SUB
+          commissionPercentage: 2.25,
+          communicationPreference: AgentCommunicationPreference.AGENT,
+          flatFeeCommission: 375,
         }),
       );
       expect(result.agentId).toBe('new-agent-id');

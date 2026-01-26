@@ -115,12 +115,12 @@ export class AgreementController {
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })
   async sendLink(@Body() request: SendLinkRequest): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `[SendLink Controller] Received send-link request: ${JSON.stringify(request)}`,
       AgreementController.name,
     );
     await this.agreementsService.sendLink(request.id);
-    this.logger.log(
+    this.logger.info(
       `[SendLink Controller] Send-link completed successfully`,
       AgreementController.name,
     );
@@ -149,12 +149,12 @@ export class AgreementController {
     @Param('transactionId') transactionId: string,
     @Body() request: SendLinksRequest,
   ): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `[SendLinks Controller] Received send-links request for transaction ${transactionId}: ${JSON.stringify(request)}`,
       AgreementController.name,
     );
     await this.agreementsService.sendLinks(transactionId, request.deliveries);
-    this.logger.log(
+    this.logger.info(
       `[SendLinks Controller] Send-links completed successfully for transaction ${transactionId}`,
       AgreementController.name,
     );
@@ -266,10 +266,10 @@ export class AgreementController {
     @Body() request: InitiateESignRequest,
     @Headers('origin') origin?: string,
   ): Promise<DocusignSessionResponse> {
-    this.logger.log(
+    this.logger.info(
       `[DocuSign] Received origin header: ${origin}`,
       // eslint-disable-next-line prettier/prettier
-      AgreementController.name
+      AgreementController.name,
     );
     return this.agreementsService.initiateAgentSigning(
       agreementId,

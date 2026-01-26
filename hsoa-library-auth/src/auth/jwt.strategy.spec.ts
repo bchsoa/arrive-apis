@@ -10,7 +10,7 @@ describe('JwtStrategy', () => {
 
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig' | 'getCognito'
+    'getEnvironment' | 'getLoggingConfig' | 'getCognito'
   >;
 
   const mockCognitoConfig = {
@@ -42,7 +42,7 @@ describe('JwtStrategy', () => {
     // Mock config service
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-jwt-strategy',
         logLevel: 'debug',
       }),

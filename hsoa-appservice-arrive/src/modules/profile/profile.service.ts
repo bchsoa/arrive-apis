@@ -1,16 +1,17 @@
-import { Injectable, HttpException, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import {
-  handleMicroserviceError,
-  withMicroserviceErrorHandling,
-} from '@hsoa/hsoa-library-commons';
+import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 import {
   UserClient,
   GetUserResponse,
   User,
   CommunicationConsentClient,
 } from '@hsoa/hsoa-api-auth';
-import { AgentClient, CreateAgentRequest } from '@hsoa/hsoa-api-brokerage';
+import {
+  AgentClient,
+  CreateAgentRequest,
+  GetAgentResponse,
+} from '@hsoa/hsoa-api-brokerage';
 import { CompleteProfileRequest } from './dto/complete-profile.request';
 import { CompleteProfileResponse } from './dto/complete-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
@@ -25,38 +26,56 @@ export class ProfileService {
   ) {}
 
   async getProfile(userId: string): Promise<GetProfileResponse | null> {
+    // Fetch user - will throw NotFoundException if not found (404)
+    const userResponse = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findBySub(userId),
+      `Failed to retrieve user profile for ${userId}`,
+      this.logger,
+      ProfileService.name,
+    );
+
+    const user = userResponse.user;
+
+    // Use internal user ID (not Cognito sub) to find agent
+    // Agent may not exist yet (profile incomplete), so handle 404 gracefully
+    let agent: GetAgentResponse | null;
     try {
-      const userResponse = await this.userClient.findBySub(userId);
-
-      if (!userResponse || !userResponse.user) {
-        throw new NotFoundException('Profile not found');
+      agent = await withMicroserviceErrorHandling<GetAgentResponse | null>(
+        () => this.agentClient.findByUserId(user.id),
+        `Failed to retrieve agent profile for user ${user.id}`,
+        this.logger,
+        ProfileService.name,
+      );
+    } catch (error: unknown) {
+      // If agent doesn't exist (404), that's OK - profile is just incomplete
+      if (error instanceof NotFoundException) {
+        agent = null;
+      } else {
+        // Other errors (500, 400, etc.) should bubble up
+        throw error;
       }
-
-      const user = userResponse.user;
-      // Use internal user ID (not Cognito sub) to find agent
-      const agent = await this.agentClient.findByUserId(user.id);
-
-      return {
-        userId: user.sub || userId,
-        firstName: user.firstName ?? '',
-        lastName: user.lastName ?? '',
-        email: user.email,
-        phone: user.phone ?? '',
-        address1: user.profile?.address1,
-        address2: user.profile?.address2,
-        city: user.profile?.city,
-        state: user.profile?.state,
-        postalCode: user.profile?.postalCode,
-        agentId: agent?.id,
-        companyId: agent?.companyId,
-        licenseNumber: agent?.licenseNumber,
-        licenseState: agent?.licenseState,
-        commissionPercentage: agent?.commissionPercentage,
-        profileCompleted: !!agent,
-      };
-    } catch {
-      throw new NotFoundException('Profile not found');
     }
+
+    return {
+      userId: user.sub || userId,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
+      email: user.email,
+      phone: user.phone ?? '',
+      address1: user.profile?.address1,
+      address2: user.profile?.address2,
+      city: user.profile?.city,
+      state: user.profile?.state,
+      postalCode: user.profile?.postalCode,
+      agentId: agent?.id,
+      companyId: agent?.companyId,
+      licenseNumber: agent?.licenseNumber,
+      licenseState: agent?.licenseState,
+      commissionPercentage: agent?.commissionPercentage,
+      communicationPreference: agent?.communicationPreference,
+      flatFeeCommission: agent?.flatFeeCommission,
+      profileCompleted: !!agent,
+    };
   }
 
   async completeUserProfile(
@@ -64,7 +83,10 @@ export class ProfileService {
   ): Promise<CompleteProfileResponse> {
     const existingUser = await this.findAndValidateUser(request.userId);
     await this.updateUserInformation(existingUser.user, request);
-    const agentId = await this.createOrUpdateAgentProfile(existingUser.user.id);
+    const agentId = await this.createOrUpdateAgentProfile(
+      existingUser.user.id,
+      request,
+    );
 
     return {
       userId: request.userId,
@@ -74,28 +96,12 @@ export class ProfileService {
   }
 
   private async findAndValidateUser(userId: string): Promise<GetUserResponse> {
-    let user: GetUserResponse;
-
-    try {
-      user = await this.userClient.findBySub(userId);
-    } catch (error: unknown) {
-      handleMicroserviceError(error, {
-        operation: 'User lookup',
-        resourceId: userId,
-        userMessage: 'Failed to retrieve user information',
-        logger: this.logger,
-        logContext: ProfileService.name,
-        handleNotFound: () => {
-          this.logger.warn(
-            `User not found with sub: ${userId}`,
-            ProfileService.name,
-          );
-          throw new NotFoundException(
-            'User not found. Please ensure you have completed authentication.',
-          );
-        },
-      });
-    }
+    const user = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findBySub(userId),
+      `Failed to retrieve user information for ${userId}`,
+      this.logger,
+      ProfileService.name,
+    );
 
     if (!user?.user) {
       throw new NotFoundException('User data is incomplete');
@@ -112,59 +118,37 @@ export class ProfileService {
     user.lastName = request.lastName;
     user.phone = request.phone;
 
-    try {
-      await this.userClient.update(user.id, user);
-    } catch (error: unknown) {
-      handleMicroserviceError(error, {
-        operation: 'User update',
-        resourceId: user.id,
-        userMessage: 'Failed to update user information. Please try again.',
-        logger: this.logger,
-        logContext: ProfileService.name,
-      });
-    }
+    await withMicroserviceErrorHandling(
+      () => this.userClient.update(user.id, user),
+      `Failed to update user information for ${user.id}`,
+      this.logger,
+      ProfileService.name,
+    );
   }
 
-  private async createOrUpdateAgentProfile(userId: string): Promise<string> {
+  private async createOrUpdateAgentProfile(
+    userId: string,
+    request: CompleteProfileRequest,
+  ): Promise<string> {
     const agentRequest: CreateAgentRequest = {
       userId,
       createdBy: 'system-jit',
+      companyId: request.companyId,
+      licenseNumber: request.licenseNumber,
+      licenseState: request.licenseState,
+      commissionPercentage: request.commissionPercentage,
+      communicationPreference: request.communicationPreference,
+      flatFeeCommission: request.flatFeeCommission,
     };
 
-    try {
-      const agentResponse = await this.agentClient.createOrUpdate(agentRequest);
-      return agentResponse.id;
-    } catch (error: unknown) {
-      handleMicroserviceError(error, {
-        operation: 'Agent creation',
-        resourceId: userId,
-        userMessage: 'Failed to complete agent profile',
-        logger: this.logger,
-        logContext: ProfileService.name,
-        handleBadRequest: () => {
-          const errorMessage =
-            error &&
-            typeof error === 'object' &&
-            'response' in error &&
-            error.response &&
-            typeof error.response === 'object' &&
-            'data' in error.response &&
-            error.response.data &&
-            typeof error.response.data === 'object' &&
-            'message' in error.response.data
-              ? String(error.response.data.message)
-              : 'Invalid profile data';
-          this.logger.warn(
-            `Invalid agent data for user ${userId}: ${errorMessage}`,
-            ProfileService.name,
-          );
-          throw new HttpException(
-            `Profile validation failed: ${errorMessage}`,
-            400,
-          );
-        },
-      });
-    }
+    const agentResponse = await withMicroserviceErrorHandling(
+      () => this.agentClient.createOrUpdate(agentRequest),
+      `Failed to create or update agent profile for user ${userId}`,
+      this.logger,
+      ProfileService.name,
+    );
+
+    return agentResponse.id;
   }
 
   async updateTcpaConsent(

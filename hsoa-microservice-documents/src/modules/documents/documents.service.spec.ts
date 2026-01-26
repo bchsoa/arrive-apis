@@ -33,7 +33,7 @@ describe('DocumentsService', () => {
   let service: DocumentsService;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig' | 'getDocuSignConfig'
+    'getEnvironment' | 'getLoggingConfig' | 'getDocuSignConfig'
   >;
   let mockDocumentRepository: any;
   let mockDocumentTypeService: any;
@@ -82,7 +82,7 @@ describe('DocumentsService', () => {
 
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-microservice-documents',
         logLevel: 'debug',
       }),

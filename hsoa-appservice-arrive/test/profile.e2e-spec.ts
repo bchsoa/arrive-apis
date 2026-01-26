@@ -21,7 +21,7 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
   let mockAgentClient: jest.Mocked<AgentClient>;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig'
+    'getEnvironment' | 'getLoggingConfig'
   >;
 
   // These represent two different identifiers for the same user
@@ -32,7 +32,7 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
     // Mock config service
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-profile-service',
         logLevel: 'debug',
       }),
