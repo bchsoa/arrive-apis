@@ -172,7 +172,9 @@ describe('ProfileService', () => {
     });
 
     it('should throw NotFoundException when user not found', async () => {
-      mockUserClient.findBySub.mockRejectedValue(new Error('Not found'));
+      mockUserClient.findBySub.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
 
       await expect(service.getProfile(COGNITO_SUB)).rejects.toThrow(
         NotFoundException,

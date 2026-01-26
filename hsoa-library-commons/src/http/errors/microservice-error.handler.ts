@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AxiosError } from 'axios';
+import { MicroserviceErrorResponse } from './microservice-error.model';
 
 /**
  * Logger interface for microservice error handling
@@ -236,25 +237,163 @@ function isAxiosError(error: any): error is AxiosError {
 }
 
 /**
- * Wraps an async microservice call with automatic error handling
+ * Wraps an async microservice call with automatic error handling and error chaining
+ *
+ * This function provides enhanced error handling for microservice calls:
+ * - Preserves error chains from nested microservice calls
+ * - Logs detailed error information including validation errors
+ * - Extracts and surfaces root cause errors
+ * - Maintains backward compatibility with existing code
  *
  * @param fn - Async function that calls a microservice
- * @param errorMessage - Optional custom error message
+ * @param errorMessage - Context message describing the operation (e.g., "Failed to create user")
+ * @param logger - Optional logger for detailed error logging
+ * @param logContext - Optional context name for logging (e.g., service name)
  * @returns The result of the function call
  *
  * @example
+ * // Basic usage (backward compatible)
  * const transaction = await withMicroserviceErrorHandling(
  *   () => this.transactionClient.findOne(id),
  *   `Transaction ${id} not found`
+ * );
+ *
+ * @example
+ * // Enhanced usage with logging
+ * const user = await withMicroserviceErrorHandling(
+ *   () => this.userClient.create(request),
+ *   'Failed to create user for party',
+ *   this.logger,
+ *   'TransactionService'
  * );
  */
 export async function withMicroserviceErrorHandling<T>(
   fn: () => Promise<T>,
   errorMessage?: string,
+  logger?: MicroserviceErrorLogger,
+  logContext?: string,
 ): Promise<T> {
   try {
     return await fn();
-  } catch (error) {
+  } catch (error: unknown) {
+    // Check if this is an Axios error with a microservice error response
+    if (isAxiosError(error) && error.response?.data) {
+      const downstreamError = error.response.data as MicroserviceErrorResponse;
+
+      // Normalize status code - use downstreamError.statusCode if available, otherwise fall back to response.status
+      // This handles both MicroserviceErrorResponse objects and simple error objects (e.g., from mocks)
+      const statusCode =
+        downstreamError.statusCode ?? error.response.status ?? 500;
+
+      // Log the full error chain if logger is provided
+      if (logger && downstreamError) {
+        const rootCause = getRootCause(downstreamError);
+
+        // Log error details in a structured, readable format
+        logger.error(
+          `${errorMessage || 'Microservice error'} | Context: ${logContext || 'unknown'} | Service: ${downstreamError.service || 'unknown'} | Status: ${statusCode} | Root Cause: ${rootCause}`,
+        );
+
+        // Log full error chain as structured data
+        if (downstreamError.service || downstreamError.requestId) {
+          const errorChainDetails: string[] = [];
+          if (downstreamError.service)
+            errorChainDetails.push(`  Service: ${downstreamError.service}`);
+          if (downstreamError.path)
+            errorChainDetails.push(`  Path: ${downstreamError.path}`);
+          if (downstreamError.requestId)
+            errorChainDetails.push(
+              `  Request ID: ${downstreamError.requestId}`,
+            );
+          if (downstreamError.timestamp)
+            errorChainDetails.push(`  Timestamp: ${downstreamError.timestamp}`);
+
+          if (errorChainDetails.length > 0) {
+            logger.error('Error Details:\n' + errorChainDetails.join('\n'));
+          }
+        }
+
+        // Log validation errors in a readable format
+        if (downstreamError.validationErrors?.length) {
+          logger.error('Validation Errors:');
+          downstreamError.validationErrors.forEach((ve) => {
+            const constraints = Object.values(ve.constraints).join(', ');
+            logger.error(`  - ${ve.property}: ${constraints}`);
+          });
+        }
+
+        // Log error chain if there are nested errors
+        if (downstreamError.cause) {
+          logger.error(
+            `Caused by: ${downstreamError.cause.error || 'Error'} (${downstreamError.cause.statusCode}) from ${downstreamError.cause.service || 'unknown service'}: ${downstreamError.cause.message}`,
+          );
+        }
+      }
+
+      // Build enriched error message
+      let enrichedMessage = errorMessage || 'Microservice error';
+
+      // Add validation details to message if present
+      if (downstreamError.validationErrors?.length) {
+        const validationMessages = downstreamError.validationErrors
+          .map((v) => {
+            const constraint = Object.values(v.constraints)[0];
+            return `${v.property}: ${constraint}`;
+          })
+          .join('; ');
+        enrichedMessage = `${enrichedMessage} - Validation failed: ${validationMessages}`;
+      } else {
+        // Add root cause to message
+        const rootCause = getRootCause(downstreamError);
+        enrichedMessage = `${enrichedMessage}: ${rootCause}`;
+      }
+
+      // Build response object with full context
+      const responseObject = {
+        message: enrichedMessage,
+        statusCode: statusCode,
+        service: downstreamError.service,
+        originalError: downstreamError.originalError || downstreamError.message,
+        validationErrors: downstreamError.validationErrors,
+        cause: downstreamError.cause,
+        requestId: downstreamError.requestId,
+      };
+
+      // Throw the appropriate exception type based on the downstream status code
+      switch (statusCode) {
+        case 400:
+          throw new BadRequestException(responseObject);
+        case 401:
+          throw new UnauthorizedException(responseObject);
+        case 403:
+          throw new ForbiddenException(responseObject);
+        case 404:
+          throw new NotFoundException(responseObject);
+        case 409:
+          throw new ConflictException(responseObject);
+        case 500:
+        case 502:
+        case 503:
+        case 504:
+          // Convert server errors to 503 Service Unavailable for better client handling
+          throw new HttpException(responseObject, 503);
+        default:
+          throw new HttpException(responseObject, statusCode);
+      }
+    }
+
+    // Fall back to standard error handling
     handleMicroserviceError(error, errorMessage);
   }
+}
+
+/**
+ * Extracts the root cause message from a potentially nested error chain
+ */
+function getRootCause(error: MicroserviceErrorResponse): string {
+  let current = error;
+  while (current.cause) {
+    current = current.cause;
+  }
+  return current.originalError || current.message;
 }

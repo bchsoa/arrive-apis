@@ -12,6 +12,7 @@ import {
   TransactionStatus,
   TransactionAgreementStatus,
 } from '@hsoa/hsoa-api-brokerage';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 
 describe('TransactionsService', () => {
   let service: TransactionsService;
@@ -84,6 +85,15 @@ describe('TransactionsService', () => {
           provide: DataSource,
           useValue: {
             transaction: jest.fn(),
+          },
+        },
+        {
+          provide: LoggerService,
+          useValue: {
+            log: jest.fn(),
+            error: jest.fn(),
+            warn: jest.fn(),
+            debug: jest.fn(),
           },
         },
       ],

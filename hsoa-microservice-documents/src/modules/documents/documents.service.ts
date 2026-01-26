@@ -5,7 +5,6 @@ import {
   BaseRepository,
   getErrorMessage,
   withMicroserviceErrorHandling,
-  handleMicroserviceError,
 } from '@hsoa/hsoa-library-commons';
 import {
   CreateDocumentRequest,
@@ -154,26 +153,23 @@ export class DocumentsService {
 
     // External service call - happens after transaction completes
     if (saved.businessType === BusinessType.BROKERAGE) {
-      try {
-        await this.transactionDocumentClient.create({
-          transactionId: saved.businessTransactionId,
-          documentId: saved.id,
-          documentName: saved.documentName,
-          documentTypeId: saved.documentType.id,
-        });
-        this.logger.log(
-          `Created BrokerageTransactionDocument for document ${saved.id}`,
-          DocumentsService.name,
-        );
-      } catch (error: unknown) {
-        handleMicroserviceError(error, {
-          operation: 'BrokerageTransactionDocument creation',
-          resourceId: saved.id,
-          userMessage: `Failed to create transaction document linkage for document ${saved.id}`,
-          logger: this.logger,
-          logContext: DocumentsService.name,
-        });
-      }
+      await withMicroserviceErrorHandling(
+        () =>
+          this.transactionDocumentClient.create({
+            transactionId: saved.businessTransactionId,
+            documentId: saved.id,
+            documentName: saved.documentName,
+            documentTypeId: saved.documentType.id,
+          }),
+        `Failed to create transaction document linkage for document ${saved.id}`,
+        this.logger,
+        DocumentsService.name,
+      );
+
+      this.logger.log(
+        `Created BrokerageTransactionDocument for document ${saved.id}`,
+        DocumentsService.name,
+      );
     }
 
     return { id: saved.id };
@@ -295,6 +291,8 @@ export class DocumentsService {
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(document.businessTransactionId),
         `Brokerage Transaction with ID ${document.businessTransactionId} not found`,
+        this.logger,
+        DocumentsService.name,
       );
 
     // Step 3: Check if transaction is already closed
@@ -318,6 +316,8 @@ export class DocumentsService {
             status: TransactionStatus.COMPLETED,
           }),
         `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction ${transaction.transaction.id}`,
+        this.logger,
+        DocumentsService.name,
       );
       this.logger.log(
         '[DOCUMENTS_SERVICE] - Updated Brokerage Transaction status to COMPLETED',
@@ -361,6 +361,8 @@ export class DocumentsService {
               status: transaction.transaction.status, // Revert to original status
             }),
           `[DOCUMENTS_SERVICE] - Failed to revert brokerage transaction ${transaction.transaction.id}`,
+          this.logger,
+          DocumentsService.name,
         );
         this.logger.log(
           '[DOCUMENTS_SERVICE] - Reverted brokerage transaction status',
@@ -500,8 +502,12 @@ export class DocumentsService {
     );
 
     const buyerAgentUsers: Array<GetUserResponse> = [];
-    const partiesResponse =
-      await this.partyClient.findByTransactionId(transactionId);
+    const partiesResponse = await withMicroserviceErrorHandling(
+      () => this.partyClient.findByTransactionId(transactionId),
+      `Failed to retrieve parties for transaction ${transactionId}`,
+      this.logger,
+      DocumentsService.name,
+    );
     const buyerAgentParties = partiesResponse.parties.filter(
       (p) => p.partyType === PartyType.BUYER_AGENT,
     );
@@ -531,6 +537,8 @@ export class DocumentsService {
       await withMicroserviceErrorHandling<GetUserResponse>(
         () => this.userClient.findOne(primaryBuyerParty.userId!),
         `[DOCUMENTS_SERVICE] - User with ID ${primaryBuyerParty.userId} not found`,
+        this.logger,
+        DocumentsService.name,
       );
 
     for (const buyerAgentParty of buyerAgentParties) {
@@ -539,6 +547,8 @@ export class DocumentsService {
         await withMicroserviceErrorHandling<GetUserResponse>(
           () => this.userClient.findOne(buyerAgentUserId!),
           `[DOCUMENTS_SERVICE] - User with ID ${buyerAgentUserId} not found`,
+          this.logger,
+          DocumentsService.name,
         ),
       );
     }
@@ -569,16 +579,21 @@ export class DocumentsService {
         };
 
         try {
-          const res: SendEmailResponse =
-            await this.emailClient.sendEmailTemplate({
-              recipient: recipientBuyerAgent,
-              template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
-              data: {
-                url: this.configService.getAppUrl('agent'),
-                buyerFirstName: primaryBuyerUser.user.firstName ?? '',
-                buyerLastName: primaryBuyerUser.user.lastName ?? '',
-              },
-            });
+          const res: SendEmailResponse = await withMicroserviceErrorHandling(
+            () =>
+              this.emailClient.sendEmailTemplate({
+                recipient: recipientBuyerAgent,
+                template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
+                data: {
+                  url: this.configService.getAppUrl('agent'),
+                  buyerFirstName: primaryBuyerUser.user.firstName ?? '',
+                  buyerLastName: primaryBuyerUser.user.lastName ?? '',
+                },
+              }),
+            `Failed to send email to buyer agent ${recipientBuyerAgent.emailAddress}`,
+            this.logger,
+            DocumentsService.name,
+          );
           this.logger.log(
             `[DOCUMENTS_SERVICE] -  sent successfully to buyer agent! Response: ${JSON.stringify(res)}`,
             DocumentsService.name,
@@ -602,6 +617,8 @@ export class DocumentsService {
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
       () => this.userClient.findOne(buyerUserId!),
       `[DOCUMENTS_SERVICE] - User with ID ${buyerUserId} not found`,
+      this.logger,
+      DocumentsService.name,
     );
 
     const recipientBuyer: EmailRecipientModel = {
@@ -617,9 +634,10 @@ export class DocumentsService {
         lastName: primaryBuyerAgent.user.lastName || '',
         emailAddress: primaryBuyerAgent.user.email,
       };
-      try {
-        const res: SendEmailResponse = await this.emailClient.sendEmailTemplate(
-          {
+
+      const res: SendEmailResponse = await withMicroserviceErrorHandling(
+        () =>
+          this.emailClient.sendEmailTemplate({
             recipient: recipientBuyer,
             sender: recipientBuyerAgent,
             template: EmailTemplate.BAA_COMPLETED_BUYER_EMAIL,
@@ -631,19 +649,15 @@ export class DocumentsService {
               // TODO: Replace with actual brokerage name
               brokerageName: 'Long Realty',
             },
-          },
-        );
-        this.logger.log(
-          `[DOCUMENTS_SERVICE] -  sent to ${recipientBuyer.emailAddress} successfully! Response: ${JSON.stringify(res)}`,
-          DocumentsService.name,
-        );
-      } catch (error) {
-        this.logger.error(
-          `[DOCUMENTS_SERVICE] -  Failed to send email to ${recipientBuyer.emailAddress} : ${error instanceof Error ? error.message : String(error)}`,
-          error instanceof Error ? error.stack : String(error),
-          DocumentsService.name,
-        );
-      }
+          }),
+        `Failed to send email to ${recipientBuyer.emailAddress}`,
+        this.logger,
+        DocumentsService.name,
+      );
+      this.logger.log(
+        `[DOCUMENTS_SERVICE] -  sent to ${recipientBuyer.emailAddress} successfully! Response: ${JSON.stringify(res)}`,
+        DocumentsService.name,
+      );
     }
   }
 }

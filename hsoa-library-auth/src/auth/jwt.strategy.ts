@@ -4,7 +4,8 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { passportJwtSecret } from 'jwks-rsa';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { UserClient, User } from '@hsoa/hsoa-api-auth';
+import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
+import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 
 /**
  * Cognito ID Token payload structure.
@@ -79,11 +80,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         `Calling findOrProvisionBySub: sub=${payload.sub}, email=${payload.email}`,
         JwtStrategy.name,
       );
-      const userResponse = await this.userClient.findOrProvisionBySub(
-        payload.sub,
-        payload.email,
-        'cognito',
+
+      const userResponse = await withMicroserviceErrorHandling<GetUserResponse>(
+        () =>
+          this.userClient.findOrProvisionBySub(
+            payload.sub,
+            payload.email,
+            'cognito',
+          ),
+        `Failed to find or provision with sub ${payload.sub} and email ${payload.email}`,
+        this.logger,
+        JwtStrategy.name,
       );
+
       this.logger.log(
         `findOrProvisionBySub succeeded: userId=${userResponse.user?.id}`,
         JwtStrategy.name,

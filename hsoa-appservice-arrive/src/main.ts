@@ -5,6 +5,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { VersionService } from '@hsoa/hsoa-library-health';
+import { GlobalExceptionFilter } from '@hsoa/hsoa-library-commons';
 import helmet from 'helmet';
 import { extractOrigin } from './utils/extract-origin';
 
@@ -14,6 +15,14 @@ async function bootstrap() {
   });
   const configService = app.get(ConfigService);
   const logger = app.get(LoggerService);
+
+  // Register global exception filter for standardized error responses
+  app.useGlobalFilters(
+    new GlobalExceptionFilter({
+      serviceName: 'hsoa-appservice-arrive',
+      logger,
+    }),
+  );
 
   // Security headers - safe configuration for API
   app.use(
