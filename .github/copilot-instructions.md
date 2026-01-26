@@ -33,7 +33,8 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Use explicit mapping between entities and DTOs (avoid returning entities directly from controllers).
 - Injection pattern: TypeORM repositories are injected with `@InjectRepository(Entity)` in services.
 - **Type safety**: Avoid using `:any` type annotations. Use proper types, interfaces, or `unknown` with type guards when the type is truly dynamic.
- - **Operations interfaces**: Place operation contracts in `hsoa-api-*` and implement them in both HTTP clients and server services/controllers to prevent drift.
+ - **Operations interfaces**: Place operation contracts in `hsoa-api-*` and implement them in **both HTTP clients and server services AND controllers** to prevent drift. All three components (client, service, controller) should implement the same operations interface.
+ - **UUID generation in application layer**: Do NOT use database defaults like `gen_random_uuid()` for ID columns. IDs are generated in the application via `BaseEntity`'s `@BeforeInsert()` hook using `uuidv7()`. Migration ID columns should be `uuid NOT NULL` with `isPrimary: true` but no `default` property.
  - **Create endpoints return IDs**: POST/create responses should return the created resource ID (not the full entity/DTO) and apply `LocationHeaderInterceptor` to populate the `Location` header.
  - **Swagger decorations**: Add `@ApiProperty` decorations to DTOs in API packages to keep documentation consistent.
  - **REST routes use plurals**: Prefer plural resource names in routes (e.g., `/users/:userId` rather than `/user/:userId`).
@@ -88,6 +89,21 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
      }
    }
    ```
+ - Controller implements operations (delegates to service):
+   ```ts
+   @Controller('/api/v1/features')
+   export class FeaturesController implements FeatureOperations {
+     constructor(private readonly service: FeaturesService) {}
+     
+     @Post()
+     @HttpCode(201)
+     @UseInterceptors(new LocationHeaderInterceptor('/api/v1/features'))
+     async create(@Body() req: CreateFeatureRequest): Promise<CreateFeatureResponse> {
+       return this.service.create(req);
+     }
+     // ... other methods matching the interface
+   }
+   ```
  - Location header on POST:
    ```ts
    @Post()
@@ -121,6 +137,7 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Run `npm run lint` and `npm test` in the affected package locally; include test changes if logic changed.
 - Update service `package.json` scripts only when necessary and explain why in PR description.
  - Define/update the operations interface in `hsoa-api-*` and ensure both client and service implement it.
+ - **CRITICAL**: Controllers must also implement the operations interface to ensure type safety and prevent drift between API contract and implementation.
  - Confirm create endpoints return only IDs and apply `LocationHeaderInterceptor` on POST routes.
  - Add/verify Swagger `@ApiProperty` decorations on DTOs.
  - Use plural resource names in routes (e.g., `/users/:userId`).
