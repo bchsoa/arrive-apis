@@ -15,12 +15,12 @@ export class WebhooksController {
   async processDocusignWebhook(
     @Body() request: ProcessDocusignWebhookRequest,
   ): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `Processing DocuSign webhook: ${request.event}`,
       WebhooksController.name,
     );
     await this.webhooksService.processDocusignWebhook(request);
-    this.logger.log(
+    this.logger.info(
       `Successfully processed webhook: ${request.event}`,
       WebhooksController.name,
     );

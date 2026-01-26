@@ -31,7 +31,7 @@ export class WebhooksService {
     const { envelopeSummary } = data;
     const envelopeId = envelopeSummary.envelopeId;
 
-    this.logger.log(
+    this.logger.info(
       `Processing ${event} for envelope ${envelopeId}`,
       WebhooksService.name,
     );
@@ -77,7 +77,7 @@ export class WebhooksService {
 
     await this.esignDocumentRepository.save(esignDocument);
 
-    this.logger.log(
+    this.logger.info(
       `Updated esign document ${esignDocument.id}: ${previousStatus} -> ${envelopeSummary.status}`,
       WebhooksService.name,
     );
@@ -102,7 +102,7 @@ export class WebhooksService {
   ): Promise<void> {
     switch (event) {
       case 'envelope-sent':
-        this.logger.log(
+        this.logger.info(
           `Envelope ${envelopeSummary.envelopeId} has been sent to recipients`,
           WebhooksService.name,
         );
@@ -120,7 +120,7 @@ export class WebhooksService {
         break;
 
       case 'envelope-delivered':
-        this.logger.log(
+        this.logger.info(
           `Envelope ${envelopeSummary.envelopeId} has been delivered`,
           WebhooksService.name,
         );
@@ -139,7 +139,7 @@ export class WebhooksService {
         break;
 
       case 'envelope-completed': {
-        this.logger.log(
+        this.logger.info(
           `Envelope ${envelopeSummary.envelopeId} has been completed`,
           WebhooksService.name,
         );
@@ -171,7 +171,7 @@ export class WebhooksService {
 
       case 'envelope-voided':
         // we don't track voided envelopes at the moment, so this is just logged for now
-        this.logger.log(
+        this.logger.info(
           `Envelope ${envelopeSummary.envelopeId} was voided`,
           WebhooksService.name,
         );
@@ -189,7 +189,7 @@ export class WebhooksService {
         break;
 
       case 'recipient-completed':
-        this.logger.log(
+        this.logger.info(
           `Recipient completed signing for envelope ${envelopeSummary.envelopeId}`,
           WebhooksService.name,
         );
@@ -209,7 +209,10 @@ export class WebhooksService {
         break;
 
       default:
-        this.logger.log(`Unhandled event type: ${event}`, WebhooksService.name);
+        this.logger.info(
+          `Unhandled event type: ${event}`,
+          WebhooksService.name,
+        );
     }
   }
 

@@ -54,7 +54,7 @@ describe('UsersService', () => {
   };
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig'
+    'getEnvironment' | 'getLoggingConfig'
   >;
   let mockEntityManager: MockEntityManager;
   let mockDataSource: MockDataSource;
@@ -63,7 +63,7 @@ describe('UsersService', () => {
     // Mock config service
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-user-service',
         logLevel: 'debug',
       }),

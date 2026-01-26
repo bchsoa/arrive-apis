@@ -44,17 +44,17 @@ export class WebhookController {
     @Body() payload: ProcessDocusignWebhookRequest,
     @Headers('x-docusign-signature-1') signature: string,
   ) {
-    this.logger.log('📨 Webhook Received', WebhookController.name);
-    this.logger.log(`Event: ${payload.event}`, WebhookController.name);
-    this.logger.log(
+    this.logger.info('📨 Webhook Received', WebhookController.name);
+    this.logger.info(`Event: ${payload.event}`, WebhookController.name);
+    this.logger.info(
       `Envelope ID: ${payload.data?.envelopeSummary?.envelopeId}`,
       WebhookController.name,
     );
-    this.logger.log(
+    this.logger.info(
       `Status: ${payload.data?.envelopeSummary?.status}`,
       WebhookController.name,
     );
-    this.logger.log(
+    this.logger.info(
       `Retry Count: ${payload.retryCount}`,
       WebhookController.name,
     );

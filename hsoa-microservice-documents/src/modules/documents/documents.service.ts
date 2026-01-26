@@ -142,7 +142,7 @@ export class DocumentsService {
           esignDocument,
         );
 
-        this.logger.log(
+        this.logger.info(
           `Created Esign Document ${savedEsignDoc.id}`,
           DocumentsService.name,
         );
@@ -166,7 +166,7 @@ export class DocumentsService {
         DocumentsService.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `Created BrokerageTransactionDocument for document ${saved.id}`,
         DocumentsService.name,
       );
@@ -249,7 +249,7 @@ export class DocumentsService {
   }
 
   async completeDocument(envelopeId: string): Promise<string | undefined> {
-    this.logger.log(
+    this.logger.info(
       `[DOCUMENTS_SERVICE] - Starting document completion for envelope: ${envelopeId}`,
       DocumentsService.name,
     );
@@ -278,11 +278,11 @@ export class DocumentsService {
       );
     }
 
-    this.logger.log(
+    this.logger.info(
       `[DOCUMENTS_SERVICE] - Found document wit id ${document.id} for envelopeId: ${envelopeId}`,
     );
 
-    this.logger.log(
+    this.logger.info(
       `[DOCUMENTS_SERVICE] - Transaction ID for found document with id ${document.id} is: ${document.businessTransactionId}`,
     );
 
@@ -300,7 +300,7 @@ export class DocumentsService {
       transaction.transaction.status === TransactionStatus.CLOSED ||
       transaction.transaction.status === TransactionStatus.COMPLETED
     ) {
-      this.logger.log(
+      this.logger.info(
         '[DOCUMENTS_SERVICE] - Transaction is already closed or completed. No document upload necessary',
         DocumentsService.name,
       );
@@ -319,7 +319,7 @@ export class DocumentsService {
         this.logger,
         DocumentsService.name,
       );
-      this.logger.log(
+      this.logger.info(
         '[DOCUMENTS_SERVICE] - Updated Brokerage Transaction status to COMPLETED',
         DocumentsService.name,
       );
@@ -342,7 +342,7 @@ export class DocumentsService {
         documentId: document.id,
         envelopeId: envelopeId,
       });
-      this.logger.log(
+      this.logger.info(
         `[DOCUMENTS_SERVICE] - Downloaded document from DocuSign: ${downloadResponse.fileName}`,
         DocumentsService.name,
       );
@@ -364,7 +364,7 @@ export class DocumentsService {
           this.logger,
           DocumentsService.name,
         );
-        this.logger.log(
+        this.logger.info(
           '[DOCUMENTS_SERVICE] - Reverted brokerage transaction status',
           DocumentsService.name,
         );
@@ -396,7 +396,7 @@ export class DocumentsService {
         key: uploadResponse.key,
         size: uploadResponse.size,
       };
-      this.logger.log(
+      this.logger.info(
         `[DOCUMENTS_SERVICE] - Document uploaded to S3 ${JSON.stringify(loggedUploadResponse)}`,
         DocumentsService.name,
       );
@@ -419,7 +419,7 @@ export class DocumentsService {
     await queryRunner.startTransaction();
 
     try {
-      this.logger.log(
+      this.logger.info(
         '[DOCUMENTS_SERVICE] - Starting database transaction for document storage',
         DocumentsService.name,
       );
@@ -451,11 +451,11 @@ export class DocumentsService {
 
       // Commit transaction
       await queryRunner.commitTransaction();
-      this.logger.log(
+      this.logger.info(
         '[DOCUMENTS_SERVICE] - Database transaction committed successfully',
         DocumentsService.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[DOCUMENTS_SERVICE] - Document completion successful for envelope: ${envelopeId}`,
         DocumentsService.name,
       );
@@ -496,7 +496,7 @@ export class DocumentsService {
   private async sendCompletedBAANotificationEmails(
     transactionId: string,
   ): Promise<void> {
-    this.logger.log(
+    this.logger.info(
       `[DOCUMENTS_SERVICE] - Getting parties for transaction Id ${transactionId}`,
       DocumentsService.name,
     );
@@ -594,7 +594,7 @@ export class DocumentsService {
             this.logger,
             DocumentsService.name,
           );
-          this.logger.log(
+          this.logger.info(
             `[DOCUMENTS_SERVICE] -  sent successfully to buyer agent! Response: ${JSON.stringify(res)}`,
             DocumentsService.name,
           );
@@ -654,7 +654,7 @@ export class DocumentsService {
         this.logger,
         DocumentsService.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[DOCUMENTS_SERVICE] -  sent to ${recipientBuyer.emailAddress} successfully! Response: ${JSON.stringify(res)}`,
         DocumentsService.name,
       );

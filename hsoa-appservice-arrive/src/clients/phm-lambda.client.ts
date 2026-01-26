@@ -44,27 +44,27 @@ export class PhmLambdaClient {
    */
   async sendMortgageQuestionnaire(payloadData: PhmPayloadData): Promise<void> {
     try {
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Calling PHM Lambda for transaction ${payloadData.transactionId} at ${this.lambdaUrl}`,
         PhmLambdaClient.name,
       );
 
       if (payloadData.buyers.length > 0) {
-        this.logger.log(
+        this.logger.info(
           `[SendToPhmLambda] First buyer - email: "${payloadData.buyers[0].email}", firstName: "${payloadData.buyers[0].firstName}"`,
         );
       }
 
       const payload = this.buildPhmPayload(payloadData);
 
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Payload: ${JSON.stringify(payload)}`,
         PhmLambdaClient.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Built payload - agent_email: "${payload.agent_email}", buyer_email: "${payload.buyer_email}"`,
       );
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Full Payload: ${JSON.stringify(payload)}`,
       );
 
@@ -83,11 +83,11 @@ export class PhmLambdaClient {
         }),
       );
 
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Lambda response status: ${response.status}`,
         PhmLambdaClient.name,
       );
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Lambda response body: ${JSON.stringify(response.data)}`,
         PhmLambdaClient.name,
       );
@@ -227,7 +227,7 @@ export class PhmLambdaClient {
 
     // Only send to PHM Lambda if transaction is COMPLETE (all buyers have signed and submitted)
     if (isTransactionComplete) {
-      this.logger.log(
+      this.logger.info(
         `[fetchAndSendToPhmLambda] Transaction is COMPLETE and have mortgage survey data. Sending to PHM Lambda...`,
       );
       this.sendToPhmLambda(transaction, buyers, existingPhmSurvey).catch(
@@ -242,7 +242,7 @@ export class PhmLambdaClient {
         },
       );
     } else {
-      this.logger.log(
+      this.logger.info(
         `[fetchAndSendToPhmLambda] Transaction not yet COMPLETE. PHM survey data stored but not sent to Lambda.`,
       );
     }
@@ -295,16 +295,16 @@ export class PhmLambdaClient {
   ): PhmPayloadData {
     const primaryAgreement = agreements.length > 0 ? agreements[0] : null;
 
-    this.logger.log(
+    this.logger.info(
       `[BuildPhmPayloadData] Agent info - email: "${agentInfo.agentEmail}", firstName: "${agentInfo.agentUser.firstName}", phone: "${agentInfo.agentUser.phone}"`,
     );
-    this.logger.log(
+    this.logger.info(
       `[BuildPhmPayloadData] Building payload for ${buyers.length} buyer(s) and ${buyerUsers.length} buyer user(s)`,
     );
 
     buyers.forEach((buyer, index) => {
       const buyerUser = buyerUsers[index];
-      this.logger.log(
+      this.logger.info(
         `[BuildPhmPayloadData] Buyer ${index}: party.userId="${buyer.userId}", user.email="${buyerUser?.email}", user.firstName="${buyerUser?.firstName}"`,
       );
     });
@@ -348,7 +348,7 @@ export class PhmLambdaClient {
     agentEmail: string;
     agentUser: User;
   }> {
-    this.logger.log(
+    this.logger.info(
       `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
     );
 
@@ -362,7 +362,7 @@ export class PhmLambdaClient {
     let agentUserId = '';
 
     if (transaction.envelopeId) {
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Fetching DocuSign recipients to get agent info from envelope ${transaction.envelopeId}`,
       );
       const envelopeStatus = await this.docusignService.getEnvelopeStatus(
@@ -377,14 +377,14 @@ export class PhmLambdaClient {
       if (agentRecipient) {
         agentEmail = agentRecipient.email || '';
         agentUserId = agentRecipient.clientUserId?.replace('agent-', '') || '';
-        this.logger.log(
+        this.logger.info(
           `[SendToPhmLambda] Found agent email from DocuSign: ${agentEmail}, userId: ${agentUserId}`,
         );
       }
     }
 
     if (!agentEmail || !agentUserId) {
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Agent not found in DocuSign, fetching from parties...`,
       );
       const partiesResponse =
@@ -399,7 +399,7 @@ export class PhmLambdaClient {
 
       if (agentParty?.userId) {
         agentUserId = agentParty.userId;
-        this.logger.log(
+        this.logger.info(
           `[SendToPhmLambda] Found agent party with userId: ${agentUserId}`,
         );
       }
@@ -421,7 +421,7 @@ export class PhmLambdaClient {
 
     if (!agentEmail && agentUser.email) {
       agentEmail = agentUser.email;
-      this.logger.log(
+      this.logger.info(
         `[SendToPhmLambda] Using agent email from user profile: ${agentEmail}`,
       );
     }
@@ -433,7 +433,7 @@ export class PhmLambdaClient {
   }
 
   private async fetchBuyerProfiles(buyers: Party[]): Promise<User[]> {
-    this.logger.log(
+    this.logger.info(
       `[SendToPhmLambda] Fetching buyer user profiles for ${buyers.length} buyers`,
     );
 
@@ -454,7 +454,7 @@ export class PhmLambdaClient {
   private async fetchTransactionAgreements(
     transaction: BrokerageTransaction,
   ): Promise<any[]> {
-    this.logger.log(
+    this.logger.info(
       `[SendToPhmLambda] Fetching transaction agreements for transaction ${transaction.id}`,
     );
 
@@ -479,7 +479,7 @@ export class PhmLambdaClient {
       return executionDates;
     }
 
-    this.logger.log(
+    this.logger.info(
       `[SendToPhmLambda] Fetching DocuSign recipients for envelope ${envelopeId}`,
     );
 

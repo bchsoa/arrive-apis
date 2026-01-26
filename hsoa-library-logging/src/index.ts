@@ -17,5 +17,4 @@ export { LoggingModule } from './logging.module';
 export { loggerProvider } from './providers/logger.provider';
 export { LoggerService } from './services/logger.service';
 export { createLokiTransport } from './loki/loki-transport';
-export { getLokiConfig } from './loki/loki-config';
 export { ExceptionLoggingFilter } from './filters/exception-logging.filter';

@@ -45,4 +45,4 @@ export type S3Config = z.infer<typeof S3ConfigSchema>;
 /**
  * Union type for all provider configs (extensible for future providers)
  */
-export type ProviderConfig = S3Config; // | AzureBlobConfig | GcpStorageConfig (future)
+export type StorageProviderConfig = S3Config; // | AzureBlobConfig | GcpStorageConfig (future)

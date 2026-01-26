@@ -13,6 +13,10 @@ export class LoggerService implements NestLoggerService {
   ) {}
 
   log(message: string, context?: string) {
+    this.info(message, context);
+  }
+
+  info(message: string, context?: string) {
     this.logger.log('info', message, { context });
   }
 

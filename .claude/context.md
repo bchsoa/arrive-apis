@@ -907,7 +907,7 @@ APP_NAME=hsoa-appservice-arrive
 
 # Optional Loki configuration
 LOKI_HOST=http://localhost:3100
-LOKI_ENABLED=false
+LOGGING_PROVIDER=loki
 ```
 
 ---

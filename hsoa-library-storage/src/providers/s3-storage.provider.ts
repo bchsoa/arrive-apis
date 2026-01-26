@@ -82,12 +82,12 @@ export class S3StorageProvider extends StorageProvider {
         secretAccessKey: config.secretAccessKey,
         ...(config.sessionToken && { sessionToken: config.sessionToken }),
       };
-      this.logger.log(
+      this.logger.info(
         'Using explicit AWS credentials from config',
         S3StorageProvider.name,
       );
     } else {
-      this.logger.log(
+      this.logger.info(
         'Using AWS default credential provider chain (IAM role or environment)',
         S3StorageProvider.name,
       );
@@ -96,7 +96,7 @@ export class S3StorageProvider extends StorageProvider {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     this.s3Client = new S3Client(clientConfig as any);
 
-    this.logger.log(
+    this.logger.info(
       `S3StorageProvider initialized for region: ${config.region}, bucket: ${config.defaultBucket}`,
       S3StorageProvider.name,
     );
@@ -127,7 +127,7 @@ export class S3StorageProvider extends StorageProvider {
 
       const response = await this.s3Client.send(command);
 
-      this.logger.log(
+      this.logger.info(
         `Successfully uploaded file: ${options.key}`,
         S3StorageProvider.name,
       );
@@ -177,7 +177,7 @@ export class S3StorageProvider extends StorageProvider {
       const byteArray = await response.Body.transformToByteArray();
       const buffer = Buffer.from(byteArray);
 
-      this.logger.log(
+      this.logger.info(
         `Successfully downloaded file: ${key} (${buffer.length} bytes)`,
         S3StorageProvider.name,
       );
@@ -252,7 +252,7 @@ export class S3StorageProvider extends StorageProvider {
         { expiresIn },
       );
 
-      this.logger.log(
+      this.logger.info(
         `Successfully generated signed URL for: ${options.key}`,
         S3StorageProvider.name,
       );
@@ -287,7 +287,7 @@ export class S3StorageProvider extends StorageProvider {
 
       await this.s3Client.send(command);
 
-      this.logger.log(
+      this.logger.info(
         `Successfully deleted file: ${options.key}`,
         S3StorageProvider.name,
       );
@@ -373,7 +373,7 @@ export class S3StorageProvider extends StorageProvider {
         metadata: response.Metadata,
       };
 
-      this.logger.log(
+      this.logger.info(
         `Successfully retrieved metadata for: ${key}`,
         S3StorageProvider.name,
       );
@@ -434,7 +434,7 @@ export class S3StorageProvider extends StorageProvider {
         ),
       };
 
-      this.logger.log(
+      this.logger.info(
         `Successfully listed ${files.length} files from bucket: ${bucket}`,
         S3StorageProvider.name,
       );
@@ -476,7 +476,7 @@ export class S3StorageProvider extends StorageProvider {
 
       await this.s3Client.send(command);
 
-      this.logger.log(
+      this.logger.info(
         `Successfully copied file from ${sourceKey} to ${destinationKey}`,
         S3StorageProvider.name,
       );
@@ -520,7 +520,7 @@ export class S3StorageProvider extends StorageProvider {
 
       await this.s3Client.send(command);
 
-      this.logger.log(
+      this.logger.info(
         `Successfully updated metadata for: ${key}`,
         S3StorageProvider.name,
       );

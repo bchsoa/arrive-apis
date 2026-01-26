@@ -26,7 +26,7 @@ ingress:
   enabled: false
   className: alb
   hostname: ""
-  additionalHostnames: []  # Additional hostnames for migration (e.g., api-new.dev.arrivehome.net)
+  additionalHostnames: [] # Additional hostnames for migration (e.g., api-new.dev.arrivehome.net)
   path: /
   pathType: Prefix
   # ALB-specific settings
@@ -111,7 +111,7 @@ configMapValues:
   BUYER_APP_URL: "https://app.sandbox.arrivehome.net"
   AGENT_APP_URL: "https://agent.sandbox.arrivehome.net"
   # Loki logging configuration (centralized logging)
-  LOKI_ENABLED: "true"
+  LOGGING_PROVIDER: "loki"
   LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
   LOKI_USERNAME: "arrive"
   APP_NAME: "appservice-arrive"

@@ -49,7 +49,7 @@ describe('AgreementService Integration Tests', () => {
   let mockAuthContextService: jest.Mocked<AuthContextService>;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig' | 'getAppUrl' | 'getDocuSignConfig'
+    'getEnvironment' | 'getLoggingConfig' | 'getAppUrl' | 'getDocuSignConfig'
   >;
   let mockDocumentTemplateClient: jest.Mocked<DocumentTemplateClient>;
   let mockDocumentTypeClient: jest.Mocked<DocumentTypeClient>;
@@ -123,7 +123,7 @@ describe('AgreementService Integration Tests', () => {
 
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-microservice-documents',
         logLevel: 'debug',
       }),

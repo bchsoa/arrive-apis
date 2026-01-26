@@ -17,7 +17,7 @@ export const SMSConfigSchema = z.object({
 /**
  * Twilio configuration schema
  */
-export const TwilioConfigSchema = z.object({
+export const TwilioConfigSchema = SMSConfigSchema.extend({
   provider: z.literal(SMSProvider.TWILIO),
   accountSID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
   authToken: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),

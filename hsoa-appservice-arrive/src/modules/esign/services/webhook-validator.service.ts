@@ -83,7 +83,7 @@ export class WebhookValidatorService {
         throw new UnauthorizedException('Invalid webhook signature');
       }
 
-      this.logger.log(
+      this.logger.info(
         'Webhook signature validated successfully',
         WebhookValidatorService.name,
       );

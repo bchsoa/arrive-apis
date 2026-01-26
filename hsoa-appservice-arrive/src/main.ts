@@ -49,7 +49,10 @@ async function bootstrap() {
     .filter(Boolean)
     .map(extractOrigin);
 
-  logger.log(`CORS allowed origins: ${allowedOrigins.join(', ')}`, 'Bootstrap');
+  logger.info(
+    `CORS allowed origins: ${allowedOrigins.join(', ')}`,
+    'Bootstrap',
+  );
 
   app.enableCors({
     origin: (origin, callback) => {
@@ -98,7 +101,7 @@ async function bootstrap() {
       },
     });
 
-    logger.log(
+    logger.info(
       `Swagger UI available at: http://localhost:${configService.getServicePort('arrive')}/api-docs`,
       'Bootstrap',
     );
@@ -109,15 +112,15 @@ async function bootstrap() {
 
   const versionService = app.get(VersionService);
   const versionInfo = versionService.getVersionInfo();
-  logger.log(
+  logger.info(
     `Application is running on: http://localhost:${port}`,
     'Bootstrap',
   );
-  logger.log(
+  logger.info(
     `Swagger UI is available at: http://localhost:${port}/api-docs`,
     'Bootstrap',
   );
-  logger.log(
+  logger.info(
     `Version: ${versionInfo.version}, Commit: ${versionInfo.commit}, Build Time: ${versionInfo.buildTime}`,
     'Bootstrap',
   );

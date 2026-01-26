@@ -76,7 +76,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // JIT user provisioning: find existing user or create minimal record
     // This enables net-new users (agents or buyers) to authenticate without pre-population
     try {
-      this.logger.log(
+      this.logger.info(
         `Calling findOrProvisionBySub: sub=${payload.sub}, email=${payload.email}`,
         JwtStrategy.name,
       );
@@ -93,7 +93,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         JwtStrategy.name,
       );
 
-      this.logger.log(
+      this.logger.info(
         `findOrProvisionBySub succeeded: userId=${userResponse.user?.id}`,
         JwtStrategy.name,
       );
