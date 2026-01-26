@@ -11,6 +11,7 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - HTTP client pattern: `hsoa-api-brokerage/src/http/company.client.ts` — uses `@nestjs/axios` + `firstValueFrom(this.http.get<T>(...))` and returns typed DTOs.
 - Service → entity → DTO mapping: `hsoa-microservice-brokerage/src/brokerage/services/company.service.ts` maps TypeORM entities to API DTOs (construct DTOs manually and assign fields).
 - TypeORM pattern: entities under `src/**/entities`, data-source + migrations under `src/db/` and migration files in `src/db/migrations`.
+ - Operations interface contracts: define shared method signatures in API packages and have both clients and services implement them. Example: `hsoa-api-auth/src/api/communication-consents/communication-consents.operations.ts`, implemented by `hsoa-api-auth/src/http/communication-consent.client.ts` and `hsoa-appservice-auth/src/modules/communication-consents/communication-consents.service.ts`.
 
 3. Developer workflows (commands and where to run them)
 - Install & run a service locally: cd into the service folder (for example `hsoa-microservice-consumer`) and run `npm install` then:
@@ -32,6 +33,13 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Use explicit mapping between entities and DTOs (avoid returning entities directly from controllers).
 - Injection pattern: TypeORM repositories are injected with `@InjectRepository(Entity)` in services.
 - **Type safety**: Avoid using `:any` type annotations. Use proper types, interfaces, or `unknown` with type guards when the type is truly dynamic.
+ - **Operations interfaces**: Place operation contracts in `hsoa-api-*` and implement them in **both HTTP clients and controllers** to prevent drift between API contract and implementation. Services do NOT implement the operations interface since they are not part of the API contract.
+ - **UUID generation in application layer**: Do NOT use database defaults like `gen_random_uuid()` for ID columns. IDs are generated in the application via `BaseEntity`'s `@BeforeInsert()` hook using `uuidv7()`. Migration ID columns should be `uuid NOT NULL` with `isPrimary: true` but no `default` property.
+ - **Create endpoints return IDs**: POST/create responses should return the created resource ID (not the full entity/DTO) and apply `LocationHeaderInterceptor` to populate the `Location` header.
+ - **Swagger decorations**: Add `@ApiProperty` decorations to DTOs in API packages to keep documentation consistent.
+ - **REST routes use plurals**: Prefer plural resource names in routes (e.g., `/users/:userId` rather than `/user/:userId`).
+ - **Non-nullable required fields**: Keep required attributes non-nullable across entities and DTOs (e.g., `userId`, `phone`). Use optional fields in PATCH requests only for partial updates.
+ - **Object-literal converters**: Prefer object literals when mapping entities to DTOs in converter functions (avoid `new/assign` patterns).
 
 5. Integration and cross-component communication
 - Inter-service communication primarily uses HTTP clients provided by `hsoa-api-*` packages; these clients wrap `@nestjs/axios` and return typed DTOs.
@@ -50,6 +58,72 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Repository injection and DTO mapping (from `company.service.ts`):
   - `@InjectRepository(CompanyEntity) private companyRepository: Repository<CompanyEntity>`
   - Map entity fields into DTO instances (construct DTO and assign properties explicitly).
+ - Operations interface (API package):
+   ```ts
+   // hsoa-api-*/src/api/<feature>/<feature>.operations.ts
+   export interface FeatureOperations {
+     create(request: CreateFeatureRequest): Promise<CreateFeatureResponse>;
+     findById(id: string): Promise<GetFeatureResponse>;
+     update(id: string, request: UpdateFeatureRequest): Promise<void>;
+     upsertByKey(key: string, request: UpdateFeatureRequest): Promise<CreateFeatureResponse>;
+   }
+   ```
+ - Client implements operations:
+   ```ts
+   @Injectable()
+   export class FeatureClient implements FeatureOperations {
+     async create(req: CreateFeatureRequest): Promise<CreateFeatureResponse> {
+       const { data } = await firstValueFrom(this.http.post<CreateFeatureResponse>(`${base}/features`, req));
+       return data;
+     }
+     // ... other methods
+   }
+   ```
+ - Service does NOT implement operations (not part of API contract), but returns ID on create:
+   ```ts
+   @Injectable()
+   export class FeaturesService {
+     async create(req: CreateFeatureRequest): Promise<CreateFeatureResponse> {
+       const saved = await this.repo.save({ /* map from req */ });
+       return { id: saved.id };
+     }
+   }
+   ```
+ - Controller implements operations (delegates to service):
+   ```ts
+   @Controller('/api/v1/features')
+   export class FeaturesController implements FeatureOperations {
+     constructor(private readonly service: FeaturesService) {}
+     
+     @Post()
+     @HttpCode(201)
+     @UseInterceptors(new LocationHeaderInterceptor('/api/v1/features'))
+     async create(@Body() req: CreateFeatureRequest): Promise<CreateFeatureResponse> {
+       return this.service.create(req);
+     }
+     // ... other methods matching the interface
+   }
+   ```
+ - Location header on POST:
+   ```ts
+   @Post()
+   @HttpCode(201)
+   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/features'))
+   async create(@Body() req: CreateFeatureRequest): Promise<CreateFeatureResponse> {
+     return this.service.create(req);
+   }
+   ```
+ - Object-literal converter:
+   ```ts
+   export function toFeatureDTO(entity: FeatureEntity): FeatureModel {
+     return {
+       id: entity.id,
+       name: entity.name,
+       createdAt: entity.createdAt,
+       updatedAt: entity.updatedAt,
+     };
+   }
+   ```
 
 8. Guardrails for code changes
 - Keep API contracts stable: if changing DTO shapes, update all consumers and bump versions of API packages.
@@ -62,6 +136,12 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Add/update migrations under `src/db/migrations` if DB changes are required.
 - Run `npm run lint` and `npm test` in the affected package locally; include test changes if logic changed.
 - Update service `package.json` scripts only when necessary and explain why in PR description.
+ - Define/update the operations interface in `hsoa-api-*` and ensure both HTTP client and controller implement it.
+ - **CRITICAL**: Only controllers and HTTP clients implement the operations interface (not services). Services are not part of the API contract.
+ - Confirm create endpoints return only IDs and apply `LocationHeaderInterceptor` on POST routes.
+ - Add/verify Swagger `@ApiProperty` decorations on DTOs.
+ - Use plural resource names in routes (e.g., `/users/:userId`).
+ - Keep required fields non-nullable across DTOs and entities; use optional fields only for PATCH semantics.
 
 10. Conventional Comments for PR Reviews
 When reviewing PRs or providing feedback, use Conventional Comments to communicate intention clearly:

@@ -1,4 +1,9 @@
-import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  GetUserResponse,
+  User,
+  UserClient,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
   Logger,
@@ -90,6 +95,7 @@ export class AgreementService {
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly agentClient: AgentClient,
     private readonly userClient: UserClient,
+    private readonly consentClient: CommunicationConsentClient,
     private readonly http: HttpService,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,

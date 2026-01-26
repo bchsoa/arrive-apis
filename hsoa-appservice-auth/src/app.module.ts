@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { ApplicationsModule } from './modules/applications/applications.module';
+import { CommunicationConsentsModule } from './modules/communication-consents/communication-consents.module';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
 import { HealthModule } from '@hsoa/hsoa-library-health';
 import {
@@ -57,6 +58,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
     AuthModule,
     UsersModule,
     ApplicationsModule,
+    CommunicationConsentsModule,
   ],
   controllers: [],
   providers: [],

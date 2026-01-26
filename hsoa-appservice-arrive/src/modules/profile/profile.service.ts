@@ -1,7 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
-import { UserClient, GetUserResponse, User } from '@hsoa/hsoa-api-auth';
+import {
+  UserClient,
+  GetUserResponse,
+  User,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import {
   AgentClient,
   CreateAgentRequest,
@@ -16,6 +21,7 @@ export class ProfileService {
   constructor(
     private readonly userClient: UserClient,
     private readonly agentClient: AgentClient,
+    private readonly consentClient: CommunicationConsentClient,
     private readonly logger: LoggerService,
   ) {}
 
@@ -143,5 +149,25 @@ export class ProfileService {
     );
 
     return agentResponse.id;
+  }
+
+  async updateTcpaConsent(
+    userId: string,
+    request: { phone: string; tcpaConsentGiven: boolean },
+  ): Promise<void> {
+    // Upsert communication consent for user
+    await withMicroserviceErrorHandling(
+      () =>
+        this.consentClient.upsertByUserId(userId, {
+          phone: request.phone,
+          tcpaConsentGiven: request.tcpaConsentGiven,
+        }),
+      `Unable to update TCPA consent for user ${userId}`,
+    );
+
+    this.logger.log(
+      `Updated TCPA consent for user ${userId}`,
+      ProfileService.name,
+    );
   }
 }
