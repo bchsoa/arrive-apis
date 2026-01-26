@@ -1,9 +1,9 @@
 name: "CI/CD: Deploy to Test"
 
-# Triggered on push to test branch
+# Triggered on push to develop branch (same as sandbox/dev)
 on:
   push:
-    branches: [test]
+    branches: [develop]
   workflow_dispatch:
     inputs:
       service:
@@ -33,6 +33,9 @@ concurrency:
 jobs:
   # ============================================================================
   # DETECT CHANGES
+  # Compares pushed commits against their parent to detect which services changed.
+  # For push triggers, dorny/paths-filter automatically uses git diff on the push.
+  # If workflow file changes, all services are rebuilt to ensure consistency.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
@@ -66,36 +69,68 @@ jobs:
               - 'hsoa-appservice-arrive/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-api-brokerage/**'
               - 'hsoa-api-auth/**'
               - 'hsoa-api-messaging/**'
+              - 'hsoa-api-consumer/**'
+              - 'hsoa-api-documents/**'
               - 'deploy/charts/hsoa-appservice-arrive/**'
+              - 'deploy/dockerfiles/arrive.Dockerfile'
             appservice-auth:
               - 'hsoa-appservice-auth/**'
               - 'hsoa-api-auth/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-appservice-auth/**'
+              - 'deploy/dockerfiles/auth.Dockerfile'
             microservice-brokerage:
               - 'hsoa-microservice-brokerage/**'
               - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-documents/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-microservice-brokerage/**'
+              - 'deploy/dockerfiles/brokerage.Dockerfile'
             microservice-consumer:
               - 'hsoa-microservice-consumer/**'
               - 'hsoa-api-consumer/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-microservice-consumer/**'
+              - 'deploy/dockerfiles/consumer.Dockerfile'
             microservice-messaging:
               - 'hsoa-microservice-messaging/**'
               - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-microservice-messaging/**'
+              - 'deploy/dockerfiles/messaging.Dockerfile'
             microservice-documents:
               - 'hsoa-microservice-documents/**'
               - 'hsoa-api-documents/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'hsoa-library-storage/**'
               - 'deploy/charts/hsoa-microservice-documents/**'
+              - 'deploy/dockerfiles/documents.Dockerfile'
             workflow:
               - '.github/workflows/deploy-test.yml'
 

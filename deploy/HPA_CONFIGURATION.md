@@ -46,16 +46,20 @@ resources:
 | **Stage** | Yes | Production-like environment |
 | **Prod** | Yes | Required for production resilience |
 
-### Service-Specific Recommendations
+### Current HPA Settings by Environment
 
-| Service | Dev/Test | Stage | Prod | Notes |
-|---------|----------|-------|------|-------|
-| `hsoa-appservice-arrive` | 1-3 | 2-5 | 2-10 | Main API gateway, highest traffic |
-| `hsoa-appservice-auth` | 1-2 | 1-3 | 2-5 | Auth service, moderate traffic |
-| `hsoa-microservice-brokerage` | 1-3 | 2-5 | 2-8 | Core business logic, DB intensive |
-| `hsoa-microservice-consumer` | 1-2 | 1-3 | 1-5 | Consumer operations |
-| `hsoa-microservice-documents` | 1-2 | 1-3 | 1-5 | DocuSign API rate limits apply |
-| `hsoa-microservice-messaging` | 1-2 | 1-2 | 1-3 | SendGrid/Twilio rate limits |
+These values are set in the deploy workflows (`deploy-*.yml`) and represent the actual deployed configuration.
+
+| Service | Sandbox | Dev | Test | Stage | Prod |
+|---------|---------|-----|------|-------|------|
+| `hsoa-appservice-arrive` | 1-3 | 1-3 | 1-3 | 2-5 | 2-10 |
+| `hsoa-appservice-auth` | 1-2 | 1-2 | 1-2 | 2-3 | 2-5 |
+| `hsoa-microservice-brokerage` | 1-3 | 1-3 | 1-3 | 2-5 | 2-8 |
+| `hsoa-microservice-consumer` | 1-2 | 1-2 | 1-2 | 2-3 | 2-5 |
+| `hsoa-microservice-documents` | 1-2 | 1-2 | 1-2 | 2-3 | 2-5 |
+| `hsoa-microservice-messaging` | 1-2 | 1-2 | 1-2 | 2-3 | 2-3 |
+
+**Note:** Stage and Prod always have `minReplicas=2` to ensure redundancy. Rate-limited services (messaging, documents) have lower maxReplicas.
 
 ## Enabling HPA
 
@@ -170,21 +174,21 @@ helm upgrade --install hsoa-microservice-brokerage hsoa-microservice-brokerage \
 # hsoa-microservice-consumer
 helm upgrade --install hsoa-microservice-consumer hsoa-microservice-consumer \
   --set autoscaling.enabled=true \
-  --set autoscaling.minReplicas=1 \
+  --set autoscaling.minReplicas=2 \
   --set autoscaling.maxReplicas=5 \
   # ... existing flags
 
 # hsoa-microservice-documents
 helm upgrade --install hsoa-microservice-documents hsoa-microservice-documents \
   --set autoscaling.enabled=true \
-  --set autoscaling.minReplicas=1 \
+  --set autoscaling.minReplicas=2 \
   --set autoscaling.maxReplicas=5 \
   # ... existing flags
 
 # hsoa-microservice-messaging
 helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
   --set autoscaling.enabled=true \
-  --set autoscaling.minReplicas=1 \
+  --set autoscaling.minReplicas=2 \
   --set autoscaling.maxReplicas=3 \
   # ... existing flags
 ```

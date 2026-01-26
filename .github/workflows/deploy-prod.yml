@@ -1,5 +1,7 @@
 name: "CI/CD: Deploy to Prod"
 
+run-name: "APIs → prod${{ github.event_name == 'release' && format(' @ {0}', github.event.release.tag_name) || (github.event.inputs.ref && format(' @ {0}', github.event.inputs.ref) || '') }}"
+
 # =============================================================================
 # Production Deployment Workflow
 # =============================================================================
@@ -78,6 +80,9 @@ jobs:
 
   # ============================================================================
   # DETECT CHANGES
+  # For releases: compares release tag against target_commitish (the branch it was created from).
+  # For manual workflow_dispatch: compares selected ref against origin/develop.
+  # Only runs change detection when service='auto' or on release trigger.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
@@ -124,6 +129,7 @@ jobs:
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
               - 'hsoa-library-health/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-api-brokerage/**'
               - 'hsoa-api-auth/**'
               - 'hsoa-api-messaging/**'
@@ -143,6 +149,8 @@ jobs:
             microservice-brokerage:
               - 'hsoa-microservice-brokerage/**'
               - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-documents/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
@@ -152,6 +160,7 @@ jobs:
             microservice-consumer:
               - 'hsoa-microservice-consumer/**'
               - 'hsoa-api-consumer/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
@@ -170,6 +179,9 @@ jobs:
             microservice-documents:
               - 'hsoa-microservice-documents/**'
               - 'hsoa-api-documents/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
@@ -855,7 +867,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
@@ -992,7 +1004,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
@@ -1152,7 +1164,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
