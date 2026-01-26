@@ -22,6 +22,7 @@ import {
   WebhookClient,
   ProcessDocusignWebhookRequest,
 } from '@hsoa/hsoa-api-documents';
+import { PhmLambdaClient } from '../../../clients/phm-lambda.client';
 
 @Controller('webhooks/esign')
 export class WebhookController {
@@ -29,6 +30,7 @@ export class WebhookController {
     private readonly webhookvalidator: WebhookValidatorService,
     private readonly webhookClient: WebhookClient,
     private readonly logger: LoggerService,
+    private readonly phmLambdaClient: PhmLambdaClient,
   ) {}
 
   /**
@@ -64,6 +66,9 @@ export class WebhookController {
 
     try {
       await this.webhookClient.processDocusignWebhook(payload);
+      await this.phmLambdaClient.fetchAndSendToPhmLambda(
+        payload.data.envelopeSummary.envelopeId,
+      );
     } catch (error: any) {
       // If the microservice returns an HTTP error, re-throw it with the same status code
       if (error instanceof AxiosError && error.response) {

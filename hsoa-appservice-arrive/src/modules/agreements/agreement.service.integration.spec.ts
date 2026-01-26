@@ -36,7 +36,7 @@ import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
-import { PhmLambdaClient } from './clients/phm-lambda.client';
+import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 
 describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;

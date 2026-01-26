@@ -10,6 +10,7 @@ export abstract class BrokerageTransactionOperations {
   ): Promise<CreateBrokerageTransactionResponse>;
   abstract findAll(
     agentUserId?: string,
+    envelopeId?: string,
   ): Promise<GetBrokerageTransactionsResponse>;
   abstract findOne(id: string): Promise<GetBrokerageTransactionResponse>;
   abstract update(

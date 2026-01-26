@@ -215,6 +215,38 @@ export class TransactionsService {
     return response;
   }
 
+  async findByEnvelopeId(
+    envelopeId: string,
+  ): Promise<GetBrokerageTransactionsResponse> {
+    const transaction = await this.brokerageTransactionRepository.findOne({
+      where: { envelopeId: envelopeId },
+      relations: [
+        'buyerAgent',
+        'sellerAgent',
+        'transactionAgreements',
+        'transactionDocuments',
+      ],
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(
+        `Brokerage transaction with envelopeId ${envelopeId} not found`,
+      );
+    }
+
+    // Fetch document types for enrichment
+    const documentTypeMap = await this.fetchDocumentTypesForTransactions([
+      transaction,
+    ]);
+
+    const response = new GetBrokerageTransactionsResponse();
+    response.transactions = convertBrokerageTransactionEntities(
+      [transaction],
+      documentTypeMap,
+    );
+    return response;
+  }
+
   async findOne(id: string): Promise<GetBrokerageTransactionResponse> {
     const transaction = await this.brokerageTransactionRepository.findOne({
       where: { id },

@@ -10,12 +10,14 @@ import { UnauthorizedException } from '@nestjs/common';
 import * as common from '@nestjs/common';
 import { Request } from 'express';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { PhmLambdaClient } from '../../../clients/phm-lambda.client';
 
 describe('WebhookController', () => {
   let controller: WebhookController;
   let mockWebhookValidator: jest.Mocked<WebhookValidatorService>;
   let mockWebhookClient: jest.Mocked<WebhookClient>;
   let mockLoggerService: jest.Mocked<LoggerService>;
+  let mockPhmLambdaClient: jest.Mocked<PhmLambdaClient>;
 
   beforeEach(async () => {
     mockWebhookValidator = {
@@ -34,6 +36,11 @@ describe('WebhookController', () => {
       verbose: jest.fn(),
     } as any;
 
+    mockPhmLambdaClient = {
+      sendMortgageQuestionnaire: jest.fn(),
+      fetchAndSendToPhmLambda: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WebhookController],
       providers: [
@@ -48,6 +55,10 @@ describe('WebhookController', () => {
         {
           provide: LoggerService,
           useValue: mockLoggerService,
+        },
+        {
+          provide: PhmLambdaClient,
+          useValue: mockPhmLambdaClient,
         },
       ],
     }).compile();
