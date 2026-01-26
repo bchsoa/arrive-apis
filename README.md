@@ -1,6 +1,6 @@
 ### Application URLS
 - dev: https://agent-new.dev.arrivehome.net/
-- test: https://agent-test.arrivehome.net/
+- test: https://agent.test.arrivehome.net/
 - stage: https://agent.stage.arrivehome.net/
 
 ### DB Access to non-local environments
