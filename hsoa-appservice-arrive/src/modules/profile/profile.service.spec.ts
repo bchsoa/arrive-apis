@@ -14,9 +14,8 @@ import {
   AgentClient,
   AgentCommunicationPreference,
   GetAgentResponse,
-}
-from '@hsoa/hsoa-api-brokerage';
-import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
+} from '@hsoa/hsoa-api-brokerage';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 describe('ProfileService', () => {
@@ -60,8 +59,16 @@ describe('ProfileService', () => {
           provide: ConfigService,
           useValue: mockConfigService,
         },
-        loggerProvider,
-        LoggerService,
+        {
+          provide: LoggerService,
+          useValue: {
+            debug: jest.fn(),
+            error: jest.fn(),
+            log: jest.fn(),
+            warn: jest.fn(),
+            verbose: jest.fn(),
+          },
+        },
         { provide: UserClient, useValue: mockUserClient },
         { provide: AgentClient, useValue: mockAgentClient },
         {

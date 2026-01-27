@@ -25,6 +25,7 @@ import {
   LokiConfig,
   LokiConfigSchema,
 } from './schemas/logging.schema';
+import { PostHogConfig, PostHogConfigSchema } from './schemas/posthog.schema';
 import {
   StorageProviderConfig,
   S3ConfigSchema,
@@ -413,6 +414,31 @@ export class ConfigService {
     }
 
     throw new Error(`Unsupported sms provider: ${provider}`);
+  }
+
+  /**
+   * Load and validate PostHog configuration
+   */
+  getPostHogConfig(serviceName: string): PostHogConfig | null {
+    // Return null if API key is not configured (PostHog is optional)
+    const apiKey = process.env.POSTHOG_API_KEY;
+    if (!apiKey) {
+      return null;
+    }
+
+    const rawConfig = {
+      enabled: EnvLoader.parseBoolean('POSTHOG_ENABLED', true),
+      apiKey,
+      host: EnvLoader.getString('POSTHOG_HOST', 'https://us.i.posthog.com'),
+      flushAt: EnvLoader.parseInt('POSTHOG_FLUSH_AT', 1),
+      flushInterval: EnvLoader.parseInt('POSTHOG_FLUSH_INTERVAL', 0),
+    };
+
+    return ConfigValidator.validateOrExit(
+      PostHogConfigSchema,
+      rawConfig as unknown,
+      serviceName,
+    );
   }
 
   /**

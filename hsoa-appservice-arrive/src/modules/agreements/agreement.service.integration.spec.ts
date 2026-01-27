@@ -38,7 +38,7 @@ import {
 } from '@hsoa/hsoa-api-documents';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
-import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
 import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 
@@ -273,8 +273,17 @@ describe('AgreementService Integration Tests', () => {
             upsertByUserId: jest.fn(),
           },
         },
-        loggerProvider,
-        LoggerService,
+        {
+          provide: LoggerService,
+          useValue: {
+            debug: jest.fn(),
+            error: jest.fn(),
+            info: jest.fn(),
+            log: jest.fn(),
+            warn: jest.fn(),
+            verbose: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
