@@ -89,6 +89,13 @@ configMapValues:
   # Provider configuration (required by EmailFactory and SmsFactory)
   EMAIL_PROVIDER: "Sendgrid"
   SMS_PROVIDER: "Twilio"
+  # Service discovery - proactive configuration to prevent 503 errors
+  # when developers add new inter-service dependencies
+  # Note: No MESSAGING_SERVICE_URL here - messaging doesn't need to call itself
+  AUTH_SERVICE_URL: "http://auth:3001"
+  BROKERAGE_SERVICE_URL: "http://brokerage:3100"
+  CONSUMER_SERVICE_URL: "http://consumer:3003"
+  DOCUMENTS_SERVICE_URL: "http://documents:3005"
   # No database configuration needed - messaging uses SendGrid/Twilio APIs only
   # SENDGRID_* and TWILIO_* credentials are provided via External Secrets
   # Loki logging configuration (centralized logging)

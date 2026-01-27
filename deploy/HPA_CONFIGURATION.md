@@ -52,14 +52,14 @@ These values are set in the deploy workflows (`deploy-*.yml`) and represent the 
 
 | Service | Sandbox | Dev | Test | Stage | Prod |
 |---------|---------|-----|------|-------|------|
-| `hsoa-appservice-arrive` | 1-3 | 1-3 | 1-3 | 2-5 | 2-10 |
-| `hsoa-appservice-auth` | 1-2 | 1-2 | 1-2 | 2-3 | 2-5 |
-| `hsoa-microservice-brokerage` | 1-3 | 1-3 | 1-3 | 2-5 | 2-8 |
-| `hsoa-microservice-consumer` | 1-2 | 1-2 | 1-2 | 2-3 | 2-5 |
-| `hsoa-microservice-documents` | 1-2 | 1-2 | 1-2 | 2-3 | 2-5 |
-| `hsoa-microservice-messaging` | 1-2 | 1-2 | 1-2 | 2-3 | 2-3 |
+| `hsoa-appservice-arrive` | 1-3 | 1-3 | 2-3 | 2-5 | 2-10 |
+| `hsoa-appservice-auth` | 1-2 | 1-2 | 2-2 | 2-3 | 2-5 |
+| `hsoa-microservice-brokerage` | 1-3 | 1-3 | 2-3 | 2-5 | 2-8 |
+| `hsoa-microservice-consumer` | 1-2 | 1-2 | 2-2 | 2-3 | 2-5 |
+| `hsoa-microservice-documents` | 1-2 | 1-2 | 2-2 | 2-3 | 2-5 |
+| `hsoa-microservice-messaging` | 1-2 | 1-2 | 2-2 | 2-3 | 2-3 |
 
-**Note:** Stage and Prod always have `minReplicas=2` to ensure redundancy. Rate-limited services (messaging, documents) have lower maxReplicas.
+**Note:** Test, Stage, and Prod always have `minReplicas=2` to ensure redundancy. Rate-limited services (messaging, documents) have lower maxReplicas.
 
 ## Enabling HPA
 
