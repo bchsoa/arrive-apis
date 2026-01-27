@@ -2,21 +2,21 @@
   "template": "BUYER_ARRIVE_APP_LINK",
   "recipient": {
     "emailAddress": "johnschearer@homeservices.com",
-    "firstName": "John",
-    "lastName": "Schearer",
+    "firstName": "Recipient First",
+    "lastName": "Recipient Last",
     "partyId": "party-123"
   },
   "sender": {
     "emailAddress": "jschearer@bhhsne.com",
-    "firstName": "Secret",
-    "lastName": "Agent"
+    "firstName": "Sender First",
+    "lastName": "Sender Last"
   },
   "data": {
     "url": "https://app.arrive.local/auth/login?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
-    "agentFirstName": "Secret",
-    "agentLastName": "Agent",
+    "agentFirstName": "Agent First",
+    "agentLastName": "Agent Last",
     "agentPhoneNumber": "555-123-4567",
-    "agentEmail": "jschearer@bhhsne.com",
+    "agentEmail": "johnschearer@homeservices.com",
     "brokerageName": "Long Realty"
   },
   "//usage": {

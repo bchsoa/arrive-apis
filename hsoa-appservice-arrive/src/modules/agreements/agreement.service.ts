@@ -513,7 +513,7 @@ export class AgreementService {
 
     const res: SendEmailResponse = await withMicroserviceErrorHandling(
       () =>
-        this.emailClient.sendEmailTemplate({
+        this.emailClient.sendTemplatedEmail({
           recipient,
           sender,
           template: EmailTemplate.BUYER_ARRIVE_APP_LINK,
@@ -652,12 +652,12 @@ export class AgreementService {
 
         try {
           this.logger.info(
-            `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendEmailTemplate`,
+            `[SendLinks] [${i + 1}/${deliveries.length}] BEFORE await sendTemplatedEmail`,
             AgreementService.name,
           );
           const res: SendEmailResponse = await withMicroserviceErrorHandling(
             () =>
-              this.emailClient.sendEmailTemplate({
+              this.emailClient.sendTemplatedEmail({
                 recipient,
                 sender,
                 template: EmailTemplate.BUYER_ARRIVE_APP_LINK,

@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { EmailOperations } from '../api/email/email.operations';
 import { SendEmailRequest } from '../api/email/input/send.email.request';
 import { SendEmailResponse } from '../api/email/output/send.email.response';
-import { SendEmailTemplateRequest } from '../api/email/input/send.email-template.request';
+import { SendTemplatedEmailRequest } from '../api/email/input/send.email-template.request';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 @Injectable()
@@ -36,8 +36,8 @@ export class EmailClient extends EmailOperations {
     return result;
   }
 
-  async sendEmailTemplate(
-    request: SendEmailTemplateRequest,
+  async sendTemplatedEmail(
+    request: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse> {
     const response = await firstValueFrom(
       this.http.post<void>(

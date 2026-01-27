@@ -2,13 +2,13 @@
   "template": "BAA_COMPLETED_AGENT_EMAIL",
   "recipient": {
     "emailAddress": "johnschearer@homeservices.com",
-    "firstName": "John",
-    "lastName": "Schearer",
+    "firstName": "Recipient First",
+    "lastName": "Recipient Last",
     "partyId": "party-123"
   },
   "data": {
-    "buyerFirstName": "Joe",
-    "buyerLastName": "Smith"
+    "buyerFirstName": "Buyer First",
+    "buyerLastName": "Buyer Last"
   },
   "//usage": {
     "//startingDirectory": "hsoa-microservice-messaging",

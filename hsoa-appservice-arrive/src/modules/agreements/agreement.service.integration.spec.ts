@@ -101,7 +101,7 @@ describe('AgreementService Integration Tests', () => {
     } as any;
 
     mockEmailClient = {
-      sendEmailTemplate: jest.fn(),
+      sendTemplatedEmail: jest.fn(),
     } as any;
 
     mockSmsClient = {
@@ -592,7 +592,7 @@ describe('AgreementService Integration Tests', () => {
       );
 
       // Email is no longer sent automatically - it's a separate action via /send-links
-      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
 
     it('should throw error when user is not authenticated', async () => {
@@ -696,7 +696,7 @@ describe('AgreementService Integration Tests', () => {
         }
         return Promise.reject(new Error('User not found'));
       });
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         success: true,
       } as any);
 
@@ -2482,7 +2482,7 @@ describe('AgreementService Integration Tests', () => {
           return Promise.resolve({ user: agentUser });
         return Promise.reject(new Error('User not found'));
       });
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         status: 200,
       } as any);
 
@@ -2494,10 +2494,10 @@ describe('AgreementService Integration Tests', () => {
       await agreementService.sendLinks(transactionId, deliveries);
 
       // Verify email was sent to both buyers
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(2);
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalledTimes(2);
 
       // Verify first call was for primary buyer
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenNthCalledWith(
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({
           recipient: expect.objectContaining({
@@ -2507,7 +2507,7 @@ describe('AgreementService Integration Tests', () => {
       );
 
       // Verify second call was for co-buyer
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenNthCalledWith(
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
           recipient: expect.objectContaining({
@@ -2560,7 +2560,7 @@ describe('AgreementService Integration Tests', () => {
       await agreementService.sendLinks(transactionId, deliveries);
 
       // Verify no email was sent
-      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException when email fails', async () => {
@@ -2597,7 +2597,7 @@ describe('AgreementService Integration Tests', () => {
           return Promise.resolve({ user: agentUser });
         return Promise.reject(new Error('User not found'));
       });
-      mockEmailClient.sendEmailTemplate.mockRejectedValue(
+      mockEmailClient.sendTemplatedEmail.mockRejectedValue(
         new Error('SMTP connection failed'),
       );
 
@@ -2660,7 +2660,7 @@ describe('AgreementService Integration Tests', () => {
       });
 
       // First call fails, second succeeds
-      mockEmailClient.sendEmailTemplate
+      mockEmailClient.sendTemplatedEmail
         .mockRejectedValueOnce(new Error('First email failed'))
         .mockResolvedValueOnce({ status: 200 } as any);
 
@@ -2675,7 +2675,7 @@ describe('AgreementService Integration Tests', () => {
       ).rejects.toThrow(BadRequestException);
 
       // But both emails should have been attempted
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(2);
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalledTimes(2);
     });
 
     it('should throw BadRequestException when agent not found', async () => {
@@ -2741,7 +2741,7 @@ describe('AgreementService Integration Tests', () => {
           return Promise.resolve({ user: agentUser });
         return Promise.reject(new Error('User not found'));
       });
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         status: 200,
       } as any);
 
@@ -2756,8 +2756,8 @@ describe('AgreementService Integration Tests', () => {
       await agreementService.sendLinks(transactionId, deliveries);
 
       // Capture the URL sent in the email
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
-      const emailCall = mockEmailClient.sendEmailTemplate.mock
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalledTimes(1);
+      const emailCall = mockEmailClient.sendTemplatedEmail.mock
         .calls[0][0] as any;
       const url = emailCall.data.url as string;
 
@@ -2936,7 +2936,7 @@ describe('AgreementService Integration Tests', () => {
       );
 
       // Verify email was NOT sent
-      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
 
     it('should send both email and SMS when both are true', async () => {
@@ -2979,7 +2979,7 @@ describe('AgreementService Integration Tests', () => {
           return Promise.resolve({ user: agentUser });
         return Promise.reject(new Error('User not found'));
       });
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         status: 200,
       } as any);
       mockSmsClient.sendSmsTemplate.mockResolvedValue({
@@ -2993,7 +2993,7 @@ describe('AgreementService Integration Tests', () => {
       await agreementService.sendLinks(transactionId, deliveries);
 
       // Verify both email and SMS were sent
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalledTimes(1);
       expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(1);
     });
 
@@ -3221,7 +3221,7 @@ describe('AgreementService Integration Tests', () => {
       });
 
       // Email succeeds, SMS fails
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         status: 200,
       } as any);
       mockSmsClient.sendSmsTemplate.mockRejectedValue(
@@ -3238,7 +3238,7 @@ describe('AgreementService Integration Tests', () => {
       ).rejects.toThrow(BadRequestException);
 
       // Verify email was still sent successfully
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalledTimes(1);
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalledTimes(1);
       // Verify SMS was attempted
       expect(mockSmsClient.sendSmsTemplate).toHaveBeenCalledTimes(1);
     });
@@ -3320,7 +3320,7 @@ describe('AgreementService Integration Tests', () => {
           return Promise.resolve({ user: agentUser });
         return Promise.reject(new Error('User not found'));
       });
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         status: 200,
       } as any);
 

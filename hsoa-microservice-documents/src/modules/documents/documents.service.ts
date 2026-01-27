@@ -581,7 +581,7 @@ export class DocumentsService {
         try {
           const res: SendEmailResponse = await withMicroserviceErrorHandling(
             () =>
-              this.emailClient.sendEmailTemplate({
+              this.emailClient.sendTemplatedEmail({
                 recipient: recipientBuyerAgent,
                 template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
                 data: {
@@ -637,7 +637,7 @@ export class DocumentsService {
 
       const res: SendEmailResponse = await withMicroserviceErrorHandling(
         () =>
-          this.emailClient.sendEmailTemplate({
+          this.emailClient.sendTemplatedEmail({
             recipient: recipientBuyer,
             sender: recipientBuyerAgent,
             template: EmailTemplate.BAA_COMPLETED_BUYER_EMAIL,

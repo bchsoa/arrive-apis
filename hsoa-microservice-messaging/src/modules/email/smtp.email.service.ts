@@ -4,20 +4,24 @@ import { Transporter } from 'nodemailer';
 import {
   SendEmailRequest,
   SendEmailResponse,
-  SendEmailTemplateRequest,
+  SendTemplatedEmailRequest,
 } from '@hsoa/hsoa-api-messaging';
 import { ConfigService, EmailProvider } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailSenderService } from './email-sender.service';
+import {
+  EmailTemplateService,
+  footerCopyright,
+} from './email-template.service';
 
 @Injectable()
 export class SmtpEmailSenderService implements EmailSenderService {
   private transporter: Transporter;
-  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Equal Housing Opportunity.`;
 
   constructor(
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
+    private readonly emailTemplateService: EmailTemplateService,
   ) {
     const smtpConfig = this.configService.getEmailConfig('arrive');
 
@@ -65,11 +69,11 @@ export class SmtpEmailSenderService implements EmailSenderService {
         .filter((e) => e.trim());
 
       const htmlWithFooter = payload.html
-        ? `${payload.html}<br/><br/><p style="color: #666; font-size: 12px;">${this.footerDisclosure}</p>`
+        ? `${payload.html}<br/><br/><p style="color: #666; font-size: 12px;">${footerCopyright}</p>`
         : undefined;
 
       const textWithFooter = payload.text
-        ? `${payload.text}\n\n${this.footerDisclosure}`
+        ? `${payload.text}\n\n${footerCopyright}`
         : undefined;
 
       await this.transporter.sendMail({
@@ -106,7 +110,7 @@ export class SmtpEmailSenderService implements EmailSenderService {
   }
 
   async sendTemplatedEmail(
-    payload: SendEmailTemplateRequest,
+    payload: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
     const smtpConfig = this.configService.getEmailConfig('arrive');
@@ -155,11 +159,12 @@ export class SmtpEmailSenderService implements EmailSenderService {
   /**
    * Render a simple HTML version of the email template for local development
    */
-  private renderTemplateAsHtml(payload: SendEmailTemplateRequest): string {
+  private renderTemplateAsHtml(payload: SendTemplatedEmailRequest): string {
     const recipientName = `${payload.recipient.firstName} ${payload.recipient.lastName}`;
     const agentName =
       `${payload.data?.['agentFirstName'] ?? ''} ${payload.data?.['agentLastName'] ?? ''}`.trim();
     const url = payload.data?.['url'] ?? '';
+    const footerDisclosure = this.emailTemplateService.getFooterDisclosure(url);
     const brokerageName = payload.data?.['brokerageName'] ?? '';
 
     return `
@@ -195,7 +200,8 @@ export class SmtpEmailSenderService implements EmailSenderService {
       ${brokerageName || 'The Team'}</p>
     </div>
     <div class="footer">
-      <p>${this.footerDisclosure}</p>
+      <p>${footerDisclosure}</p>
+      <p>${footerCopyright}</p>
       <p><small>Template: ${payload.template} (Local Development - SMTP)</small></p>
     </div>
   </div>
@@ -207,7 +213,7 @@ export class SmtpEmailSenderService implements EmailSenderService {
   /**
    * Get appropriate subject line for the template
    */
-  private getSubjectForTemplate(payload: SendEmailTemplateRequest): string {
+  private getSubjectForTemplate(payload: SendTemplatedEmailRequest): string {
     const agentName =
       `${payload.data?.['agentFirstName'] ?? ''} ${payload.data?.['agentLastName'] ?? ''}`.trim();
 

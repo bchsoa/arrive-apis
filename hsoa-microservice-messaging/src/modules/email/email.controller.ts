@@ -10,7 +10,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   SendEmailRequest,
   SendEmailResponse,
-  SendEmailTemplateRequest,
+  SendTemplatedEmailRequest,
   EmailOperations,
 } from '@hsoa/hsoa-api-messaging';
 import { EmailService } from './email.service';
@@ -49,11 +49,11 @@ export class EmailController implements EmailOperations {
     type: SendEmailResponse,
   })
   @ApiResponse({ status: 500, description: 'Failed to send email' })
-  async sendEmailTemplate(
-    @Body() request: SendEmailTemplateRequest,
+  async sendTemplatedEmail(
+    @Body() request: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse> {
     try {
-      return await this.emailService.sendEmailTemplate(request);
+      return await this.emailService.sendTemplatedEmail(request);
     } catch {
       throw new HttpException(
         'Failed to send email',

@@ -141,7 +141,7 @@ describe('DocumentsService', () => {
     // Mock EmailClient
     mockEmailClient = {
       sendEmail: jest.fn(),
-      sendEmailTemplate: jest.fn(),
+      sendTemplatedEmail: jest.fn(),
     };
 
     // Mock PartyClient
@@ -803,7 +803,9 @@ describe('DocumentsService', () => {
         .mockResolvedValueOnce(mockBuyerAgentUser) // Buyer agent
         .mockResolvedValueOnce(mockBuyerUser) // For buyer email in sendCompletedBAABuyerNotificationEmail
         .mockResolvedValueOnce(mockCoBuyerUser); // For cobuyer email in sendCompletedBAABuyerNotificationEmail
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({ messageId: 'msg' }); // All emails
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
+        messageId: 'msg',
+      }); // All emails
 
       // Act
       const promise =
@@ -821,7 +823,7 @@ describe('DocumentsService', () => {
       expect(mockUserClient.findOne).toHaveBeenCalledWith('user-buyer-1'); // Primary buyer
       expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-1'); // Agent
       // Fire-and-forget calls make testing exact counts difficult
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
 
     it('should handle missing buyer agent parties with at least primary buyer', async () => {
@@ -835,7 +837,9 @@ describe('DocumentsService', () => {
         .mockResolvedValueOnce(mockBuyerUser) // Primary buyer
         .mockResolvedValueOnce(mockBuyerAgentUser) // Agent (needed due to dead code)
         .mockResolvedValue(mockBuyerUser); // Any other calls
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({ messageId: 'msg' });
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
+        messageId: 'msg',
+      });
 
       // Act
       await service['sendCompletedBAANotificationEmails'](transactionId);
@@ -862,7 +866,7 @@ describe('DocumentsService', () => {
         transactionId,
       );
       expect(mockUserClient.findOne).not.toHaveBeenCalled();
-      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
 
     it('should not send agent email when buyer agent has no email', async () => {
@@ -880,7 +884,7 @@ describe('DocumentsService', () => {
         .mockResolvedValueOnce(mockBuyerUser) // Primary buyer
         .mockResolvedValueOnce(agentWithoutEmail) // Agent without email
         .mockResolvedValueOnce(mockBuyerUser); // For buyer email
-      mockEmailClient.sendEmailTemplate.mockResolvedValueOnce({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValueOnce({
         messageId: 'msg-1',
       });
 
@@ -895,7 +899,7 @@ describe('DocumentsService', () => {
         transactionId,
       );
       // No emails sent because buyer emails require agent email as sender
-      expect(mockEmailClient.sendEmailTemplate).not.toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
 
     it('should continue sending emails even if one email fails', async () => {
@@ -906,7 +910,7 @@ describe('DocumentsService', () => {
       mockUserClient.findOne.mockResolvedValue(mockBuyerUser); // All user lookups
       mockUserClient.findOne.mockResolvedValueOnce(mockBuyerUser); // Primary
       mockUserClient.findOne.mockResolvedValueOnce(mockBuyerAgentUser); // Agent
-      mockEmailClient.sendEmailTemplate
+      mockEmailClient.sendTemplatedEmail
         .mockRejectedValueOnce(new Error('Email service unavailable')) // First email fails
         .mockResolvedValue({ messageId: 'msg' }); // Rest succeed
 
@@ -918,7 +922,7 @@ describe('DocumentsService', () => {
       expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
         transactionId,
       );
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
 
     it('should send emails to multiple buyer agents if present', async () => {
@@ -949,7 +953,7 @@ describe('DocumentsService', () => {
         .mockResolvedValueOnce(mockBuyerAgentUser) // First agent
         .mockResolvedValueOnce(mockSecondBuyerAgentUser) // Second agent
         .mockResolvedValue(mockBuyerUser); // Any other calls
-      mockEmailClient.sendEmailTemplate.mockResolvedValue({
+      mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         messageId: 'msg',
       });
 
@@ -960,7 +964,7 @@ describe('DocumentsService', () => {
       // Assert
       expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-1');
       expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-2');
-      expect(mockEmailClient.sendEmailTemplate).toHaveBeenCalled();
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
   });
 });

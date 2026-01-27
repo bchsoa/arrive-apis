@@ -3,7 +3,7 @@ import { IsNotEmpty, IsOptional, IsObject } from 'class-validator';
 import { EmailRecipientModel } from '../email-recipient.model';
 import { EmailTemplate } from '../email-template.enums';
 
-export class SendEmailTemplateRequest {
+export class SendTemplatedEmailRequest {
   @ApiProperty({
     description: 'Message Template to Send',
     example: 'BUYER_ARRIVE_APP_LINK',

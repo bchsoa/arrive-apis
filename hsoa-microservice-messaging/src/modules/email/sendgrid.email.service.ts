@@ -10,7 +10,7 @@ import { MailDataRequired } from '@sendgrid/mail';
 import {
   SendEmailRequest,
   SendEmailResponse,
-  SendEmailTemplateRequest,
+  SendTemplatedEmailRequest,
   EmailTemplate,
 } from '@hsoa/hsoa-api-messaging';
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
@@ -19,6 +19,7 @@ import { SendGridTemplateParameters } from 'src/models/send-grid-template-parame
 import { ConfigService, EmailProvider } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailSenderService } from './email-sender.service';
+import { footerCopyright } from './email-template.service';
 
 // file-type is ESM-only, use dynamic import
 async function getFileType(filePath: string) {
@@ -28,8 +29,6 @@ async function getFileType(filePath: string) {
 
 @Injectable()
 export class SendgridEmailSenderService implements EmailSenderService {
-  private footerDisclosure: string = `Copyright ${new Date().getFullYear()} BHH Affiliates, LLC. Equal Housing Opportunity.`;
-
   constructor(
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -105,8 +104,8 @@ export class SendgridEmailSenderService implements EmailSenderService {
       mailSettings: {
         footer: {
           enable: true,
-          text: this.footerDisclosure,
-          html: `<p>${this.footerDisclosure}</p>`,
+          text: footerCopyright,
+          html: `<p>${footerCopyright}</p>`,
         },
       },
     };
@@ -138,7 +137,7 @@ export class SendgridEmailSenderService implements EmailSenderService {
   }
 
   async sendTemplatedEmail(
-    payload: SendEmailTemplateRequest,
+    payload: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
     const sendGridConfig = this.configService.getEmailConfig('arrive');
@@ -161,8 +160,7 @@ export class SendgridEmailSenderService implements EmailSenderService {
           to: [
             {
               email: payload.recipient.emailAddress,
-              name:
-                payload.recipient.firstName + ' ' + payload.recipient.lastName,
+              name: `${payload.recipient.firstName} ${payload.recipient.lastName}`.trim(),
             },
           ],
           customArgs: {
@@ -170,7 +168,10 @@ export class SendgridEmailSenderService implements EmailSenderService {
           },
         },
       ],
-      from: sendGridConfig.senderEmail,
+      from: {
+        email: sendGridConfig.senderEmail,
+        name: `${payload.sender?.firstName ?? ''} ${payload.sender?.lastName ?? ''}`.trim(),
+      },
       templateId: sendGridTemplateParameters.sendGridTemplateId,
       dynamicTemplateData: {
         recipient_first_name: payload.recipient.firstName ?? '',
@@ -184,10 +185,10 @@ export class SendgridEmailSenderService implements EmailSenderService {
         brokerage_name: payload.data?.['brokerageName'] ?? '',
         buyer_first_name: payload.data?.['buyerFirstName'] ?? '',
         buyer_last_name: payload.data?.['buyerLastName'] ?? '',
-        footer_disclosure: this.footerDisclosure,
+        footer_disclosure: payload.data?.['footerDisclosure'] ?? '',
+        footer_copyright: footerCopyright,
         arrive_url: payload.data?.['url'] ?? '',
       },
-      replyTo: sendGridConfig.senderEmail,
       categories: sendGridTemplateParameters.sendGridCategories,
       trackingSettings: {
         clickTracking: {
@@ -202,6 +203,14 @@ export class SendgridEmailSenderService implements EmailSenderService {
         },
       },
     };
+
+    if (
+      payload.data?.['replyTo'] != null &&
+      payload.data?.['replyTo'] != undefined &&
+      payload.data['replyTo'] === payload.data?.['agentEmail']
+    ) {
+      msg.replyTo = payload.data['replyTo'];
+    }
 
     if (
       sendGridTemplateParameters.sendGridAsmGroupId &&

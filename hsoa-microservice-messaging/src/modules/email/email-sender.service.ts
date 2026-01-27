@@ -1,12 +1,12 @@
 import {
   SendEmailRequest,
   SendEmailResponse,
-  SendEmailTemplateRequest,
+  SendTemplatedEmailRequest,
 } from '@hsoa/hsoa-api-messaging';
 
 export interface EmailSenderService {
   sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse>;
   sendTemplatedEmail(
-    payload: SendEmailTemplateRequest,
+    payload: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse>;
 }
