@@ -6,6 +6,5 @@ export * from './auth.schema';
 export * from './arrive.schema';
 export * from './email.schema';
 export * from './logging.schema';
-export * from './loki.schema';
 export * from './posthog.schema';
 export * from './sms.schema';

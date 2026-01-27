@@ -278,6 +278,7 @@ describe('AgreementService Integration Tests', () => {
           useValue: {
             debug: jest.fn(),
             error: jest.fn(),
+            info: jest.fn(),
             log: jest.fn(),
             warn: jest.fn(),
             verbose: jest.fn(),

@@ -25,10 +25,7 @@ import {
   LokiConfig,
   LokiConfigSchema,
 } from './schemas/logging.schema';
-import {
-  PostHogConfig,
-  PostHogConfigSchema,
-} from './schemas/posthog.schema';
+import { PostHogConfig, PostHogConfigSchema } from './schemas/posthog.schema';
 import {
   StorageProviderConfig,
   S3ConfigSchema,
