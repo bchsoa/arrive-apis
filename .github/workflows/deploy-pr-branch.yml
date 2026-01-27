@@ -61,14 +61,41 @@ jobs:
   lint:
     name: Lint
     runs-on: arrive-apps-linux-large
+    permissions:
+      contents: write  # Required to push lint fixes
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}  # Checkout the PR branch
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
       - name: Build all packages
         run: pnpm build:all
-      - name: Run ESLint
-        run: pnpm lint:all
+      - name: Run ESLint with auto-fix
+        run: pnpm lint:all --force
+      - name: Check for lint changes
+        id: git-check
+        run: |
+          if [[ -n $(git status --porcelain) ]]; then
+            echo "changes=true" >> $GITHUB_OUTPUT
+            echo "📝 Lint fixes were applied"
+          else
+            echo "changes=false" >> $GITHUB_OUTPUT
+            echo "✅ No lint fixes needed"
+          fi
+      - name: Commit and push lint fixes
+        if: steps.git-check.outputs.changes == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "style: auto-fix lint errors
+
+          🤖 Automated lint fixes applied by CI
+
+          Co-Authored-By: github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
+          git push
 
   test:
     name: Unit Tests

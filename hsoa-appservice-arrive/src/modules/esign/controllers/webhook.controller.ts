@@ -2,7 +2,7 @@
  * Receives webhooks from DocuSign and forwards to document microservice
  * This is a thin receiver - all business logic lives in the document microservice
  */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+
 import * as common from '@nestjs/common';
 import {
   Body,

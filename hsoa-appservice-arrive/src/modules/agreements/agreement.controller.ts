@@ -268,7 +268,7 @@ export class AgreementController {
   ): Promise<DocusignSessionResponse> {
     this.logger.info(
       `[DocuSign] Received origin header: ${origin}`,
-      // eslint-disable-next-line prettier/prettier
+
       AgreementController.name,
     );
     return this.agreementsService.initiateAgentSigning(
