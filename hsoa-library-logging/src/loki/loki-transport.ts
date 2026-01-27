@@ -10,7 +10,7 @@ export const createLokiTransport = (
   const basicAuth = `${config.userName}:${config.password}`;
 
   // Build labels for Grafana filtering
-  const labels: Record<string, string> = { app: config.appName! };
+  const labels: Record<string, string> = { app: config.appName };
   if (config.namespace) labels.namespace = config.namespace;
   if (config.env) labels.env = config.env;
 

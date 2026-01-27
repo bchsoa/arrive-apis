@@ -1,17 +1,29 @@
 name: "CI/CD: Deploy to Stage"
 
-# Triggered on push to stage branch
+run-name: "APIs → stage${{ github.event.inputs.ref && format(' @ {0}', github.event.inputs.ref) || '' }}"
+
+# =============================================================================
+# Stage Deployment Workflow (Manual Only)
+# =============================================================================
+# Allows deployment of specific commits/branches/tags to stage environment
+# for pre-production testing before promoting to prod.
+# =============================================================================
 on:
-  push:
-    branches: [stage]
   workflow_dispatch:
     inputs:
+      ref:
+        description: 'Git ref to deploy (commit SHA, branch, or tag)'
+        required: false
+        default: 'develop'
+        type: string
       service:
-        description: 'Service to deploy (or all)'
+        description: 'Service to deploy (auto=detect changes, all=deploy all, or specific)'
         required: true
         type: choice
+        default: 'all'
         options:
           - all
+          - auto
           - appservice-arrive
           - appservice-auth
           - microservice-brokerage
@@ -33,91 +45,163 @@ concurrency:
 jobs:
   # ============================================================================
   # DETECT CHANGES
+  # For manual workflow_dispatch, compares selected ref against origin/develop.
+  # Uses base: 'origin/develop' because there's no push event to compare against.
+  # This detects ALL differences between selected ref and develop branch.
+  # Only runs change detection when service='auto' is selected.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
     runs-on: arrive-apps-linux-large
     outputs:
-      appservice-arrive: ${{ steps.changes.outputs.appservice-arrive }}
-      appservice-auth: ${{ steps.changes.outputs.appservice-auth }}
-      microservice-brokerage: ${{ steps.changes.outputs.microservice-brokerage }}
-      microservice-consumer: ${{ steps.changes.outputs.microservice-consumer }}
-      microservice-messaging: ${{ steps.changes.outputs.microservice-messaging }}
-      microservice-documents: ${{ steps.changes.outputs.microservice-documents }}
-      workflow-changed: ${{ steps.set-flag.outputs.workflow-changed }}
-      any-changed: ${{ steps.set-flag.outputs.any-changed }}
+      appservice-arrive: ${{ steps.final.outputs.appservice-arrive }}
+      appservice-auth: ${{ steps.final.outputs.appservice-auth }}
+      microservice-brokerage: ${{ steps.final.outputs.microservice-brokerage }}
+      microservice-consumer: ${{ steps.final.outputs.microservice-consumer }}
+      microservice-messaging: ${{ steps.final.outputs.microservice-messaging }}
+      microservice-documents: ${{ steps.final.outputs.microservice-documents }}
+      any-changed: ${{ steps.final.outputs.any-changed }}
       ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
+      deploy_ref: ${{ steps.set-vars.outputs.deploy_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.inputs.ref || 'develop' }}
           fetch-depth: 0
 
       - name: Set variables
         id: set-vars
         run: |
           echo "ecr_registry=${{ env.ECR_REGISTRY }}" >> $GITHUB_OUTPUT
+          echo "deploy_ref=${{ github.event.inputs.ref || 'develop' }}" >> $GITHUB_OUTPUT
+          echo "## Deploy Reference: ${{ github.event.inputs.ref || 'develop' }}" >> $GITHUB_STEP_SUMMARY
 
       - name: Check for changes
         id: changes
+        if: github.event.inputs.service == 'auto'
         uses: dorny/paths-filter@v3
         with:
+          base: 'origin/develop'
           filters: |
             appservice-arrive:
               - 'hsoa-appservice-arrive/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-api-brokerage/**'
               - 'hsoa-api-auth/**'
               - 'hsoa-api-messaging/**'
+              - 'hsoa-api-consumer/**'
+              - 'hsoa-api-documents/**'
               - 'deploy/charts/hsoa-appservice-arrive/**'
+              - 'deploy/dockerfiles/arrive.Dockerfile'
             appservice-auth:
               - 'hsoa-appservice-auth/**'
               - 'hsoa-api-auth/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-appservice-auth/**'
+              - 'deploy/dockerfiles/auth.Dockerfile'
             microservice-brokerage:
               - 'hsoa-microservice-brokerage/**'
               - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-documents/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-microservice-brokerage/**'
+              - 'deploy/dockerfiles/brokerage.Dockerfile'
             microservice-consumer:
               - 'hsoa-microservice-consumer/**'
               - 'hsoa-api-consumer/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-microservice-consumer/**'
+              - 'deploy/dockerfiles/consumer.Dockerfile'
             microservice-messaging:
               - 'hsoa-microservice-messaging/**'
               - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'deploy/charts/hsoa-microservice-messaging/**'
+              - 'deploy/dockerfiles/messaging.Dockerfile'
             microservice-documents:
               - 'hsoa-microservice-documents/**'
               - 'hsoa-api-documents/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
+              - 'hsoa-library-config/**'
+              - 'hsoa-library-logging/**'
+              - 'hsoa-library-health/**'
               - 'hsoa-library-storage/**'
               - 'deploy/charts/hsoa-microservice-documents/**'
-            workflow:
-              - '.github/workflows/deploy-stage.yml'
+              - 'deploy/dockerfiles/documents.Dockerfile'
 
-      - name: Set any-changed flag
-        id: set-flag
+      - name: Determine final outputs
+        id: final
         run: |
-          # If workflow file changed, trigger all services
-          if [[ "${{ steps.changes.outputs.workflow }}" == "true" ]]; then
+          SERVICE="${{ github.event.inputs.service }}"
+          if [[ "$SERVICE" == "all" ]]; then
+            echo "appservice-arrive=true" >> $GITHUB_OUTPUT
+            echo "appservice-auth=true" >> $GITHUB_OUTPUT
+            echo "microservice-brokerage=true" >> $GITHUB_OUTPUT
+            echo "microservice-consumer=true" >> $GITHUB_OUTPUT
+            echo "microservice-messaging=true" >> $GITHUB_OUTPUT
+            echo "microservice-documents=true" >> $GITHUB_OUTPUT
             echo "any-changed=true" >> $GITHUB_OUTPUT
-            echo "workflow-changed=true" >> $GITHUB_OUTPUT
-          elif [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
-             [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
-             [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
-             [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
-             [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
-             [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
-            echo "any-changed=true" >> $GITHUB_OUTPUT
-            echo "workflow-changed=false" >> $GITHUB_OUTPUT
+          elif [[ "$SERVICE" == "auto" ]]; then
+            echo "appservice-arrive=${{ steps.changes.outputs.appservice-arrive }}" >> $GITHUB_OUTPUT
+            echo "appservice-auth=${{ steps.changes.outputs.appservice-auth }}" >> $GITHUB_OUTPUT
+            echo "microservice-brokerage=${{ steps.changes.outputs.microservice-brokerage }}" >> $GITHUB_OUTPUT
+            echo "microservice-consumer=${{ steps.changes.outputs.microservice-consumer }}" >> $GITHUB_OUTPUT
+            echo "microservice-messaging=${{ steps.changes.outputs.microservice-messaging }}" >> $GITHUB_OUTPUT
+            echo "microservice-documents=${{ steps.changes.outputs.microservice-documents }}" >> $GITHUB_OUTPUT
+            if [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
+               [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
+              echo "any-changed=true" >> $GITHUB_OUTPUT
+            else
+              echo "any-changed=false" >> $GITHUB_OUTPUT
+              echo "::warning::No changes detected for any service"
+            fi
           else
-            echo "any-changed=false" >> $GITHUB_OUTPUT
-            echo "workflow-changed=false" >> $GITHUB_OUTPUT
+            # Specific service selected
+            echo "appservice-arrive=$([[ "$SERVICE" == "appservice-arrive" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "appservice-auth=$([[ "$SERVICE" == "appservice-auth" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "microservice-brokerage=$([[ "$SERVICE" == "microservice-brokerage" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "microservice-consumer=$([[ "$SERVICE" == "microservice-consumer" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "microservice-messaging=$([[ "$SERVICE" == "microservice-messaging" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "microservice-documents=$([[ "$SERVICE" == "microservice-documents" ]] && echo true || echo false)" >> $GITHUB_OUTPUT
+            echo "any-changed=true" >> $GITHUB_OUTPUT
           fi
+
+      - name: Log detected changes
+        run: |
+          echo "## Change Detection Results" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | Deploy |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-arrive | ${{ steps.final.outputs.appservice-arrive }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| appservice-auth | ${{ steps.final.outputs.appservice-auth }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-brokerage | ${{ steps.final.outputs.microservice-brokerage }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-consumer | ${{ steps.final.outputs.microservice-consumer }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-messaging | ${{ steps.final.outputs.microservice-messaging }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| microservice-documents | ${{ steps.final.outputs.microservice-documents }} |" >> $GITHUB_STEP_SUMMARY
 
   # ============================================================================
   # QUALITY GATES
@@ -126,9 +210,11 @@ jobs:
     name: Lint
     runs-on: arrive-apps-linux-large
     needs: detect-changes
-    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.detect-changes.outputs.any-changed == 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
       - name: Build all workspace packages
@@ -140,9 +226,11 @@ jobs:
     name: Unit Tests
     runs-on: arrive-apps-linux-large
     needs: detect-changes
-    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.detect-changes.outputs.any-changed == 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
       - name: Build all workspace packages
@@ -154,9 +242,11 @@ jobs:
     name: Security Audit
     runs-on: arrive-apps-linux-large
     needs: detect-changes
-    if: needs.detect-changes.outputs.any-changed == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.detect-changes.outputs.any-changed == 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
       - name: Run security audit
@@ -171,11 +261,7 @@ jobs:
     name: Build appservice-arrive
     runs-on: arrive-apps-linux-large
     needs: [detect-changes, lint, test, security]
-    if: |
-      needs.detect-changes.outputs.appservice-arrive == 'true' ||
-      needs.detect-changes.outputs.workflow-changed == 'true' ||
-      github.event.inputs.service == 'appservice-arrive' ||
-      github.event.inputs.service == 'all'
+    if: needs.detect-changes.outputs.appservice-arrive == 'true'
     permissions:
       id-token: write
       contents: read
@@ -183,10 +269,14 @@ jobs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=stage-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=stage-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -249,6 +339,8 @@ jobs:
       url: https://api.stage.arrivehome.net
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -331,11 +423,7 @@ jobs:
     name: Build appservice-auth
     runs-on: arrive-apps-linux-large
     needs: [detect-changes, lint, test, security]
-    if: |
-      needs.detect-changes.outputs.appservice-auth == 'true' ||
-      needs.detect-changes.outputs.workflow-changed == 'true' ||
-      github.event.inputs.service == 'appservice-auth' ||
-      github.event.inputs.service == 'all'
+    if: needs.detect-changes.outputs.appservice-auth == 'true'
     permissions:
       id-token: write
       contents: read
@@ -343,10 +431,14 @@ jobs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=stage-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=stage-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -406,6 +498,8 @@ jobs:
       name: stage
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -453,10 +547,14 @@ jobs:
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
             --set configMapValues.NAMESPACE="authservice" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
@@ -471,11 +569,7 @@ jobs:
     name: Build microservice-brokerage
     runs-on: arrive-apps-linux-large
     needs: [detect-changes, lint, test, security]
-    if: |
-      needs.detect-changes.outputs.microservice-brokerage == 'true' ||
-      needs.detect-changes.outputs.workflow-changed == 'true' ||
-      github.event.inputs.service == 'microservice-brokerage' ||
-      github.event.inputs.service == 'all'
+    if: needs.detect-changes.outputs.microservice-brokerage == 'true'
     permissions:
       id-token: write
       contents: read
@@ -483,10 +577,14 @@ jobs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=stage-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=stage-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -544,6 +642,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -590,6 +690,9 @@ jobs:
             --set configMapValues.NODE_ENV="staging" \
             --set configMapValues.NAMESPACE="brokerage" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set autoscaling.enabled=true \
@@ -608,11 +711,7 @@ jobs:
     name: Build microservice-consumer
     runs-on: arrive-apps-linux-large
     needs: [detect-changes, lint, test, security]
-    if: |
-      needs.detect-changes.outputs.microservice-consumer == 'true' ||
-      needs.detect-changes.outputs.workflow-changed == 'true' ||
-      github.event.inputs.service == 'microservice-consumer' ||
-      github.event.inputs.service == 'all'
+    if: needs.detect-changes.outputs.microservice-consumer == 'true'
     permissions:
       id-token: write
       contents: read
@@ -620,10 +719,14 @@ jobs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=stage-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=stage-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -681,6 +784,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -728,10 +833,14 @@ jobs:
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
             --set configMapValues.NAMESPACE="consumer" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
@@ -746,11 +855,7 @@ jobs:
     name: Build microservice-messaging
     runs-on: arrive-apps-linux-large
     needs: [detect-changes, lint, test, security]
-    if: |
-      needs.detect-changes.outputs.microservice-messaging == 'true' ||
-      needs.detect-changes.outputs.workflow-changed == 'true' ||
-      github.event.inputs.service == 'microservice-messaging' ||
-      github.event.inputs.service == 'all'
+    if: needs.detect-changes.outputs.microservice-messaging == 'true'
     permissions:
       id-token: write
       contents: read
@@ -758,10 +863,14 @@ jobs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=stage-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=stage-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -819,6 +928,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -870,11 +981,15 @@ jobs:
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
             --set configMapValues.NAMESPACE="messaging" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=2 \
+            --set autoscaling.minReplicas=2 \
+            --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -888,11 +1003,7 @@ jobs:
     name: Build microservice-documents
     runs-on: arrive-apps-linux-large
     needs: [detect-changes, lint, test, security]
-    if: |
-      needs.detect-changes.outputs.microservice-documents == 'true' ||
-      needs.detect-changes.outputs.workflow-changed == 'true' ||
-      github.event.inputs.service == 'microservice-documents' ||
-      github.event.inputs.service == 'all'
+    if: needs.detect-changes.outputs.microservice-documents == 'true'
     permissions:
       id-token: write
       contents: read
@@ -900,10 +1011,14 @@ jobs:
       image_tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=stage-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=stage-${SHORT_SHA}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -961,6 +1076,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.detect-changes.outputs.deploy_ref }}
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -1029,15 +1146,16 @@ jobs:
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
-            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set configMapValues.AGENT_APP_URL="https://agent.stage.arrivehome.net" \
             --set configMapValues.BUYER_APP_URL="https://app.stage.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=3 \
             --timeout 600s
 

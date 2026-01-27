@@ -10,6 +10,7 @@ export * from './api/companies/company.operations';
 export * from './http/company.client';
 
 // Agents
+export * from './api/agents/agent-communication-preference.enum';
 export * from './api/agents/input/create.agent.request';
 export * from './api/agents/output/create.agent.response';
 export * from './api/agents/output/get.agent.response';

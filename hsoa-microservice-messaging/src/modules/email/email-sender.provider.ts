@@ -4,6 +4,7 @@ import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { ModuleRef } from '@nestjs/core';
 import { EmailSenderService } from './email-sender.service';
 import { SendgridEmailSenderService } from './sendgrid.email.service';
+import { SmtpEmailSenderService } from './smtp.email.service';
 import { EmailService } from './email.service';
 
 export const EMAIL_SENDER_SERVICE_INJECTION_TOKEN = 'EMAIL_SENDER_SERVICE';
@@ -23,6 +24,8 @@ export const emailSenderServiceProvider: Provider = {
     switch (provider) {
       case EmailProvider.SENDGRID.valueOf():
         return moduleRef.create(SendgridEmailSenderService);
+      case EmailProvider.SMTP.valueOf():
+        return moduleRef.create(SmtpEmailSenderService);
       default:
         logger.error(
           `Unsupported email provider: "${provider}"`,

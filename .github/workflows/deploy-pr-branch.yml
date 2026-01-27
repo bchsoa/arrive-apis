@@ -531,6 +531,10 @@ jobs:
             --set configMapValues.DATABASE_USER="admin" \
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
             --set externalSecrets.enabled=true \
             --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
             --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
@@ -591,6 +595,9 @@ jobs:
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
             --set externalSecrets.enabled=true \
             --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
             --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
@@ -650,6 +657,10 @@ jobs:
             --set configMapValues.DATABASE_USER="admin" \
             --set configMapValues.DATABASE_PASSWORD="admin" \
             --set configMapValues.DATABASE_SSL="false" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
             --set externalSecrets.enabled=true \
             --set-string externalSecrets.secrets.DATABASE_HOST.key="" \
             --set-string externalSecrets.secrets.DATABASE_PORT.key="" \
@@ -703,6 +714,10 @@ jobs:
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.NAMESPACE="${NAMESPACE}" \
             --set configMapValues.ENV="sandbox" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
@@ -785,8 +800,9 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
-            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.${NAMESPACE}.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \

@@ -118,7 +118,7 @@ export class UsersService {
   }
 
   async findBySub(sub: string): Promise<GetUserResponse> {
-    this.logger.log(
+    this.logger.info(
       `[${UsersService.name}] - findBySub called: sub=${sub}`,
       UsersService.name,
     );
@@ -136,7 +136,7 @@ export class UsersService {
       throw new NotFoundException(`User with SUB ${sub} not found`);
     }
 
-    this.logger.log(
+    this.logger.info(
       `[${UsersService.name}] - findBySub: Found user ${user.id}`,
       UsersService.name,
     );
@@ -158,7 +158,7 @@ export class UsersService {
     email: string,
     provider: string = 'cognito',
   ): Promise<GetUserResponse> {
-    this.logger.log(
+    this.logger.info(
       `[${UsersService.name}] - findOrProvisionBySub called: sub=${sub}, email=${email}, provider=${provider}`,
       UsersService.name,
     );
@@ -179,7 +179,7 @@ export class UsersService {
         );
       }
 
-      this.logger.log(
+      this.logger.info(
         `[${UsersService.name}] - Found existing user by sub: ${user.id}`,
         UsersService.name,
       );
@@ -206,7 +206,7 @@ export class UsersService {
 
       if (!user.sub) {
         // Link Cognito identity to existing user record
-        this.logger.log(
+        this.logger.info(
           `[${UsersService.name}] - Linking Cognito identity to existing user: ${user.id}`,
           UsersService.name,
         );
@@ -227,7 +227,7 @@ export class UsersService {
     }
 
     // 3. Create minimal user record (JIT provisioning)
-    this.logger.log(
+    this.logger.info(
       `[${UsersService.name}] - JIT provisioning new user: email=${email}, sub=${sub}`,
       UsersService.name,
     );
@@ -247,7 +247,7 @@ export class UsersService {
       // firstName, lastName, phone remain undefined (to be collected later)
 
       await entityManager.save(newUser);
-      this.logger.log(
+      this.logger.info(
         `[${UsersService.name}] - Created new user: ${newUser.id}`,
         UsersService.name,
       );
@@ -257,7 +257,7 @@ export class UsersService {
       userProfile.createdBy = 'system-jit';
       userProfile.user = newUser;
       await entityManager.save(userProfile);
-      this.logger.log(
+      this.logger.info(
         `[${UsersService.name}] - Created user profile for user: ${newUser.id}`,
         UsersService.name,
       );

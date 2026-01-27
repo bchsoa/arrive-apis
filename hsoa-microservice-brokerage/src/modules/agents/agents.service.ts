@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   CreateAgentRequest,
   CreateAgentResponse,
@@ -8,6 +8,7 @@ import {
 } from '@hsoa/hsoa-api-brokerage';
 import { AgentEntity } from './entities/agent.entity';
 import { AgentLicenseEntity } from './entities/agent-license.entity';
+import { AgentPreferencesEntity } from './entities/agent-preferences.entity';
 
 @Injectable()
 export class AgentsService {
@@ -23,14 +24,12 @@ export class AgentsService {
   async create(request: CreateAgentRequest): Promise<CreateAgentResponse> {
     const existing = await this.agentRepository.findOne({
       where: { userId: request.userId },
-      relations: ['company'],
+      relations: ['company', 'preferences'],
     });
 
     if (existing) {
       // Use database transaction when updating agent and license
       return await this.dataSource.transaction(async (entityManager) => {
-        existing.commissionPercentage = request.commissionPercentage;
-
         await entityManager.save(existing);
 
         let license = await entityManager.findOne(AgentLicenseEntity, {
@@ -50,10 +49,21 @@ export class AgentsService {
 
         await entityManager.save(license);
 
+        const preferences = await this.upsertPreferences(
+          entityManager,
+          existing,
+          request,
+        );
+        const resolvedPreferences = preferences ?? existing.preferences ?? null;
+
         const response = new CreateAgentResponse();
         response.id = existing.id;
         response.userId = existing.userId;
-        response.commissionPercentage = existing.commissionPercentage ?? 0;
+        response.commissionPercentage =
+          resolvedPreferences?.commissionPercentage;
+        response.communicationPreference =
+          resolvedPreferences?.communicationPreference;
+        response.flatFeeCommission = resolvedPreferences?.flatFeeCommission;
 
         return response;
       });
@@ -64,8 +74,6 @@ export class AgentsService {
       const agent = new AgentEntity();
       agent.createdBy = request.createdBy;
       agent.userId = request.userId;
-      agent.commissionPercentage = request.commissionPercentage;
-
       await entityManager.save(agent);
 
       const license = new AgentLicenseEntity();
@@ -76,11 +84,19 @@ export class AgentsService {
 
       await entityManager.save(license);
 
+      const preferences = await this.upsertPreferences(
+        entityManager,
+        agent,
+        request,
+      );
+
       const response = new CreateAgentResponse();
       response.id = agent.id;
       response.userId = agent.userId;
       // response.companyId = company.id;
-      response.commissionPercentage = agent.commissionPercentage ?? 0;
+      response.commissionPercentage = preferences?.commissionPercentage;
+      response.communicationPreference = preferences?.communicationPreference;
+      response.flatFeeCommission = preferences?.flatFeeCommission;
 
       return response;
     });
@@ -89,7 +105,7 @@ export class AgentsService {
   async findByUserId(userId: string): Promise<GetAgentResponse | null> {
     const agent = await this.agentRepository.findOne({
       where: { userId },
-      relations: ['company'],
+      relations: ['company', 'preferences'],
     });
 
     if (!agent) {
@@ -104,10 +120,51 @@ export class AgentsService {
     response.id = agent.id;
     response.userId = agent.userId;
     response.companyId = agent.company!.id;
-    response.commissionPercentage = agent.commissionPercentage!;
+    response.commissionPercentage = agent.preferences?.commissionPercentage;
     response.licenseNumber = license?.licenseNumber || '';
     response.licenseState = license?.licenseState || '';
+    response.communicationPreference =
+      agent.preferences?.communicationPreference;
+    response.flatFeeCommission = agent.preferences?.flatFeeCommission;
 
     return response;
+  }
+
+  private async upsertPreferences(
+    entityManager: EntityManager,
+    agent: AgentEntity,
+    request: CreateAgentRequest,
+  ): Promise<AgentPreferencesEntity | null> {
+    if (
+      request.communicationPreference === undefined &&
+      request.flatFeeCommission === undefined &&
+      request.commissionPercentage === undefined
+    ) {
+      return null;
+    }
+
+    let preferences = await entityManager.findOne(AgentPreferencesEntity, {
+      where: { agent: { id: agent.id } },
+    });
+
+    if (!preferences) {
+      preferences = new AgentPreferencesEntity();
+      preferences.createdBy = 'system';
+      preferences.agent = agent;
+    }
+
+    if (request.communicationPreference !== undefined) {
+      preferences.communicationPreference = request.communicationPreference;
+    }
+
+    if (request.commissionPercentage !== undefined) {
+      preferences.commissionPercentage = request.commissionPercentage;
+    }
+
+    if (request.flatFeeCommission !== undefined) {
+      preferences.flatFeeCommission = request.flatFeeCommission;
+    }
+
+    return entityManager.save(preferences);
   }
 }

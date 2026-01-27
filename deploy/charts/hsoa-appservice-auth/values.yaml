@@ -101,13 +101,20 @@ configMapValues:
   NODE_ENV: "development"
   # Database - service-specific configuration only
   DATABASE_SCHEMA: "auth"
-  DATABASE_SSL: "true"  # Production default (RDS requires SSL)
+  DATABASE_SSL: "true" # Production default (RDS requires SSL)
+  # Service discovery - proactive configuration to prevent 503 errors
+  # when developers add new inter-service dependencies
+  # Note: No AUTH_SERVICE_URL here - auth doesn't need to call itself
+  BROKERAGE_SERVICE_URL: "http://brokerage:3100"
+  CONSUMER_SERVICE_URL: "http://consumer:3003"
+  DOCUMENTS_SERVICE_URL: "http://documents:3005"
+  MESSAGING_SERVICE_URL: "http://messaging:3004"
   # DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD
   # are NOT set here to avoid confusion. They come from:
   #   - PR builds: workflow --set commands → ConfigMap
   #   - Sandbox/Prod: External Secrets → Secret
   # Loki logging configuration (centralized logging)
-  LOKI_ENABLED: "true"
+  LOGGING_PROVIDER: "loki"
   LOKI_HOST: "http://loki-gateway.monitoring.svc.cluster.local"
   LOKI_USERNAME: "arrive"
   APP_NAME: "appservice-auth"

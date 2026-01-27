@@ -45,10 +45,14 @@ export class BrokerageTransactionClient extends BrokerageTransactionOperations {
 
   async findAll(
     agentUserId?: string,
+    envelopeId?: string,
   ): Promise<GetBrokerageTransactionsResponse> {
-    const url = agentUserId
-      ? `${this.serviceUrl}/api/v1/brokerages/transactions?agentUserId=${encodeURIComponent(agentUserId)}`
-      : `${this.serviceUrl}/api/v1/brokerages/transactions`;
+    let url = `${this.serviceUrl}/api/v1/brokerages/transactions`;
+    if (envelopeId) {
+      url += `?envelopeId=${encodeURIComponent(envelopeId)}`;
+    } else if (agentUserId) {
+      url += `?agentUserId=${encodeURIComponent(agentUserId)}`;
+    }
     return this.getData<GetBrokerageTransactionsResponse>(url);
   }
 

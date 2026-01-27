@@ -15,8 +15,14 @@ import {
   TransactionStatus,
   CreatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
-import { UserClient, CreateUserRequest } from '@hsoa/hsoa-api-auth';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+import {
+  UserClient,
+  CreateUserRequest,
+  CreateUserResponse,
+} from '@hsoa/hsoa-api-auth';
 import { DocumentTypeClient, DocumentType } from '@hsoa/hsoa-api-documents';
+import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import { PartyEntity } from '../parties/entities/party.entity';
@@ -41,6 +47,7 @@ export class TransactionsService {
     private readonly documentTypeClient: DocumentTypeClient,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly logger: LoggerService,
   ) {}
 
   async create(
@@ -68,31 +75,48 @@ export class TransactionsService {
       let userId: string;
       try {
         // Try to find existing user by email
-        const existingUser = await this.userClient.findByEmail(party.email!);
+        const existingUser = await withMicroserviceErrorHandling(
+          () => this.userClient.findByEmail(party.email!),
+          `Failed to lookup user by email ${party.email}`,
+          this.logger,
+          TransactionsService.name,
+        );
         userId = existingUser.user.id;
-      } catch {
-        // User doesn't exist, create new user in auth.users
-        const createUserRequest: CreateUserRequest = {
-          provider: 'local',
-          username: party.email!.split('@')[0],
-          password: 'TempPassword123!',
-          firstName: party.firstName!,
-          middleName: party.middleName,
-          lastName: party.lastName!,
-          email: party.email!,
-          phone: party.phone!,
-          address1: party.address1,
-          address2: party.address2,
-          city: party.city,
-          state: party.state,
-          postalCode: party.postalCode,
-          sourceSystem: 'ARRIVE',
-          verified: false,
-          enabled: true,
-        };
+      } catch (error: unknown) {
+        // Only create user if not found (404), other errors should propagate
+        if (error instanceof NotFoundException) {
+          // User doesn't exist, create new user in auth.users
+          const createUserRequest: CreateUserRequest = {
+            provider: 'local',
+            username: party.email!.split('@')[0],
+            password: 'TempPassword123!',
+            firstName: party.firstName!,
+            middleName: party.middleName,
+            lastName: party.lastName!,
+            email: party.email!,
+            phone: party.phone!,
+            address1: party.address1,
+            address2: party.address2,
+            city: party.city,
+            state: party.state,
+            postalCode: party.postalCode,
+            sourceSystem: 'ARRIVE',
+            verified: false,
+            enabled: true,
+          };
 
-        const createdUser = await this.userClient.create(createUserRequest);
-        userId = createdUser.id;
+          const createdUser =
+            await withMicroserviceErrorHandling<CreateUserResponse>(
+              () => this.userClient.create(createUserRequest),
+              `Failed to create user for party ${party.email}`,
+              this.logger,
+              TransactionsService.name,
+            );
+          userId = createdUser.id;
+        } else {
+          // Other errors (500, 400, etc.) should propagate
+          throw error;
+        }
       }
 
       partyUserMappings.push({ party, userId });
@@ -210,6 +234,38 @@ export class TransactionsService {
     const response = new GetBrokerageTransactionsResponse();
     response.transactions = convertBrokerageTransactionEntities(
       transactions,
+      documentTypeMap,
+    );
+    return response;
+  }
+
+  async findByEnvelopeId(
+    envelopeId: string,
+  ): Promise<GetBrokerageTransactionsResponse> {
+    const transaction = await this.brokerageTransactionRepository.findOne({
+      where: { envelopeId: envelopeId },
+      relations: [
+        'buyerAgent',
+        'sellerAgent',
+        'transactionAgreements',
+        'transactionDocuments',
+      ],
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(
+        `Brokerage transaction with envelopeId ${envelopeId} not found`,
+      );
+    }
+
+    // Fetch document types for enrichment
+    const documentTypeMap = await this.fetchDocumentTypesForTransactions([
+      transaction,
+    ]);
+
+    const response = new GetBrokerageTransactionsResponse();
+    response.transactions = convertBrokerageTransactionEntities(
+      [transaction],
       documentTypeMap,
     );
     return response;
@@ -475,7 +531,12 @@ export class TransactionsService {
     const map = new Map<string, PartyEntity>();
 
     for (const party of existingCobuyerParties) {
-      const user = await this.userClient.findOne(party.userId);
+      const user = await withMicroserviceErrorHandling(
+        () => this.userClient.findOne(party.userId),
+        `Failed to retrieve user ${party.userId}`,
+        this.logger,
+        TransactionsService.name,
+      );
       map.set(user.user.email, party);
     }
 
@@ -504,10 +565,19 @@ export class TransactionsService {
     cobuyer: CreatePartyRequest,
   ): Promise<string> {
     try {
-      const existingUser = await this.userClient.findByEmail(cobuyer.email!);
+      const existingUser = await withMicroserviceErrorHandling(
+        () => this.userClient.findByEmail(cobuyer.email!),
+        `Failed to lookup user by email ${cobuyer.email}`,
+        this.logger,
+        TransactionsService.name,
+      );
       return existingUser.user.id;
-    } catch {
-      return this.createNewUserFromPartyRequest(cobuyer);
+    } catch (error: unknown) {
+      // Only create user if not found (404), other errors should propagate
+      if (error instanceof NotFoundException) {
+        return this.createNewUserFromPartyRequest(cobuyer);
+      }
+      throw error;
     }
   }
 
@@ -532,7 +602,12 @@ export class TransactionsService {
     createUserRequest.verified = false;
     createUserRequest.enabled = true;
 
-    const createdUser = await this.userClient.create(createUserRequest);
+    const createdUser = await withMicroserviceErrorHandling(
+      () => this.userClient.create(createUserRequest),
+      `Failed to create user for party ${party.email}`,
+      this.logger,
+      TransactionsService.name,
+    );
     return createdUser.id;
   }
 
@@ -612,7 +687,12 @@ export class TransactionsService {
       postalCode: partyRequest.postalCode,
     };
 
-    await this.userClient.update(userId, updateRequest);
+    await withMicroserviceErrorHandling(
+      () => this.userClient.update(userId, updateRequest),
+      `Failed to update user ${userId}`,
+      this.logger,
+      TransactionsService.name,
+    );
   }
 
   /**
@@ -644,13 +724,13 @@ export class TransactionsService {
 
     await Promise.all(
       Array.from(documentTypeIds).map(async (typeId) => {
-        try {
-          const response = await this.documentTypeClient.findOne(typeId);
-          documentTypeMap.set(typeId, response.documentType);
-        } catch (error) {
-          // Log error but don't fail - just skip this document type
-          console.error(`Failed to fetch document type ${typeId}:`, error);
-        }
+        const response = await withMicroserviceErrorHandling(
+          () => this.documentTypeClient.findOne(typeId),
+          `Failed to fetch document type ${typeId}`,
+          this.logger,
+          TransactionsService.name,
+        );
+        documentTypeMap.set(typeId, response.documentType);
       }),
     );
 

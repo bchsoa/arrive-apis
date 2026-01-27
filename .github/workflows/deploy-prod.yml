@@ -1,5 +1,7 @@
 name: "CI/CD: Deploy to Prod"
 
+run-name: "APIs → prod${{ github.event_name == 'release' && format(' @ {0}', github.event.release.tag_name) || (github.event.inputs.ref && format(' @ {0}', github.event.inputs.ref) || '') }}"
+
 # =============================================================================
 # Production Deployment Workflow
 # =============================================================================
@@ -78,6 +80,9 @@ jobs:
 
   # ============================================================================
   # DETECT CHANGES
+  # For releases: compares release tag against target_commitish (the branch it was created from).
+  # For manual workflow_dispatch: compares selected ref against origin/develop.
+  # Only runs change detection when service='auto' or on release trigger.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
@@ -124,6 +129,7 @@ jobs:
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
               - 'hsoa-library-health/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-api-brokerage/**'
               - 'hsoa-api-auth/**'
               - 'hsoa-api-messaging/**'
@@ -143,6 +149,8 @@ jobs:
             microservice-brokerage:
               - 'hsoa-microservice-brokerage/**'
               - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-documents/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
@@ -152,6 +160,7 @@ jobs:
             microservice-consumer:
               - 'hsoa-microservice-consumer/**'
               - 'hsoa-api-consumer/**'
+              - 'hsoa-library-auth/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
@@ -170,6 +179,9 @@ jobs:
             microservice-documents:
               - 'hsoa-microservice-documents/**'
               - 'hsoa-api-documents/**'
+              - 'hsoa-api-auth/**'
+              - 'hsoa-api-brokerage/**'
+              - 'hsoa-api-messaging/**'
               - 'hsoa-library-commons/**'
               - 'hsoa-library-config/**'
               - 'hsoa-library-logging/**'
@@ -587,6 +599,10 @@ jobs:
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
             --set configMapValues.NAMESPACE="authservice" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
@@ -719,6 +735,9 @@ jobs:
             --set configMapValues.NODE_ENV="production" \
             --set configMapValues.NAMESPACE="brokerage" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
@@ -852,10 +871,14 @@ jobs:
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
             --set configMapValues.NAMESPACE="consumer" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
+            --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=5 \
             --timeout 600s
 
@@ -989,10 +1012,14 @@ jobs:
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
             --set configMapValues.NAMESPACE="messaging" \
+            --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
+            --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=3 \
             --timeout 600s
 
@@ -1144,15 +1171,16 @@ jobs:
             --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
-            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
+            --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
+            --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
             --set configMapValues.BUYER_APP_URL="https://app.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=1 \
+            --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=5 \
             --timeout 600s
 

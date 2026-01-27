@@ -34,6 +34,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  mailhog:
+    image: 'mailhog/mailhog:latest'
+    container_name: hsoa-mailhog
+    ports:
+      - '1025:1025'  # SMTP port
+      - '8025:8025'  # Web UI port
+    healthcheck:
+      test: [ 'CMD', 'echo', 'quit', '|', 'nc', 'localhost', '1025' ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres-data:

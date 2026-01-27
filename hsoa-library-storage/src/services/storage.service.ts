@@ -29,7 +29,7 @@ export class StorageService extends StorageProvider {
     // Get storage configuration from ConfigService
     const config = this.configService.getStorageConfig('storage');
 
-    this.logger.log(
+    this.logger.info(
       `Initializing storage service with provider: ${config.provider}`,
       StorageService.name,
     );
@@ -55,7 +55,7 @@ export class StorageService extends StorageProvider {
         );
     }
 
-    this.logger.log(
+    this.logger.info(
       'Storage service initialized successfully',
       StorageService.name,
     );

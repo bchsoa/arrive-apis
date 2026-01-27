@@ -32,7 +32,7 @@ describe('UsersService Integration Tests', () => {
   // Mocked so we can use loggerProvider
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig'
+    'getEnvironment' | 'getLoggingConfig'
   >;
 
   // Increase timeout for integration tests
@@ -45,7 +45,7 @@ describe('UsersService Integration Tests', () => {
   beforeAll(async () => {
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-users-service',
         logLevel: 'debug',
       }),

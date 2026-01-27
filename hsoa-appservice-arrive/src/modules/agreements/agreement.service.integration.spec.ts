@@ -23,7 +23,11 @@ import {
   BrokerageTransaction,
   Party,
 } from '@hsoa/hsoa-api-brokerage';
-import { UserClient, User } from '@hsoa/hsoa-api-auth';
+import {
+  UserClient,
+  User,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import { EmailClient, SmsClient } from '@hsoa/hsoa-api-messaging';
 import {
   DocumentTemplateClient,
@@ -36,7 +40,7 @@ import { AuthContextService } from '@hsoa/hsoa-library-auth';
 import { unhash } from '@hsoa/hsoa-library-commons';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { DocusignService } from '../esign/services/docusign.service';
-import { PhmLambdaClient } from './clients/phm-lambda.client';
+import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 
 describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;
@@ -49,7 +53,7 @@ describe('AgreementService Integration Tests', () => {
   let mockAuthContextService: jest.Mocked<AuthContextService>;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLokiConfig' | 'getAppUrl' | 'getDocuSignConfig'
+    'getEnvironment' | 'getLoggingConfig' | 'getAppUrl' | 'getDocuSignConfig'
   >;
   let mockDocumentTemplateClient: jest.Mocked<DocumentTemplateClient>;
   let mockDocumentTypeClient: jest.Mocked<DocumentTypeClient>;
@@ -123,7 +127,7 @@ describe('AgreementService Integration Tests', () => {
 
     mockConfigService = {
       getEnvironment: jest.fn().mockReturnValue('test'),
-      getLokiConfig: jest.fn().mockReturnValue({
+      getLoggingConfig: jest.fn().mockReturnValue({
         appName: 'test-microservice-documents',
         logLevel: 'debug',
       }),
@@ -262,6 +266,12 @@ describe('AgreementService Integration Tests', () => {
         {
           provide: PhmLambdaClient,
           useValue: mockPhmLambdaClient,
+        },
+        {
+          provide: CommunicationConsentClient,
+          useValue: {
+            upsertByUserId: jest.fn(),
+          },
         },
         {
           provide: LoggerService,
@@ -2762,7 +2772,7 @@ describe('AgreementService Integration Tests', () => {
       expect(decodedHash).toContain(`transactionId:${transactionId}`);
     });
 
-    it('should throw ConflictException when agent profile is missing firstName', async () => {
+    it('should throw BadRequestException when agent profile is missing firstName', async () => {
       const buyerParty = createTestParty({
         id: 'buyer-party-123',
         userId: 'buyer-user-123',
@@ -2799,7 +2809,7 @@ describe('AgreementService Integration Tests', () => {
 
       await expect(
         agreementService.sendLinks(transactionId, deliveries),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(BadRequestException);
       await expect(
         agreementService.sendLinks(transactionId, deliveries),
       ).rejects.toThrow(
@@ -2807,7 +2817,7 @@ describe('AgreementService Integration Tests', () => {
       );
     });
 
-    it('should throw ConflictException when agent profile is missing lastName', async () => {
+    it('should throw BadRequestException when agent profile is missing lastName', async () => {
       const buyerParty = createTestParty({
         id: 'buyer-party-123',
         userId: 'buyer-user-123',
@@ -2844,7 +2854,7 @@ describe('AgreementService Integration Tests', () => {
 
       await expect(
         agreementService.sendLinks(transactionId, deliveries),
-      ).rejects.toThrow(ConflictException);
+      ).rejects.toThrow(BadRequestException);
       await expect(
         agreementService.sendLinks(transactionId, deliveries),
       ).rejects.toThrow(
