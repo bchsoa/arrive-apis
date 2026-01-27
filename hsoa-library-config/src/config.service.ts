@@ -34,6 +34,7 @@ import {
   EmailProvider,
   EmailProviderConfig,
   SendGridConfigSchema,
+  SmtpConfigSchema,
 } from './schemas/email.schema';
 import { EnvLoader } from './loaders/env-loader';
 import { ConfigValidator } from './validation/config-validator';
@@ -360,6 +361,26 @@ export class ConfigService {
       return ConfigValidator.validateOrExit(
         SendGridConfigSchema,
         rawConfig as unknown,
+        serviceName,
+      );
+    }
+
+    if (provider == EmailProvider.SMTP.valueOf()) {
+      const rawConfig = {
+        provider: EmailProvider.SMTP,
+        host: EnvLoader.getString('SMTP_HOST'),
+        port: EnvLoader.parseInt('SMTP_PORT'),
+        secure: EnvLoader.parseBoolean('SMTP_SECURE', false),
+        senderEmail: EnvLoader.getString('SMTP_SENDER_EMAIL'),
+        senderFirstName: EnvLoader.getString('SMTP_SENDER_FIRSTNAME'),
+        senderLastName: EnvLoader.getString('SMTP_SENDER_LASTNAME'),
+        username: EnvLoader.getOptionalString('SMTP_USERNAME'),
+        password: EnvLoader.getOptionalString('SMTP_PASSWORD'),
+      };
+
+      return ConfigValidator.validateOrExit(
+        SmtpConfigSchema,
+        rawConfig,
         serviceName,
       );
     }

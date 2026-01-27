@@ -1,9 +1,4 @@
-import {
-  GetUserResponse,
-  User,
-  UserClient,
-  CommunicationConsentClient,
-} from '@hsoa/hsoa-api-auth';
+import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
   Logger,
@@ -11,7 +6,6 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
 import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
@@ -41,7 +35,6 @@ import {
   hash,
 } from '@hsoa/hsoa-library-commons';
 import {
-  AgentClient,
   BrokerageTransaction,
   BrokerageTransactionClient,
   CreatePartyRequest,
@@ -93,10 +86,7 @@ export class AgreementService {
   constructor(
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
-    private readonly agentClient: AgentClient,
     private readonly userClient: UserClient,
-    private readonly consentClient: CommunicationConsentClient,
-    private readonly http: HttpService,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,

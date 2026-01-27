@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import * as path from 'path';
 import * as fs from 'fs';
 import sgMail from '@sendgrid/mail';
@@ -12,7 +16,7 @@ import {
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
 import { SendGridAttachment } from 'src/models/send-grid-attachment.model';
 import { SendGridTemplateParameters } from 'src/models/send-grid-template-parameters.model';
-import { ConfigService } from '@hsoa/hsoa-library-config';
+import { ConfigService, EmailProvider } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailSenderService } from './email-sender.service';
 
@@ -34,6 +38,13 @@ export class SendgridEmailSenderService implements EmailSenderService {
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
     const sendGridConfig = this.configService.getEmailConfig('arrive');
+
+    if (sendGridConfig.provider !== EmailProvider.SENDGRID) {
+      throw new ConflictException(
+        'SendGrid service requires SendGrid provider configuration',
+      );
+    }
+
     sgMail.setApiKey(sendGridConfig.apiKey);
     const attachments: SendGridAttachment[] = [];
 
@@ -131,6 +142,13 @@ export class SendgridEmailSenderService implements EmailSenderService {
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
     const sendGridConfig = this.configService.getEmailConfig('arrive');
+
+    if (sendGridConfig.provider !== EmailProvider.SENDGRID) {
+      throw new ConflictException(
+        'SendGrid service requires SendGrid provider configuration',
+      );
+    }
+
     sgMail.setApiKey(sendGridConfig.apiKey);
 
     const sendGridTemplateParameters = this.getSendGridTemplateParameters(
@@ -225,6 +243,13 @@ export class SendgridEmailSenderService implements EmailSenderService {
     template: EmailTemplate,
   ): SendGridTemplateParameters {
     const sendGridConfig = this.configService.getEmailConfig('arrive');
+
+    if (sendGridConfig.provider !== EmailProvider.SENDGRID) {
+      throw new ConflictException(
+        'SendGrid service requires SendGrid provider configuration',
+      );
+    }
+
     const sendGridTemplateParameters = new SendGridTemplateParameters();
     switch (template) {
       case EmailTemplate.BUYER_ARRIVE_APP_LINK:
