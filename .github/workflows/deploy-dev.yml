@@ -349,8 +349,8 @@ jobs:
             --set configMapValues.AGENT_APP_URL="https://agent-new.dev.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/dev/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/dev/loki-push" \
-            # --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/dev/phm" \
-            # --set configMapValues.PHM_LAMBDA_URL="https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/" \
+            --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/dev/phm" \
+            --set configMapValues.PHM_LAMBDA_URL="https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=3 \
