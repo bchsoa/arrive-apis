@@ -348,6 +348,8 @@ jobs:
             --set configMapValues.AGENT_APP_URL="https://agent.test.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
+            --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/test/phm" \
+            --set configMapValues.PHM_LAMBDA_URL="https://gq23vkcgu2.execute-api.us-east-1.amazonaws.com/Test/" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=3 \

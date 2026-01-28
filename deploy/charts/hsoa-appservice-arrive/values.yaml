@@ -85,6 +85,9 @@ externalSecrets:
     LOKI_HOST:
       key: arrive/sandbox/loki-push
       property: host
+    PHM_LAMBDA_API_KEY:
+      key: arrive/sandbox/phm
+      property: phmLambdaApiKey
 
 # ConfigMap values (non-secret configuration, visible in Rancher UI)
 # NOTE: Secrets (Cognito, DocuSign) are managed via External Secrets from AWS Secrets Manager
@@ -119,6 +122,8 @@ configMapValues:
   LOKI_USERNAME: "arrive"
   APP_NAME: "appservice-arrive"
   LOG_LEVEL: "info"
+  # PHM Lambda configuration for mortgage questionnaire processing
+  PHM_LAMBDA_URL: "https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/"
 #   # Health check timeout for dependent services (ms) - increase for higher latency envs
 #   HEALTH_CHECK_TIMEOUT: "3000"
 
