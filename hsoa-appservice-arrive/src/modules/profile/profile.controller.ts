@@ -25,13 +25,13 @@ import { GetProfileResponse } from './dto/get-profile.response';
 import { UpdateTcpaConsentRequest } from './dto/update-tcpa-consent.request';
 
 @ApiTags('Profile')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('/api/v1/profile')
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
 
   @Get(':userId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get user profile by Cognito user ID (sub)' })
   @ApiResponse({
     status: 200,
@@ -49,6 +49,8 @@ export class ProfileController {
   }
 
   @Post('complete')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/profile'))
   @ApiOperation({
@@ -93,6 +95,8 @@ export class ProfileController {
   }
 
   @Post('agents/:userId/tcpa-consent')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Update agent TCPA consent',
     description: 'Allows an agent to provide TCPA consent for communications',
