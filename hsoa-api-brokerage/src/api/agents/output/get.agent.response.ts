@@ -9,7 +9,7 @@ export class GetAgentResponse {
   userId: string;
 
   @ApiProperty({ description: 'Company ID' })
-  companyId: string;
+  companyId?: string;
 
   @ApiProperty({ description: 'Commission percentage', required: false })
   commissionPercentage?: number;

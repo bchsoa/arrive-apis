@@ -119,7 +119,7 @@ export class AgentsService {
     const response = new GetAgentResponse();
     response.id = agent.id;
     response.userId = agent.userId;
-    response.companyId = agent.company!.id;
+    response.companyId = agent.company?.id;
     response.commissionPercentage = agent.preferences?.commissionPercentage;
     response.licenseNumber = license?.licenseNumber || '';
     response.licenseState = license?.licenseState || '';
