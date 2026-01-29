@@ -152,21 +152,31 @@ export class ProfileService {
   }
 
   async updateTcpaConsent(
-    userId: string,
+    cognitoSub: string,
     request: { phone: string; tcpaConsentGiven: boolean },
   ): Promise<void> {
-    // Upsert communication consent for user
+    // communication_consents table has a FK to auth_users.id (database UUID),
+    // not the Cognito sub
+    const userResponse = await withMicroserviceErrorHandling(
+      () => this.userClient.findBySub(cognitoSub),
+      `User with Cognito sub ${cognitoSub} not found`,
+      this.logger,
+      ProfileService.name,
+    );
+
+    const databaseUserId = userResponse.user.id;
+
     await withMicroserviceErrorHandling(
       () =>
-        this.consentClient.upsertByUserId(userId, {
+        this.consentClient.upsertByUserId(databaseUserId, {
           phone: request.phone,
           tcpaConsentGiven: request.tcpaConsentGiven,
         }),
-      `Unable to update TCPA consent for user ${userId}`,
+      `Unable to update TCPA consent for user ${databaseUserId}`,
     );
 
     this.logger.log(
-      `Updated TCPA consent for user ${userId}`,
+      `Updated TCPA consent for user ${databaseUserId} (Cognito sub: ${cognitoSub})`,
       ProfileService.name,
     );
   }
