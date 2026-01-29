@@ -79,6 +79,7 @@ export class DocumentSignersService {
   async findByPartyId(partyId: string): Promise<GetDocumentSignersResponse> {
     const documentSigners = await this.signersRepo.find({
       where: { partyId },
+      relations: ['document'],
     });
     return {
       documentSigners: convertDocumentSignerEntities(documentSigners),

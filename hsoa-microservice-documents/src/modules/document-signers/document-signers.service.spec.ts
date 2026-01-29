@@ -251,6 +251,7 @@ describe('DocumentSignersService', () => {
       expect(result.documentSigners).toHaveLength(2);
       expect(mockSignerRepository.find).toHaveBeenCalledWith({
         where: { partyId, deleted: false },
+        relations: ['document'],
       });
     });
 
@@ -262,6 +263,7 @@ describe('DocumentSignersService', () => {
       expect(result.documentSigners).toHaveLength(0);
       expect(mockSignerRepository.find).toHaveBeenCalledWith({
         where: { partyId, deleted: false },
+        relations: ['document'],
       });
     });
   });
