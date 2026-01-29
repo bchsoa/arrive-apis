@@ -1,7 +1,11 @@
 import { Buyer } from '../models/buyer.model';
 import { User } from '@hsoa/hsoa-api-auth';
 
-export function convertUserToBuyer(user: User, userId: string): Buyer {
+export function convertUserToBuyer(
+  user: User,
+  userId: string,
+  signedAt?: Date,
+): Buyer {
   const buyer = new Buyer();
   buyer.id = userId;
   buyer.firstName = user.firstName ?? '';
@@ -22,5 +26,6 @@ export function convertUserToBuyer(user: User, userId: string): Buyer {
   }
 
   buyer.coBuyers = [];
+  buyer.signedAt = signedAt;
   return buyer;
 }

@@ -236,6 +236,36 @@ describe('DocumentSignersService', () => {
     });
   });
 
+  describe('findByPartyId', () => {
+    it('should return document signers for a party ID', async () => {
+      const partyId = 'party-1';
+      const signers = [
+        mockDocumentSigner,
+        { ...mockDocumentSigner, id: 'signer-2' },
+      ];
+      mockSignerRepository.find.mockResolvedValueOnce(signers);
+
+      const result = await service.findByPartyId(partyId);
+
+      expect(result).toBeDefined();
+      expect(result.documentSigners).toHaveLength(2);
+      expect(mockSignerRepository.find).toHaveBeenCalledWith({
+        where: { partyId, deleted: false },
+      });
+    });
+
+    it('should return empty array when no signers exist for party ID', async () => {
+      const partyId = 'non-existent-party';
+      mockSignerRepository.find.mockResolvedValueOnce([]);
+
+      const result = await service.findByPartyId(partyId);
+      expect(result.documentSigners).toHaveLength(0);
+      expect(mockSignerRepository.find).toHaveBeenCalledWith({
+        where: { partyId, deleted: false },
+      });
+    });
+  });
+
   describe('remove', () => {
     it('should soft delete a document signer', async () => {
       // Arrange

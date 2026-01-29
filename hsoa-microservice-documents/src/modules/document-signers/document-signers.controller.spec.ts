@@ -49,6 +49,7 @@ describe('DocumentSignersController', () => {
             create: jest.fn(),
             findAll: jest.fn(),
             findOne: jest.fn(),
+            findByPartyId: jest.fn(),
             remove: jest.fn(),
           },
         },
@@ -121,6 +122,34 @@ describe('DocumentSignersController', () => {
       expect(result).toEqual(mockGetSignerResponse);
       expect(result.documentSigner.id).toBe('signer-1');
       expect(spy).toHaveBeenCalledWith('signer-1');
+    });
+  });
+
+  describe('findByPartyId', () => {
+    it('should return document signers for a party ID', async () => {
+      const partyId = 'party-1';
+      const spy = jest
+        .spyOn(service, 'findByPartyId')
+        .mockResolvedValueOnce(mockGetSignersResponse);
+
+      const result = await controller.findByPartyId(partyId);
+
+      expect(result).toEqual(mockGetSignersResponse);
+      expect(result.documentSigners).toHaveLength(1);
+      expect(spy).toHaveBeenCalledWith(partyId);
+    });
+
+    it('should return empty array when no signers exist for party', async () => {
+      const partyId = 'non-existent-party';
+      const emptyResponse: GetDocumentSignersResponse = { documentSigners: [] };
+      const spy = jest
+        .spyOn(service, 'findByPartyId')
+        .mockResolvedValueOnce(emptyResponse);
+
+      const result = await controller.findByPartyId(partyId);
+
+      expect(result.documentSigners).toHaveLength(0);
+      expect(spy).toHaveBeenCalledWith(partyId);
     });
   });
 

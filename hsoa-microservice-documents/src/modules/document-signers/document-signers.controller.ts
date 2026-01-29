@@ -50,6 +50,19 @@ export class DocumentSignersController implements DocumentSignerOperations {
     return await this.documentSignersService.findAll();
   }
 
+  @Get('party/:partyId')
+  @ApiOperation({ summary: 'Get document signers by party ID' })
+  @ApiParam({ name: 'partyId', description: 'Party ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of document signers for the party',
+  })
+  async findByPartyId(
+    @Param('partyId') partyId: string,
+  ): Promise<GetDocumentSignersResponse> {
+    return await this.documentSignersService.findByPartyId(partyId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get document signer by ID' })
   @ApiParam({ name: 'id', description: 'Document signer ID' })

@@ -53,6 +53,12 @@ export class DocumentSignerClient extends DocumentSignerOperations {
     );
   }
 
+  async findByPartyId(partyId: string): Promise<GetDocumentSignersResponse> {
+    return this.getData<GetDocumentSignersResponse>(
+      `${this.serviceUrl}/api/v1/document-signers/party/${partyId}`,
+    );
+  }
+
   async remove(id: string): Promise<void> {
     await firstValueFrom(
       this.http.delete<void>(

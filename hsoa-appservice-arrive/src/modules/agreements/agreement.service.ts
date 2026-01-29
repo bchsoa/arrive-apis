@@ -55,6 +55,7 @@ import {
   DocumentTemplateClient,
   DocumentTypeClient,
   DocumentTypeCode,
+  GetDocumentSignersResponse,
   GetDocumentsResponse,
   SignerRole,
 } from '@hsoa/hsoa-api-documents';
@@ -1563,6 +1564,18 @@ export class AgreementService {
         AgreementService.name,
       );
 
+    // Get signedAt for primary buyer from DocumentSigner
+    const buyerSignersResponse =
+      await withMicroserviceErrorHandling<GetDocumentSignersResponse>(
+        () => this.documentSignerClient.findByPartyId(buyerParty.id),
+        `DocumentSigner for party ID ${buyerParty.id} not found`,
+        this.logger,
+        AgreementService.name,
+      );
+    const buyerSignedAt = buyerSignersResponse.documentSigners.find(
+      (signer) => signer.isSigned,
+    )?.signedAt;
+
     // Get user details for all co-buyers in parallel
     const coBuyerUsers = await Promise.all(
       coBuyerParties.map(async (coBuyerParty) => {
@@ -1573,9 +1586,18 @@ export class AgreementService {
             this.logger,
             AgreementService.name,
           );
+
+        // Get signedAt from DocumentSigner for this co-buyer
+        const coBuyerSignersResponse =
+          await this.documentSignerClient.findByPartyId(coBuyerParty.id);
+        const coBuyerSignedAt = coBuyerSignersResponse.documentSigners.find(
+          (signer) => signer.isSigned,
+        )?.signedAt;
+
         return {
           user: coBuyerUserResponse.user,
           userId: coBuyerParty.userId!,
+          signedAt: coBuyerSignedAt,
         };
       }),
     );
@@ -1589,6 +1611,7 @@ export class AgreementService {
       agentParty.id,
       documentsResponse.documents,
       coBuyerUsers,
+      buyerSignedAt,
     );
   }
 

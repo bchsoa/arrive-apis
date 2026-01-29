@@ -12,5 +12,7 @@ export abstract class DocumentSignerOperations {
 
   abstract findOne(id: string): Promise<GetDocumentSignerResponse>;
 
+  abstract findByPartyId(partyId: string): Promise<GetDocumentSignersResponse>;
+
   abstract remove(id: string): Promise<void>;
 }

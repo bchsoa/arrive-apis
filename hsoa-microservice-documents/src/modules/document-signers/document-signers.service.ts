@@ -76,6 +76,15 @@ export class DocumentSignersService {
     return { documentSigner: convertDocumentSignerEntity(documentSigner) };
   }
 
+  async findByPartyId(partyId: string): Promise<GetDocumentSignersResponse> {
+    const documentSigners = await this.signersRepo.find({
+      where: { partyId },
+    });
+    return {
+      documentSigners: convertDocumentSignerEntities(documentSigners),
+    };
+  }
+
   async remove(id: string): Promise<void> {
     // Soft delete: set deleted=true and deletedAt timestamp
     // update() will silently succeed if signer doesn't exist (affected: 0)

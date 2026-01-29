@@ -79,4 +79,11 @@ export class Buyer {
     isArray: true,
   })
   coBuyers: Buyer[];
+
+  @ApiProperty({
+    description: 'Timestamp when the buyer signed the agreement',
+    example: '2025-01-16T12:33:00.000Z',
+    required: false,
+  })
+  signedAt?: Date;
 }

@@ -184,6 +184,7 @@ describe('AgreementService Integration Tests', () => {
       create: jest.fn(),
       findAll: jest.fn(),
       findOne: jest.fn(),
+      findByPartyId: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
     } as any;
@@ -1476,6 +1477,9 @@ describe('AgreementService Integration Tests', () => {
       // Set up authenticated user for all findAll tests
       // Note: We use getUser().id (database UUID), not getUserId() (Cognito sub)
       mockAuthContextService.getUser.mockReturnValue(mockUser as any);
+      mockDocumentSignerClient.findByPartyId.mockResolvedValue({
+        documentSigners: [],
+      });
     });
 
     it('should throw ConflictException when user is not authenticated', async () => {
