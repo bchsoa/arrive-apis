@@ -392,7 +392,6 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/stage/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_NUM_COBUYERS_ALLOWED.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/stage/docusign" \
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
