@@ -451,6 +451,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/prod/docusign" \
+            --set externalSecrets.secrets.DOCUSIGN_NUM_COBUYERS_ALLOWED.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/prod/docusign" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \

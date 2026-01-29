@@ -83,6 +83,7 @@ import { buildTextTabs } from './utils/tab-builder.util';
 @Injectable()
 export class AgreementService {
   private readonly baaTemplateId: string;
+  private readonly numCoBuyersAllowed: number;
 
   constructor(
     private readonly partyClient: PartyClient,
@@ -102,8 +103,9 @@ export class AgreementService {
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
+    this.numCoBuyersAllowed = docusignConfig.numCoBuyersAllowed;
     Logger.log(
-      `AgreementService initialized with template ID: ${this.baaTemplateId}`,
+      `AgreementService initialized with template ID: ${this.baaTemplateId}, num co-buyers: ${this.numCoBuyersAllowed}`,
       AgreementService.name,
     );
   }
@@ -1214,8 +1216,6 @@ export class AgreementService {
       const agentTabs = this.buildAgentTabs(user, request);
       const buyerTabs = this.buildBuyerTabs(request.buyer);
       const coBuyers = request.buyer.coBuyers || [];
-      const coBuyerTabs: SignerTabs =
-        coBuyers.length > 0 ? this.buildCoBuyerTabs(coBuyers[0]) : {};
 
       const signers = [
         {
@@ -1237,12 +1237,20 @@ export class AgreementService {
       coBuyers.forEach((coBuyer, index) => {
         const coBuyerName = `${coBuyer.firstName} ${coBuyer.lastName}`.trim();
         const coBuyerParty = coBuyerParties[index];
+        const coBuyerIndex = index + 1; // 1-based index for field labels
+
+        // Build tabs for this specific co-buyer
+        const coBuyerTabs: SignerTabs =
+          coBuyerIndex <= this.numCoBuyersAllowed
+            ? this.buildCoBuyerTabs(coBuyer, coBuyerIndex)
+            : {};
+
         signers.push({
           email: coBuyer.email,
           name: coBuyerName,
           roleName: `Buyer ${index + 2}`,
           clientUserId: `buyer-${coBuyerParty?.userId || `cobuyer-${index}`}`,
-          tabs: index === 0 ? coBuyerTabs : {},
+          tabs: coBuyerTabs,
         });
       });
 
@@ -1666,13 +1674,11 @@ export class AgreementService {
         value: request.commissionFee?.toString(),
         fallback: '0',
       },
-
-      // TODO: Missing
       {
-        label: AgentFieldLabels.brokerageCommissionMinimum,
+        label: AgentFieldLabels.otherAmount,
         value: null,
         fallback: '0',
-      }, // request.commissionMinimum
+      },
 
       // === Broker Info ===
       // TODO: Missing
@@ -1727,17 +1733,19 @@ export class AgreementService {
 
     // building co-buyers for agent tab
     const coBuyers = request.buyer.coBuyers || [];
-    // we only support 1 co-buyer right now
-    if (coBuyers.length > 0) {
-      const coBuyer: CreateCoBuyerRequest = coBuyers[0];
-      const coTabs: SignerTabs = this.buildCoBuyerTabs(coBuyer);
-      if (coTabs.textTabs) {
-        textTabs.push(...coTabs.textTabs);
+    coBuyers.forEach((coBuyer, index) => {
+      // Co-buyer indices are 1-based (coBuyer1, coBuyer2, etc.)
+      const coBuyerIndex = index + 1;
+      if (coBuyerIndex <= this.numCoBuyersAllowed) {
+        const coTabs: SignerTabs = this.buildCoBuyerTabs(coBuyer, coBuyerIndex);
+        if (coTabs.textTabs) {
+          textTabs.push(...coTabs.textTabs);
+        }
       }
-    }
+    });
 
     this.logger.info(
-      `[BuildAgentTabs] Built ${textTabs.length} text tabs`,
+      `[BuildAgentTabs] Built ${textTabs.length} text tabs (including ${Math.min(coBuyers.length, this.numCoBuyersAllowed)} co-buyer(s))`,
       AgreementService.name,
     );
 
@@ -1784,10 +1792,14 @@ export class AgreementService {
   }
 
   /**
-   * Build tabs for Buyer 2 (Co-Buyer) role
-   * These fields are assigned to the Buyer 2 role in the DocuSign template
+   * Build tabs for Co-Buyer role (Buyer 2-N)
+   * @param coBuyer - The co-buyer data
+   * @param index - The co-buyer index (1-based) for numbered field labels
    */
-  private buildCoBuyerTabs(coBuyer: CreateCoBuyerRequest): SignerTabs {
+  private buildCoBuyerTabs(
+    coBuyer: CreateCoBuyerRequest,
+    index: number,
+  ): SignerTabs {
     // Co-Buyer address concatenation
     const streetAddress = coBuyer.addressOne
       ? coBuyer.addressTwo
@@ -1799,32 +1811,43 @@ export class AgreementService {
         ? `${coBuyer.city}, ${coBuyer.state} ${coBuyer.postalCode}`
         : null;
 
+    // Build field labels dynamically using the index
+    const fullNameLabel =
+      `coBuyer${index}FullName` as keyof typeof CoBuyerFieldLabels;
+    const emailLabel =
+      `coBuyer${index}Email` as keyof typeof CoBuyerFieldLabels;
+    const phoneLabel =
+      `coBuyer${index}Phone` as keyof typeof CoBuyerFieldLabels;
+    const streetLabel =
+      `coBuyer${index}StreetAddressLine` as keyof typeof CoBuyerFieldLabels;
+    const cityStateZipLabel =
+      `coBuyer${index}CityStateZipLine` as keyof typeof CoBuyerFieldLabels;
+
     const textTabs = buildTextTabs([
       // Co-Buyer contact info
       {
-        label: CoBuyerFieldLabels.coBuyerEmail,
+        label: CoBuyerFieldLabels[emailLabel],
         value: coBuyer.email,
       },
       {
-        label: CoBuyerFieldLabels.coBuyerPhone,
+        label: CoBuyerFieldLabels[phoneLabel],
         value: coBuyer.phone,
       },
 
       // Co-Buyer address
       {
-        label: CoBuyerFieldLabels.coBuyerStreetAddressLine,
+        label: CoBuyerFieldLabels[streetLabel],
         value: streetAddress,
       },
       {
-        label: CoBuyerFieldLabels.coBuyerCityStateZipLine,
+        label: CoBuyerFieldLabels[cityStateZipLabel],
         value: cityStateZip,
       },
       {
-        label: CoBuyerFieldLabels.coBuyerFullName,
+        label: CoBuyerFieldLabels[fullNameLabel],
         value: `${coBuyer.firstName} ${coBuyer.lastName}`,
       },
     ]);
-
     this.logger.info(
       `[BuildCoBuyerTabs] Built ${textTabs.length} text tabs`,
       AgreementService.name,

@@ -215,6 +215,10 @@ export class ConfigService {
         'PHM_LAMBDA_API_KEY',
         '1ecD8hMyEYOc1ThHTCHn1NIJYShvQtc68ZTWBsi1',
       ),
+      numCoBuyersAllowed: EnvLoader.parseInt(
+        'DOCUSIGN_NUM_COBUYERS_ALLOWED',
+        1,
+      ),
     };
 
     return ConfigValidator.validateOrExit(

@@ -32,9 +32,7 @@ describe('DocuSign Field Labels', () => {
         'brokerageCommissionPercent',
       );
       expect(AgentFieldLabels.flatFeeCommission).toBe('flatFeeCommission');
-      expect(AgentFieldLabels.brokerageCommissionMinimum).toBe(
-        'brokerageCommissionMinimum',
-      );
+      expect(AgentFieldLabels.otherAmount).toBe('otherAmount');
     });
 
     it('should have the expected agent contact labels', () => {
@@ -79,40 +77,98 @@ describe('DocuSign Field Labels', () => {
   });
 
   describe('CoBuyerFieldLabels', () => {
-    it('should have the expected co-buyer field labels', () => {
-      expect(CoBuyerFieldLabels.coBuyerFullName).toBe('coBuyerFullName');
-      expect(CoBuyerFieldLabels.coBuyerEmail).toBe('coBuyerEmail');
-      expect(CoBuyerFieldLabels.coBuyerPhone).toBe('coBuyerPhone');
-      expect(CoBuyerFieldLabels.coBuyerStreetAddressLine).toBe(
-        'coBuyerStreetAddressLine',
+    it('should have numbered co-buyer field labels for co-buyer 1', () => {
+      expect(CoBuyerFieldLabels.coBuyer1FullName).toBe('coBuyer1FullName');
+      expect(CoBuyerFieldLabels.coBuyer1Email).toBe('coBuyer1Email');
+      expect(CoBuyerFieldLabels.coBuyer1Phone).toBe('coBuyer1Phone');
+      expect(CoBuyerFieldLabels.coBuyer1StreetAddressLine).toBe(
+        'coBuyer1StreetAddressLine',
       );
-      expect(CoBuyerFieldLabels.coBuyerCityStateZipLine).toBe(
-        'coBuyerCityStateZipLine',
+      expect(CoBuyerFieldLabels.coBuyer1CityStateZipLine).toBe(
+        'coBuyer1CityStateZipLine',
       );
     });
 
-    it('should have exactly 5 co-buyer field labels', () => {
-      expect(Object.keys(CoBuyerFieldLabels)).toHaveLength(5);
+    it('should have numbered co-buyer field labels for co-buyer 2', () => {
+      expect(CoBuyerFieldLabels.coBuyer2FullName).toBe('coBuyer2FullName');
+      expect(CoBuyerFieldLabels.coBuyer2Email).toBe('coBuyer2Email');
+      expect(CoBuyerFieldLabels.coBuyer2Phone).toBe('coBuyer2Phone');
+      expect(CoBuyerFieldLabels.coBuyer2StreetAddressLine).toBe(
+        'coBuyer2StreetAddressLine',
+      );
+      expect(CoBuyerFieldLabels.coBuyer2CityStateZipLine).toBe(
+        'coBuyer2CityStateZipLine',
+      );
+    });
+
+    it('should have numbered co-buyer field labels for co-buyer 3', () => {
+      expect(CoBuyerFieldLabels.coBuyer3FullName).toBe('coBuyer3FullName');
+      expect(CoBuyerFieldLabels.coBuyer3Email).toBe('coBuyer3Email');
+      expect(CoBuyerFieldLabels.coBuyer3Phone).toBe('coBuyer3Phone');
+      expect(CoBuyerFieldLabels.coBuyer3StreetAddressLine).toBe(
+        'coBuyer3StreetAddressLine',
+      );
+      expect(CoBuyerFieldLabels.coBuyer3CityStateZipLine).toBe(
+        'coBuyer3CityStateZipLine',
+      );
+    });
+
+    it('should have numbered co-buyer field labels for co-buyer 4', () => {
+      expect(CoBuyerFieldLabels.coBuyer4FullName).toBe('coBuyer4FullName');
+      expect(CoBuyerFieldLabels.coBuyer4Email).toBe('coBuyer4Email');
+      expect(CoBuyerFieldLabels.coBuyer4Phone).toBe('coBuyer4Phone');
+      expect(CoBuyerFieldLabels.coBuyer4StreetAddressLine).toBe(
+        'coBuyer4StreetAddressLine',
+      );
+      expect(CoBuyerFieldLabels.coBuyer4CityStateZipLine).toBe(
+        'coBuyer4CityStateZipLine',
+      );
+    });
+
+    it('should have exactly 20 co-buyer field labels (4 co-buyers × 5 fields)', () => {
+      expect(Object.keys(CoBuyerFieldLabels)).toHaveLength(20);
     });
   });
 
   describe('AutoPopulatedFieldLabels', () => {
-    it('should have the expected auto-populated field labels', () => {
-      // Signature fields
+    it('should have the expected buyer auto-populated field labels', () => {
+      // Buyer signature and date signed fields
       expect(AutoPopulatedFieldLabels.buyerSignature).toBe('buyerSignature');
-      expect(AutoPopulatedFieldLabels.coBuyerSignature).toBe(
-        'coBuyerSignature',
-      );
-
-      // Date signed fields
       expect(AutoPopulatedFieldLabels.buyerDateSigned).toBe('buyerDateSigned');
-      expect(AutoPopulatedFieldLabels.coBuyerDateSigned).toBe(
-        'coBuyerDateSigned',
+    });
+
+    it('should have numbered co-buyer signature fields (1-4)', () => {
+      expect(AutoPopulatedFieldLabels.coBuyer1Signature).toBe(
+        'coBuyer1Signature',
+      );
+      expect(AutoPopulatedFieldLabels.coBuyer2Signature).toBe(
+        'coBuyer2Signature',
+      );
+      expect(AutoPopulatedFieldLabels.coBuyer3Signature).toBe(
+        'coBuyer3Signature',
+      );
+      expect(AutoPopulatedFieldLabels.coBuyer4Signature).toBe(
+        'coBuyer4Signature',
       );
     });
 
-    it('should have exactly 4 auto-populated field labels', () => {
-      expect(Object.keys(AutoPopulatedFieldLabels)).toHaveLength(4);
+    it('should have numbered co-buyer date signed fields (1-4)', () => {
+      expect(AutoPopulatedFieldLabels.coBuyer1DateSigned).toBe(
+        'coBuyer1DateSigned',
+      );
+      expect(AutoPopulatedFieldLabels.coBuyer2DateSigned).toBe(
+        'coBuyer2DateSigned',
+      );
+      expect(AutoPopulatedFieldLabels.coBuyer3DateSigned).toBe(
+        'coBuyer3DateSigned',
+      );
+      expect(AutoPopulatedFieldLabels.coBuyer4DateSigned).toBe(
+        'coBuyer4DateSigned',
+      );
+    });
+
+    it('should have exactly 10 auto-populated field labels (buyer + 4 co-buyers × 2 fields)', () => {
+      expect(Object.keys(AutoPopulatedFieldLabels)).toHaveLength(10);
     });
   });
 

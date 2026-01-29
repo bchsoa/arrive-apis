@@ -34,7 +34,7 @@ export const AgentFieldLabels = {
   // Commission fields (Number tabs)
   brokerageCommissionPercent: 'brokerageCommissionPercent',
   flatFeeCommission: 'flatFeeCommission',
-  brokerageCommissionMinimum: 'brokerageCommissionMinimum', // TODO check with doc Eric gets from legal
+  otherAmount: 'otherAmount', // TODO check with doc Eric gets from legal
 
   // Agent contact info
   agentFullName: 'agentFullName',
@@ -62,14 +62,27 @@ export const BuyerFieldLabels = {
 
 /**
  * Field labels for co-buyer data (contact info, address)
+ * Programmatically generates labels for up to 4 co-buyers
  */
-export const CoBuyerFieldLabels = {
-  coBuyerFullName: 'coBuyerFullName',
-  coBuyerEmail: 'coBuyerEmail',
-  coBuyerPhone: 'coBuyerPhone',
-  coBuyerStreetAddressLine: 'coBuyerStreetAddressLine',
-  coBuyerCityStateZipLine: 'coBuyerCityStateZipLine',
-} as const;
+const coBuyerFields = [
+  'FullName',
+  'Email',
+  'Phone',
+  'StreetAddressLine',
+  'CityStateZipLine',
+] as const;
+const coBuyerIndices = [1, 2, 3, 4] as const;
+
+export const CoBuyerFieldLabels = Object.fromEntries(
+  coBuyerIndices.flatMap((index) =>
+    coBuyerFields.map((field) => {
+      const key = `coBuyer${index}${field}`;
+      return [key, key];
+    }),
+  ),
+) as {
+  [K in `coBuyer${(typeof coBuyerIndices)[number]}${(typeof coBuyerFields)[number]}`]: K;
+};
 
 /**
  * Field labels that are auto-populated by DocuSign (no API pre-fill needed)
@@ -77,16 +90,31 @@ export const CoBuyerFieldLabels = {
  * These fields use special DocuSign field types:
  * - Signature: Signer clicks to sign
  * - Date Signed: Auto-fills when signer signs
+ *
+ * Programmatically generates signature and date signed fields for up to 4 co-buyers
  */
-export const AutoPopulatedFieldLabels = {
-  // Signature fields (handled by DocuSign)
-  buyerSignature: 'buyerSignature',
-  coBuyerSignature: 'coBuyerSignature',
+const coBuyerAutoFields = ['Signature', 'DateSigned'] as const;
 
-  // Date Signed fields (auto-filled when signed)
+export const AutoPopulatedFieldLabels = {
+  // Buyer fields (single buyer)
+  buyerSignature: 'buyerSignature',
   buyerDateSigned: 'buyerDateSigned',
-  coBuyerDateSigned: 'coBuyerDateSigned',
-} as const;
+
+  // Co-buyer fields (generated for 1-4)
+  ...Object.fromEntries(
+    coBuyerIndices.flatMap((index) =>
+      coBuyerAutoFields.map((field) => {
+        const key = `coBuyer${index}${field}`;
+        return [key, key];
+      }),
+    ),
+  ),
+} as {
+  buyerSignature: 'buyerSignature';
+  buyerDateSigned: 'buyerDateSigned';
+} & {
+  [K in `coBuyer${(typeof coBuyerIndices)[number]}${(typeof coBuyerAutoFields)[number]}`]: K;
+};
 
 export type AgentFieldLabel =
   (typeof AgentFieldLabels)[keyof typeof AgentFieldLabels];

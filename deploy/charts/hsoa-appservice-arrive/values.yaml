@@ -114,6 +114,7 @@ configMapValues:
   DOCUSIGN_API_VERSION: "v2/"
   DOCUSIGN_REDIRECT_URI: "http://localhost:3000"
   DOCUSIGN_SCOPES: "signature impersonation"
+  DOCUSIGN_NUM_COBUYERS_ALLOWED: 1
   BUYER_APP_URL: "https://app.sandbox.arrivehome.net"
   AGENT_APP_URL: "https://agent.sandbox.arrivehome.net"
   # Loki logging configuration (centralized logging)

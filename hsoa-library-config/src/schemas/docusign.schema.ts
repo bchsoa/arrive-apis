@@ -12,6 +12,7 @@ export const DocuSignConfigSchema = z.object({
   baaTemplateId: z.string().min(1, 'DocuSign BAA Template ID is required'),
   phmLambdaUrl: z.string().url('PHM Lambda URL must be a valid URL'),
   phmLambdaApiKey: z.string().optional().nullable(),
+  numCoBuyersAllowed: z.number().int().positive(),
 });
 
 export type DocuSignConfig = z.infer<typeof DocuSignConfigSchema>;
