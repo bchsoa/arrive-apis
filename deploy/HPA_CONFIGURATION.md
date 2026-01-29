@@ -52,14 +52,24 @@ These values are set in the deploy workflows (`deploy-*.yml`) and represent the 
 
 | Service | Sandbox | Dev | Test | Stage | Prod |
 |---------|---------|-----|------|-------|------|
-| `hsoa-appservice-arrive` | 1-3 | 1-3 | 2-3 | 2-5 | 2-10 |
-| `hsoa-appservice-auth` | 1-2 | 1-2 | 2-2 | 2-3 | 2-5 |
-| `hsoa-microservice-brokerage` | 1-3 | 1-3 | 2-3 | 2-5 | 2-8 |
-| `hsoa-microservice-consumer` | 1-2 | 1-2 | 2-2 | 2-3 | 2-5 |
-| `hsoa-microservice-documents` | 1-2 | 1-2 | 2-2 | 2-3 | 2-5 |
-| `hsoa-microservice-messaging` | 1-2 | 1-2 | 2-2 | 2-3 | 2-3 |
+| `hsoa-appservice-arrive` | 1-100 | 1-100 | 2-200 | 2-50 | 2-200 |
+| `hsoa-appservice-auth` | 1-100 | 1-100 | 2-200 | 2-50 | 2-200 |
+| `hsoa-microservice-brokerage` | 1-100 | 1-100 | 2-200 | 2-50 | 2-200 |
+| `hsoa-microservice-consumer` | 1-100 | 1-100 | 2-200 | 2-50 | 2-200 |
+| `hsoa-microservice-documents` | 1-100 | 1-100 | 2-200 | 2-50 | 2-200 |
+| `hsoa-microservice-messaging` | 1-100 | 1-100 | 2-200 | 2-50 | 2-200 |
 
-**Note:** Test, Stage, and Prod always have `minReplicas=2` to ensure redundancy. Rate-limited services (messaging, documents) have lower maxReplicas.
+**Note:** Test, Stage, and Prod always have `minReplicas=2` to ensure redundancy. Values updated based on load testing with `buyer-agreement.js` which required scaling up to 200 replicas under heavy load.
+
+### Quick Reference: maxReplicas by Environment
+
+| Environment | maxReplicas | Purpose |
+|-------------|-------------|---------|
+| **Sandbox** | 100 | Development testing |
+| **Dev** | 100 | Development testing |
+| **Test** | 200 | Load testing environment |
+| **Stage** | 50 | Pre-production validation |
+| **Prod** | 200 | Production capacity |
 
 ## Enabling HPA
 
@@ -191,6 +201,49 @@ helm upgrade --install hsoa-microservice-messaging hsoa-microservice-messaging \
   --set autoscaling.minReplicas=2 \
   --set autoscaling.maxReplicas=3 \
   # ... existing flags
+```
+
+## Live HPA Adjustments (kubectl patch)
+
+Use these commands to adjust HPA settings on a running cluster without redeploying.
+
+### Patch maxReplicas (All Services)
+
+```bash
+# Set maxReplicas=200 for all services
+kubectl patch hpa arrive-api -n arrive-apis --patch '{"spec":{"maxReplicas":200}}'
+kubectl patch hpa auth -n authservice --patch '{"spec":{"maxReplicas":200}}'
+kubectl patch hpa brokerage -n brokerage --patch '{"spec":{"maxReplicas":200}}'
+kubectl patch hpa consumer -n consumer --patch '{"spec":{"maxReplicas":200}}'
+kubectl patch hpa documents -n documents --patch '{"spec":{"maxReplicas":200}}'
+kubectl patch hpa messaging -n messaging --patch '{"spec":{"maxReplicas":200}}'
+```
+
+### Patch minReplicas (All Services)
+
+```bash
+# Set minReplicas=2 for all services (production redundancy)
+kubectl patch hpa arrive-api -n arrive-apis --patch '{"spec":{"minReplicas":2}}'
+kubectl patch hpa auth -n authservice --patch '{"spec":{"minReplicas":2}}'
+kubectl patch hpa brokerage -n brokerage --patch '{"spec":{"minReplicas":2}}'
+kubectl patch hpa consumer -n consumer --patch '{"spec":{"minReplicas":2}}'
+kubectl patch hpa documents -n documents --patch '{"spec":{"minReplicas":2}}'
+kubectl patch hpa messaging -n messaging --patch '{"spec":{"minReplicas":2}}'
+
+# Set minReplicas=1 for dev/sandbox (cost savings)
+kubectl patch hpa arrive-api -n arrive-apis --patch '{"spec":{"minReplicas":1}}'
+kubectl patch hpa auth -n authservice --patch '{"spec":{"minReplicas":1}}'
+kubectl patch hpa brokerage -n brokerage --patch '{"spec":{"minReplicas":1}}'
+kubectl patch hpa consumer -n consumer --patch '{"spec":{"minReplicas":1}}'
+kubectl patch hpa documents -n documents --patch '{"spec":{"minReplicas":1}}'
+kubectl patch hpa messaging -n messaging --patch '{"spec":{"minReplicas":1}}'
+```
+
+### Patch Both min and max Together
+
+```bash
+# Example: Set min=2, max=100 for arrive-api
+kubectl patch hpa arrive-api -n arrive-apis --patch '{"spec":{"minReplicas":2,"maxReplicas":100}}'
 ```
 
 ## Monitoring HPA

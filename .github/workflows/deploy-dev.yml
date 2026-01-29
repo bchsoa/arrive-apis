@@ -353,7 +353,7 @@ jobs:
             --set configMapValues.PHM_LAMBDA_URL="https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=3 \
+            --set autoscaling.maxReplicas=100 \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -506,7 +506,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/dev/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=2 \
+            --set autoscaling.maxReplicas=100 \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -647,7 +647,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/dev/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=3 \
+            --set autoscaling.maxReplicas=100 \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -790,7 +790,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/dev/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=2 \
+            --set autoscaling.maxReplicas=100 \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -937,7 +937,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/dev/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=2 \
+            --set autoscaling.maxReplicas=100 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -1103,7 +1103,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/dev/loki-push" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
-            --set autoscaling.maxReplicas=2 \
+            --set autoscaling.maxReplicas=100 \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s
