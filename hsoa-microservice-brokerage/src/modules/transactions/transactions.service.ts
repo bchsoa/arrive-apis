@@ -189,6 +189,7 @@ export class TransactionsService {
           commission: request.commission,
           commissionBasedOn: request.commissionBasedOn,
           commissionFee: request.commissionFee,
+          commissionOtherAmount: request.commissionOtherAmount,
           agentToBuyerNotes: request.agentToBuyerNotes,
         });
         agreement.signedAt = undefined;
@@ -655,6 +656,7 @@ export class TransactionsService {
       commission: request.commission,
       commissionBasedOn: request.commissionBasedOn,
       commissionFee: request.commissionFee,
+      commissionOtherAmount: request.commissionOtherAmount,
       agentToBuyerNotes: request.agentToBuyerNotes,
     });
 
