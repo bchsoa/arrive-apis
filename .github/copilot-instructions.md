@@ -134,7 +134,8 @@ Be concise. Make changes that follow existing conventions and prefer minimal, we
 - Update only the minimal files needed.
 - Ensure imported DTOs come from `hsoa-api-*` when applicable.
 - Add/update migrations under `src/db/migrations` if DB changes are required.
-- Run `npm run lint` and `npm test` in the affected package locally; include test changes if logic changed.
+- **ALWAYS run `npm run lint` in ALL affected packages upon feature completion** — fix any lint errors before considering the task done.
+- Run `npm test` in the affected package locally; include test changes if logic changed.
 - Update service `package.json` scripts only when necessary and explain why in PR description.
  - Define/update the operations interface in `hsoa-api-*` and ensure both HTTP client and controller implement it.
  - **CRITICAL**: Only controllers and HTTP clients implement the operations interface (not services). Services are not part of the API contract.
