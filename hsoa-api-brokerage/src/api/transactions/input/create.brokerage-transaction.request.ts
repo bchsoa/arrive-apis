@@ -64,6 +64,16 @@ export class CreateBrokerageTransactionRequest {
   commissionFee?: number;
 
   @ApiProperty({
+    description:
+      'The amount the commission percentage is based on when commissionBasedOn is "other"',
+    example: 250000.0,
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  commissionOtherAmount?: number;
+
+  @ApiProperty({
     description: 'State where the transaction takes place',
     example: 'Kansas',
   })

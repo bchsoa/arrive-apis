@@ -83,6 +83,17 @@ export class CreateAgreementRequest {
   commissionFee?: number;
 
   @ApiProperty({
+    description:
+      'The amount the commission percentage is based on when commissionBasedOn is "other"',
+    example: 250000.0,
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  commissionOtherAmount?: number;
+
+  @ApiProperty({
     description: 'Contact Additional terms',
     example: 'Must close by noon on Friday',
     required: false,
