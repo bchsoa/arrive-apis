@@ -442,6 +442,9 @@ export class AgreementService {
       agentUser.user,
       agentParty.id,
       documentsResponse.documents,
+      [],
+      undefined,
+      buyerTcpaConsentGiven,
     );
 
     const envelopeId = brokerageTransactionResponse.transaction.envelopeId;

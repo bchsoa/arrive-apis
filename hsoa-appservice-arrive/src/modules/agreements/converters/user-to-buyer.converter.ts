@@ -5,6 +5,7 @@ export function convertUserToBuyer(
   user: User,
   userId: string,
   signedAt?: Date,
+  tcpaConsentGiven: boolean = false,
 ): Buyer {
   const buyer = new Buyer();
   buyer.id = userId;
@@ -27,5 +28,6 @@ export function convertUserToBuyer(
 
   buyer.coBuyers = [];
   buyer.signedAt = signedAt;
+  buyer.tcpaConsentGiven = tcpaConsentGiven;
   return buyer;
 }

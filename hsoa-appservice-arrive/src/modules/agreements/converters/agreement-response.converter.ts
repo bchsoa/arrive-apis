@@ -32,16 +32,32 @@ export function convertToAgreementResponse(
   agentUser: User,
   agentId: string,
   documents: Document[],
-  coBuyerUsers: { user: User; userId: string; signedAt?: Date }[] = [],
+  coBuyerUsers: {
+    user: User;
+    userId: string;
+    signedAt?: Date;
+    tcpaConsentGiven?: boolean;
+  }[] = [],
   buyerSignedAt?: Date,
+  buyerTcpaConsentGiven: boolean = false,
 ): GetAgreementResponse {
   const response = new GetAgreementResponse();
   response.transactionId = transaction.id;
-  response.buyer = convertUserToBuyer(buyerUser, buyerId, buyerSignedAt);
+  response.buyer = convertUserToBuyer(
+    buyerUser,
+    buyerId,
+    buyerSignedAt,
+    buyerTcpaConsentGiven,
+  );
 
   // Convert co-buyers and attach to primary buyer
   response.buyer.coBuyers = coBuyerUsers.map((coBuyer) =>
-    convertUserToBuyer(coBuyer.user, coBuyer.userId, coBuyer.signedAt),
+    convertUserToBuyer(
+      coBuyer.user,
+      coBuyer.userId,
+      coBuyer.signedAt,
+      coBuyer.tcpaConsentGiven ?? false,
+    ),
   );
 
   // Extract agent notes from agreement data
