@@ -86,4 +86,11 @@ export class Buyer {
     required: false,
   })
   signedAt?: Date;
+
+  @ApiProperty({
+    description: 'Whether the buyer has given TCPA consent',
+    example: true,
+    default: false,
+  })
+  tcpaConsentGiven: boolean;
 }
