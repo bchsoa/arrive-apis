@@ -127,6 +127,18 @@ describe('ProfileService', () => {
         return Promise.resolve(null);
       });
 
+      // Mock TCPA consent lookup
+      mockConsentClient.findByUserId.mockResolvedValue({
+        consent: {
+          id: 'consent-id',
+          userId: INTERNAL_USER_ID,
+          phone: '+15035551234',
+          tcpaConsentGiven: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as any);
+
       // Act: Call getProfile with Cognito sub (what Flutter sends)
       const result = await service.getProfile(COGNITO_SUB);
 
@@ -146,6 +158,7 @@ describe('ProfileService', () => {
         AgentCommunicationPreference.BUYER,
       );
       expect(result?.flatFeeCommission).toBe(250);
+      expect(result?.tcpaConsentGiven).toBe(true);
     });
 
     it('should return user data even when agent lookup uses wrong ID', async () => {
@@ -173,6 +186,10 @@ describe('ProfileService', () => {
       } as GetUserResponse);
       // Agent lookup will fail because it's called with wrong ID
       mockAgentClient.findByUserId.mockResolvedValue(null);
+      // Consent not found
+      mockConsentClient.findByUserId.mockRejectedValue(
+        new NotFoundException('Consent not found'),
+      );
 
       const result = await service.getProfile(COGNITO_SUB);
 
@@ -184,6 +201,7 @@ describe('ProfileService', () => {
       // But agent data is missing (this is the bug)
       expect(result?.profileCompleted).toBe(false);
       expect(result?.agentId).toBeUndefined();
+      expect(result?.tcpaConsentGiven).toBe(false);
     });
 
     it('should throw NotFoundException when user not found', async () => {

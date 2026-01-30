@@ -56,6 +56,9 @@ export class ProfileService {
       }
     }
 
+    // Check TCPA consent status using database user ID
+    const tcpaConsentGiven = await this.getTcpaConsentStatus(user.id);
+
     return {
       userId: user.sub || userId,
       firstName: user.firstName ?? '',
@@ -75,6 +78,7 @@ export class ProfileService {
       communicationPreference: agent?.communicationPreference,
       flatFeeCommission: agent?.flatFeeCommission,
       profileCompleted: !!agent,
+      tcpaConsentGiven,
     };
   }
 
