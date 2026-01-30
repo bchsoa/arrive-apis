@@ -1,4 +1,9 @@
-import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  GetUserResponse,
+  User,
+  UserClient,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
   Logger,
@@ -89,6 +94,7 @@ export class AgreementService {
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly userClient: UserClient,
+    private readonly consentClient: CommunicationConsentClient,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
@@ -408,6 +414,11 @@ export class AgreementService {
       `User with ID ${agentParty.userId} not found`,
       this.logger,
       AgreementService.name,
+    );
+
+    // Fetch TCPA consent status for the buyer
+    const buyerTcpaConsentGiven = await this.getTcpaConsentStatus(
+      buyerParty.userId!,
     );
 
     // Fetch documents associated with the brokerage transaction documents
@@ -1998,5 +2009,14 @@ export class AgreementService {
       transactionId,
       isTransactionComplete: anyBuyerSubmitted,
     };
+  }
+
+  private async getTcpaConsentStatus(userId: string): Promise<boolean> {
+    try {
+      const consentResponse = await this.consentClient.findByUserId(userId);
+      return consentResponse.consent?.tcpaConsentGiven ?? false;
+    } catch {
+      return false;
+    }
   }
 }
