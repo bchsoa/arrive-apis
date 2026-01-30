@@ -155,12 +155,10 @@ export class ProfileService {
     return agentResponse.id;
   }
 
-  async updateTcpaConsent(
+  async updateAgentTcpaConsent(
     cognitoSub: string,
     request: { phone: string; tcpaConsentGiven: boolean },
   ): Promise<void> {
-    // communication_consents table has a FK to auth_users.id (database UUID),
-    // not the Cognito sub
     const userResponse = await withMicroserviceErrorHandling(
       () => this.userClient.findBySub(cognitoSub),
       `User with Cognito sub ${cognitoSub} not found`,

@@ -91,7 +91,7 @@ export class ProfileController {
     @Param('userId') userId: string,
     @Body() request: UpdateTcpaConsentRequest,
   ): Promise<void> {
-    return this.profileService.updateTcpaConsent(userId, request);
+    return this.profileService.updateBuyerTcpaConsent(userId, request);
   }
 
   @Post('agents/:userId/tcpa-consent')
@@ -118,6 +118,6 @@ export class ProfileController {
     @Param('userId') userId: string,
     @Body() request: UpdateTcpaConsentRequest,
   ): Promise<void> {
-    return this.profileService.updateTcpaConsent(userId, request);
+    return this.profileService.updateAgentTcpaConsent(userId, request);
   }
 }
