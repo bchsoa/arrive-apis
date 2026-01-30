@@ -34,7 +34,7 @@ export const AgentFieldLabels = {
   // Commission fields (Number tabs)
   brokerageCommissionPercent: 'brokerageCommissionPercent',
   flatFeeCommission: 'flatFeeCommission',
-  commissionOtherAmount: 'commissionOtherAmount',
+  commissionOtherAmount: 'otherAmount',
 
   // Agent contact info
   agentFullName: 'agentFullName',

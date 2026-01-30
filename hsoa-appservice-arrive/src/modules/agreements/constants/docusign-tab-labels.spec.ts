@@ -32,9 +32,7 @@ describe('DocuSign Field Labels', () => {
         'brokerageCommissionPercent',
       );
       expect(AgentFieldLabels.flatFeeCommission).toBe('flatFeeCommission');
-      expect(AgentFieldLabels.commissionOtherAmount).toBe(
-        'commissionOtherAmount',
-      );
+      expect(AgentFieldLabels.commissionOtherAmount).toBe('otherAmount');
     });
 
     it('should have the expected agent contact labels', () => {
