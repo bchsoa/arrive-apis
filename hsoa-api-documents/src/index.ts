@@ -53,6 +53,8 @@ export { CreateDocumentSignerRequest } from './api/document-signers/input/create
 // Request DTOs - Document Storage
 // ============================================================================
 export { CreateDocumentStorageRequest } from './api/document-storage/input/create.document-storage.request';
+export { GenerateCustomSignedUrlDocumentStorageRequest } from './api/document-storage/input/generate-custom-signed-url.document-storage.request';
+export { GenerateProviderSignedUrlForTokenDocumentStorageRequest } from './api/document-storage/input/generate-provider-signed-url-for-token.document-storage.request';
 
 // ============================================================================
 // Request DTOs - Document Templates
@@ -99,6 +101,8 @@ export { CreateDocumentStorageResponse } from './api/document-storage/output/cre
 export { GetDocumentStorageResponse } from './api/document-storage/output/get.document-storage.response';
 export { GetDocumentStoragesResponse } from './api/document-storage/output/get.document-storages.response';
 export { UploadDocumentToS3Response } from './api/document-storage/output/upload.document-to-s3.response';
+export { GenerateCustomSignedUrlDocumentStorageResponse } from './api/document-storage/output/generate-custom-signed-url.document-storage.response';
+export { GenerateProviderSignedUrlForTokenDocumentStorageResponse } from './api/document-storage/output/generate-provider-signed-url-for-token.document-storage.response';
 
 // ============================================================================
 // Response DTOs - Document Templates

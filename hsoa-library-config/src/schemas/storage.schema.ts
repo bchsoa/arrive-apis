@@ -16,12 +16,18 @@ export const StorageConfigSchema = z.object({
   provider: z.nativeEnum(StorageProvider),
   defaultBucket: z.string().min(1, 'Default bucket is required'),
   region: z.string().min(1, 'Region is required'),
+  signingSecret: z
+    .string()
+    .min(
+      32,
+      'STORAGE_SIGNING_SECRET is required and should be at least 32 characters',
+    ),
 });
 
 /**
  * AWS S3-specific configuration schema
  */
-export const S3ConfigSchema = z.object({
+export const S3ConfigSchema = StorageConfigSchema.extend({
   provider: z.literal(StorageProvider.S3),
   accessKeyId: z.string().min(1, 'AWS Access Key ID is required').optional(), // Optional for IAM role usage
   secretAccessKey: z

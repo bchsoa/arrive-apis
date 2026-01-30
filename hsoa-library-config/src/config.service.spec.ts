@@ -447,6 +447,8 @@ describe('ConfigService', () => {
       process.env.AWS_ACCESS_KEY_ID = 'test-access-key';
       process.env.AWS_SECRET_ACCESS_KEY = 'test-secret-key';
       process.env.AWS_S3_BUCKET = 'test-bucket';
+      process.env.STORAGE_SIGNING_SECRET =
+        'test-signing-secret-that-is-atleast-32-chars';
     });
 
     it('should return validated storage configuration with defaults', () => {
@@ -460,6 +462,9 @@ describe('ConfigService', () => {
       expect(storageConfig.defaultBucket).toBe('test-bucket');
       expect(storageConfig.signedUrlExpiration).toBe(3600);
       expect(storageConfig.forcePathStyle).toBe(false);
+      expect(storageConfig.signingSecret).toBe(
+        'test-signing-secret-that-is-atleast-32-chars',
+      );
     });
 
     it('should return storage configuration from environment variables', () => {

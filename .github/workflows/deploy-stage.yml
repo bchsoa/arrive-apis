@@ -1141,6 +1141,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
+            --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/stage/docusign" \
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
             --set configMapValues.NAMESPACE="documents" \

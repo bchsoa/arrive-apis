@@ -16,12 +16,17 @@ import {
   DocumentNotFoundError,
 } from './errors/document-retrieval.errors';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
+import jwt, { VerifyCallback } from 'jsonwebtoken';
 
 describe('DocumentStorageService', () => {
   let service: DocumentStorageService;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLoggingConfig' | 'getDocuSignConfig'
+    | 'getEnvironment'
+    | 'getLoggingConfig'
+    | 'getDocuSignConfig'
+    | 'getStorageConfig'
+    | 'getServiceUrl'
   >;
   let mockRepository: {
     save: jest.Mock;
@@ -62,6 +67,11 @@ describe('DocumentStorageService', () => {
     authServer: 'https://account-d.docusign.com',
   };
 
+  const mockStorageConfig = {
+    provider: 's3',
+    signingSecret: 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz',
+  };
+
   beforeEach(async () => {
     // Mock config service
     mockConfigService = {
@@ -71,6 +81,8 @@ describe('DocumentStorageService', () => {
         logLevel: 'debug',
       }),
       getDocuSignConfig: jest.fn().mockReturnValue(mockDocuSignConfig),
+      getStorageConfig: jest.fn().mockReturnValue(mockStorageConfig),
+      getServiceUrl: jest.fn().mockReturnValue('mock-service-url'),
     };
 
     mockRepository = {
@@ -338,6 +350,8 @@ describe('DocumentStorageService', () => {
         'account-123',
         'envelope-123',
         'combined',
+        {},
+        undefined,
       );
     });
 
@@ -379,6 +393,8 @@ describe('DocumentStorageService', () => {
         'account-123',
         'envelope-123',
         'combined',
+        {},
+        undefined,
       );
     });
 
@@ -838,4 +854,303 @@ describe('DocumentStorageService', () => {
   /* eslint-enable @typescript-eslint/no-unsafe-assignment */
   /* eslint-enable @typescript-eslint/no-unsafe-call */
   /* eslint-enable @typescript-eslint/no-unsafe-member-access */
+
+  describe('getCustomSignedUrlForDocument', () => {
+    it('should generate a custom signed url with valid token', async () => {
+      // Arrange
+      const documentId = 'doc-123';
+      const expiresIn = 3600; // 1 hour
+      const mockSigningSecret = 'test-signing-secret';
+      const mockServiceUrl = 'https://api.example.com';
+
+      mockConfigService.getStorageConfig = jest.fn().mockReturnValue({
+        signingSecret: mockSigningSecret,
+      });
+      mockConfigService.getServiceUrl = jest
+        .fn()
+        .mockReturnValue(mockServiceUrl);
+
+      // Act
+      const result = await service.getCustomSignedUrlForDocument(
+        documentId,
+        expiresIn,
+      );
+
+      // Assert
+      expect(result).toBeDefined();
+      expect(result).toContain(mockServiceUrl);
+      expect(result).toContain('/documents/');
+      expect(mockConfigService.getStorageConfig).toHaveBeenCalledWith(
+        'documents',
+      );
+      expect(mockConfigService.getServiceUrl).toHaveBeenCalledWith('arrive');
+    });
+
+    it('should handle different expiresIn values', async () => {
+      // Arrange
+      const documentId = 'doc-456';
+      const expiresInShort = 60; // 1 minute
+      const expiresInLong = 86400; // 24 hours
+      const mockSigningSecret = 'test-signing-secret';
+      const mockServiceUrl = 'https://api.example.com';
+
+      mockConfigService.getStorageConfig = jest.fn().mockReturnValue({
+        signingSecret: mockSigningSecret,
+      });
+      mockConfigService.getServiceUrl = jest
+        .fn()
+        .mockReturnValue(mockServiceUrl);
+
+      // Act
+      const resultShort = await service.getCustomSignedUrlForDocument(
+        documentId,
+        expiresInShort,
+      );
+      const resultLong = await service.getCustomSignedUrlForDocument(
+        documentId,
+        expiresInLong,
+      );
+
+      // Assert
+      expect(resultShort).toBeDefined();
+      expect(resultLong).toBeDefined();
+      expect(resultShort).toContain(mockServiceUrl);
+      expect(resultLong).toContain(mockServiceUrl);
+    });
+
+    it('should generate a token with correct expiration time', async () => {
+      // Arrange
+      const documentId = 'doc-789';
+      const expiresIn = 3600; // 1 hour
+      const mockSigningSecret = 'test-signing-secret';
+      const mockServiceUrl = 'https://api.example.com';
+      const beforeTime = Math.floor(Date.now() / 1000);
+
+      mockConfigService.getStorageConfig = jest.fn().mockReturnValue({
+        signingSecret: mockSigningSecret,
+      });
+      mockConfigService.getServiceUrl = jest
+        .fn()
+        .mockReturnValue(mockServiceUrl);
+
+      // Act
+      const result = await service.getCustomSignedUrlForDocument(
+        documentId,
+        expiresIn,
+      );
+      const afterTime = Math.floor(Date.now() / 1000);
+
+      // Assert
+      expect(result).toBeDefined();
+
+      // Extract token from URL path (format: ${baseUrl}/documents/${token})
+      const url = new URL(result);
+      const pathParts = url.pathname.split('/');
+      const token = pathParts[pathParts.length - 1];
+      expect(token).toBeDefined();
+      expect(token).not.toBe('');
+
+      // Verify token using jwt.verify
+      let decoded: { exp: number; documentId: string } | undefined;
+      let verifyError: Error | null = null;
+
+      try {
+        decoded = jwt.verify(token, mockSigningSecret) as {
+          exp: number;
+          documentId: string;
+        };
+      } catch (error) {
+        verifyError = error as Error;
+      }
+
+      // Ensure no error occurred during verification
+      expect(verifyError).toBeNull();
+      expect(decoded).toBeDefined();
+      expect(decoded?.documentId).toBe(documentId);
+      expect(decoded?.exp).toBeDefined();
+
+      // Verify expiration is approximately correct (within a few seconds tolerance)
+      const expectedExpMin = beforeTime + expiresIn;
+      const expectedExpMax = afterTime + expiresIn;
+      expect(decoded?.exp).toBeGreaterThanOrEqual(expectedExpMin);
+      expect(decoded?.exp).toBeLessThanOrEqual(expectedExpMax);
+    });
+
+    it('should fail verification with an expired token', async () => {
+      // Arrange
+      const documentId = 'doc-expired';
+      const expiresIn = -3600; // -1 hour (expired)
+      const mockSigningSecret = 'test-signing-secret';
+      const mockServiceUrl = 'https://api.example.com';
+
+      mockConfigService.getStorageConfig = jest.fn().mockReturnValue({
+        signingSecret: mockSigningSecret,
+      });
+      mockConfigService.getServiceUrl = jest
+        .fn()
+        .mockReturnValue(mockServiceUrl);
+
+      // Act
+      const result = await service.getCustomSignedUrlForDocument(
+        documentId,
+        expiresIn,
+      );
+
+      // Assert
+      expect(result).toBeDefined();
+
+      // Extract token from URL path (format: ${baseUrl}/documents/${token})
+      const url = new URL(result);
+      const pathParts = url.pathname.split('/');
+      const token = pathParts[pathParts.length - 1];
+      expect(token).toBeDefined();
+      expect(token).not.toBe('');
+
+      // Verify token using jwt.verify - should fail due to expiration
+      let verifyError: Error | null = null;
+
+      try {
+        jwt.verify(token, mockSigningSecret);
+      } catch (error) {
+        verifyError = error as Error;
+      }
+
+      // Ensure error occurred during verification
+      expect(verifyError).not.toBeNull();
+      expect(verifyError?.name).toBe('TokenExpiredError');
+      expect(verifyError?.message).toContain('jwt expired');
+    });
+  });
+
+  describe('getProviderSignedUrlForToken', () => {
+    it('should generate a provider signed url with valid token', async () => {
+      // Arrange
+      const documentId = 'doc-789';
+      const mockSigningSecret = 'test-signing-secret';
+      const mockSignedUrl = 'https://s3.amazonaws.com/signed-url';
+      const token = 'valid.jwt.token';
+
+      mockConfigService.getStorageConfig = jest.fn().mockReturnValue({
+        signingSecret: mockSigningSecret,
+      });
+
+      mockRepository.findOne.mockResolvedValueOnce({
+        ...mockDocumentStorage,
+        document: { id: documentId },
+        fileUri: 's3://test-bucket/documents/2024/doc-789/file.pdf',
+      });
+
+      mockStorageProvider.getSignedUrl.mockResolvedValueOnce(mockSignedUrl);
+
+      // Mock jwt.verify to return the payload
+      jest.spyOn(jwt, 'verify').mockImplementation(((
+        token,
+        secret,
+        callback: VerifyCallback,
+      ) => {
+        callback(null, { documentId });
+      }) as any);
+
+      // Act
+      const result = await service.getProviderSignedUrlForDocumentToken(token);
+
+      // Assert
+      expect(result).toBe(mockSignedUrl);
+      expect(mockRepository.findOne).toHaveBeenCalledWith({
+        where: {
+          deleted: false,
+          document: {
+            id: documentId,
+          },
+        },
+      });
+      expect(mockStorageProvider.getSignedUrl).toHaveBeenCalledWith({
+        key: 'documents/2024/doc-789/file.pdf',
+        bucket: 'test-bucket',
+        expiresIn: 60 * 60 * 24 * 2, // 48 hours
+      });
+    });
+
+    it('should handle different expiresIn values', async () => {
+      // Arrange
+      const documentId = 'doc-101';
+      const expiresInSeconds = 7200; // 2 hours
+      const mockSignedUrl = 'https://s3.amazonaws.com/signed-url-custom';
+
+      mockRepository.findOne.mockResolvedValueOnce({
+        ...mockDocumentStorage,
+        document: { id: documentId },
+        fileUri: 's3://test-bucket/documents/2024/doc-101/file.pdf',
+      });
+
+      mockStorageProvider.getSignedUrl.mockResolvedValueOnce(mockSignedUrl);
+
+      // Act
+      const result = await service.getProviderSignedUrlForDocument(
+        documentId,
+        expiresInSeconds,
+      );
+
+      // Assert
+      expect(result).toBe(mockSignedUrl);
+      expect(mockStorageProvider.getSignedUrl).toHaveBeenCalledWith({
+        key: 'documents/2024/doc-101/file.pdf',
+        bucket: 'test-bucket',
+        expiresIn: expiresInSeconds,
+      });
+    });
+  });
+
+  describe('getProviderSignedUrlForDocumentToken', () => {
+    it('should generate a provider signed url from the token', async () => {
+      // Arrange
+      const documentId = 'doc-202';
+      const token = 'valid.jwt.token';
+      const mockSigningSecret = 'test-signing-secret';
+      const mockSignedUrl = 'https://s3.amazonaws.com/signed-url-from-token';
+
+      mockConfigService.getStorageConfig = jest.fn().mockReturnValue({
+        signingSecret: mockSigningSecret,
+      });
+
+      mockRepository.findOne.mockResolvedValueOnce({
+        ...mockDocumentStorage,
+        document: { id: documentId },
+        fileUri: 's3://test-bucket/documents/2024/doc-202/file.pdf',
+      });
+
+      mockStorageProvider.getSignedUrl.mockResolvedValueOnce(mockSignedUrl);
+
+      // Mock jwt.verify to return the payload
+      jest.spyOn(jwt, 'verify').mockImplementation(((
+        token,
+        secret,
+        callback: VerifyCallback,
+      ) => {
+        callback(null, { documentId });
+      }) as any);
+
+      // Act
+      const result = await service.getProviderSignedUrlForDocumentToken(token);
+
+      // Assert
+      expect(result).toBe(mockSignedUrl);
+      expect(mockConfigService.getStorageConfig).toHaveBeenCalledWith(
+        'documents',
+      );
+      expect(mockRepository.findOne).toHaveBeenCalledWith({
+        where: {
+          deleted: false,
+          document: {
+            id: documentId,
+          },
+        },
+      });
+      expect(mockStorageProvider.getSignedUrl).toHaveBeenCalledWith({
+        key: 'documents/2024/doc-202/file.pdf',
+        bucket: 'test-bucket',
+        expiresIn: 60 * 60 * 24 * 2, // 48 hours
+      });
+    });
+  });
 });

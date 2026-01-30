@@ -829,6 +829,8 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
+            --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/sandbox/docusign" \
+            --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.property="STORAGE_SIGNING_SECRET" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.${NAMESPACE}.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.${NAMESPACE}.svc.cluster.local:3003" \

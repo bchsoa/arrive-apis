@@ -318,6 +318,7 @@ export class ConfigService {
           'AWS_S3_SIGNED_URL_EXPIRATION',
           3600,
         ),
+        signingSecret: EnvLoader.getString('STORAGE_SIGNING_SECRET'),
         ...(endpoint && { endpoint }),
         ...(sessionToken && { sessionToken }),
       };

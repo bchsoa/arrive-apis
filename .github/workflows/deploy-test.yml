@@ -1077,6 +1077,7 @@ jobs:
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/test/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
+            --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/test/docusign" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
             --set configMapValues.NAMESPACE="documents" \

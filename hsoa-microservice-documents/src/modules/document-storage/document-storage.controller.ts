@@ -15,6 +15,10 @@ import {
   GetDocumentStoragesResponse,
   GetDocumentStorageResponse,
   DocumentStorageOperations,
+  GenerateCustomSignedUrlDocumentStorageRequest,
+  GenerateCustomSignedUrlDocumentStorageResponse,
+  GenerateProviderSignedUrlForTokenDocumentStorageRequest,
+  GenerateProviderSignedUrlForTokenDocumentStorageResponse,
 } from '@hsoa/hsoa-api-documents';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { DocumentStorageService } from './document-storage.service';
@@ -70,5 +74,42 @@ export class DocumentStorageController implements DocumentStorageOperations {
   @ApiResponse({ status: 404, description: 'Document storage not found' })
   async remove(@Param('id') id: string): Promise<void> {
     return this.documentStorageService.remove(id);
+  }
+
+  @Post('generate-custom-signed-url')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Create a custom signed url for a document' })
+  @ApiResponse({
+    status: 201,
+    description: 'Generated a signed url',
+  })
+  async generateCustomSignedUrl(
+    @Body() data: GenerateCustomSignedUrlDocumentStorageRequest,
+  ): Promise<GenerateCustomSignedUrlDocumentStorageResponse> {
+    return {
+      signedUrl:
+        await this.documentStorageService.getCustomSignedUrlForDocument(
+          data.documentId,
+          data.expiresIn,
+        ),
+    };
+  }
+
+  @Post('generate-provider-signed-url-for-token')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Create a provider signed url for a document' })
+  @ApiResponse({
+    status: 201,
+    description: 'Generated a signed url',
+  })
+  async generateProviderSignedUrlForToken(
+    @Body() data: GenerateProviderSignedUrlForTokenDocumentStorageRequest,
+  ): Promise<GenerateProviderSignedUrlForTokenDocumentStorageResponse> {
+    return {
+      signedUrl:
+        await this.documentStorageService.getProviderSignedUrlForDocumentToken(
+          data.token,
+        ),
+    };
   }
 }

@@ -28,6 +28,11 @@ export class DocumentStorageEntity extends BaseEntity {
   })
   storageProviderCode: StorageProvider;
 
+  @Column({
+    name: 'file_uri',
+  })
+  fileUri: string;
+
   @Column({ name: 'file_url' })
   fileUrl: string;
 

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import {
@@ -287,7 +291,7 @@ export class DocumentsService {
     );
 
     // Step 2: Fetch brokerage transaction (external service call)
-    const transaction: GetBrokerageTransactionResponse =
+    const transactionRes: GetBrokerageTransactionResponse =
       await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
         () => this.transactionClient.findOne(document.businessTransactionId),
         `Brokerage Transaction with ID ${document.businessTransactionId} not found`,
@@ -297,8 +301,8 @@ export class DocumentsService {
 
     // Step 3: Check if transaction is already closed
     if (
-      transaction.transaction.status === TransactionStatus.CLOSED ||
-      transaction.transaction.status === TransactionStatus.COMPLETED
+      transactionRes.transaction.status === TransactionStatus.CLOSED ||
+      transactionRes.transaction.status === TransactionStatus.COMPLETED
     ) {
       this.logger.info(
         '[DOCUMENTS_SERVICE] - Transaction is already closed or completed. No document upload necessary',
@@ -312,10 +316,10 @@ export class DocumentsService {
     try {
       await withMicroserviceErrorHandling<void>(
         () =>
-          this.transactionClient.update(transaction.transaction.id, {
+          this.transactionClient.update(transactionRes.transaction.id, {
             status: TransactionStatus.COMPLETED,
           }),
-        `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction ${transaction.transaction.id}`,
+        `[DOCUMENTS_SERVICE] - Failed to update brokerage transaction ${transactionRes.transaction.id}`,
         this.logger,
         DocumentsService.name,
       );
@@ -357,10 +361,10 @@ export class DocumentsService {
       try {
         await withMicroserviceErrorHandling<void>(
           () =>
-            this.transactionClient.update(transaction.transaction.id, {
-              status: transaction.transaction.status, // Revert to original status
+            this.transactionClient.update(transactionRes.transaction.id, {
+              status: transactionRes.transaction.status, // Revert to original status
             }),
-          `[DOCUMENTS_SERVICE] - Failed to revert brokerage transaction ${transaction.transaction.id}`,
+          `[DOCUMENTS_SERVICE] - Failed to revert brokerage transaction ${transactionRes.transaction.id}`,
           this.logger,
           DocumentsService.name,
         );
@@ -433,6 +437,7 @@ export class DocumentsService {
           fileSize: uploadResponse.size,
           fileType: FileType.PDF,
           storageProviderCode: StorageProvider.AWS_S3,
+          fileUri: uploadResponse.s3Uri,
           fileUrl: uploadResponse.url,
           checksum: uploadResponse.etag || '',
           versionNumber: 1,
@@ -482,19 +487,45 @@ export class DocumentsService {
     }
 
     // Step 8: Send courtesy notification emails (non-transactional)
-    this.sendCompletedBAANotificationEmails(transaction.transaction.id).catch(
-      (error) => {
-        this.logger.error(
-          `[DOCUMENTS_SERVICE] - Failed to send BAA notification emails: ${getErrorMessage(error)}`,
-          error instanceof Error ? error.stack : undefined,
-          DocumentsService.name,
-        );
-      },
+    const agreement =
+      transactionRes.transaction.brokerageTransactionAgreements.at(0);
+    if (!agreement) {
+      this.logger.error(
+        `[DOCUMENTS_SERVICE] - Failed to retrieve agreement data for transaction`,
+        DocumentsService.name,
+      );
+      throw new InternalServerErrorException(
+        '[DOCUMENTS_SERVICE] - Failed to retrieve agreement data for transaction',
+      );
+    }
+
+    // custom signed url should be valid until at least the contract end date
+    const endDate = new Date(agreement.endDate);
+    const secondsTillEndDate = Math.floor(
+      (endDate.getTime() - Date.now()) / 1000 + 24 * 60 * 60,
     );
+
+    const signedUrl =
+      await this.documentStorageService.getCustomSignedUrlForDocument(
+        document.id,
+        secondsTillEndDate,
+      );
+
+    this.sendCompletedBAANotificationEmails(
+      transactionRes.transaction.id,
+      signedUrl,
+    ).catch((error) => {
+      this.logger.error(
+        `[DOCUMENTS_SERVICE] - Failed to send BAA notification emails: ${getErrorMessage(error)}`,
+        error instanceof Error ? error.stack : undefined,
+        DocumentsService.name,
+      );
+    });
   }
 
   private async sendCompletedBAANotificationEmails(
     transactionId: string,
+    signedUrl: string,
   ): Promise<void> {
     this.logger.info(
       `[DOCUMENTS_SERVICE] - Getting parties for transaction Id ${transactionId}`,
@@ -553,12 +584,13 @@ export class DocumentsService {
       );
     }
 
-    //Send to all buyers individually
+    // Send to all buyers individually
     if (buyerAgentUsers[0]) {
       for (const buyerParty of buyerParties) {
         this.sendCompletedBAABuyerNotificationEmail(
           buyerParty,
           buyerAgentUsers[0],
+          signedUrl,
         ).catch((error) => {
           this.logger.error(
             `[DOCUMENTS_SERVICE] - Failed to send BAA notification email to ${buyerParty.id}: ${getErrorMessage(error)}`,
@@ -612,6 +644,7 @@ export class DocumentsService {
   private async sendCompletedBAABuyerNotificationEmail(
     buyerParty: Party,
     primaryBuyerAgent: GetUserResponse,
+    signedUrl: string,
   ): Promise<void> {
     const buyerUserId = buyerParty.userId;
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
@@ -648,6 +681,7 @@ export class DocumentsService {
               agentEmail: primaryBuyerAgent.user.email || '',
               // TODO: Replace with actual brokerage name
               brokerageName: 'Long Realty',
+              url: signedUrl,
             },
           }),
         `Failed to send email to ${recipientBuyer.emailAddress}`,

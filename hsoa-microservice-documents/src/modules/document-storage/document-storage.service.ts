@@ -1,13 +1,15 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-return */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService, DocuSignConfig } from '@hsoa/hsoa-library-config';
 import { StorageProvider, SignedUrlType } from '@hsoa/hsoa-library-storage';
-import * as docusign from 'docusign-esign';
+import { ApiClient, EnvelopesApi } from 'docusign-esign';
 import {
   CreateDocumentStorageRequest,
   CreateDocumentStorageResponse,
@@ -29,10 +31,15 @@ import {
 } from './errors/document-retrieval.errors';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import jwt from 'jsonwebtoken';
+
+export type CustomSignedUrlPayload = {
+  documentId: string;
+};
 
 @Injectable()
 export class DocumentStorageService {
-  private readonly apiClient: docusign.ApiClient;
+  private readonly apiClient: ApiClient;
   private readonly docusignConfig: DocuSignConfig;
   private readonly storageRepo: BaseRepository<DocumentStorageEntity>;
 
@@ -46,7 +53,7 @@ export class DocumentStorageService {
     this.storageRepo = new BaseRepository(documentStorageRepository);
     // Initialize DocuSign API client
     this.docusignConfig = this.configService.getDocuSignConfig('documents');
-    this.apiClient = new docusign.ApiClient();
+    this.apiClient = new ApiClient();
     const authServer =
       this.docusignConfig.authServer || 'https://account-d.docusign.com';
     const oauthBasePath = authServer.replace('https://', '');
@@ -153,6 +160,7 @@ export class DocumentStorageService {
         DocumentStorageService.name,
       );
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const results = await this.apiClient.requestJWTUserToken(
         integrationKey,
         userId,
@@ -161,6 +169,7 @@ export class DocumentStorageService {
         3600, // 1 hour expiration
       );
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access
       return results.body.access_token;
     } catch (error) {
       this.logger.error(
@@ -181,6 +190,7 @@ export class DocumentStorageService {
   private async getUserInfo(accessToken: string): Promise<any> {
     try {
       this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const userInfo = await this.apiClient.getUserInfo(accessToken);
       return userInfo;
     } catch (error) {
@@ -199,7 +209,7 @@ export class DocumentStorageService {
   /**
    * Decodes base64-encoded private key
    */
-  private getPrivateKey(): string {
+  private getPrivateKey(): Buffer<ArrayBuffer> {
     const base64Key = this.docusignConfig.privateKeyBase64;
     if (!base64Key) {
       this.logger.error(
@@ -209,7 +219,7 @@ export class DocumentStorageService {
       );
       throw new DocuSignApiError('DocuSign private key not configured');
     }
-    return Buffer.from(base64Key, 'base64').toString('utf-8');
+    return Buffer.from(base64Key, 'base64');
   }
 
   /**
@@ -226,9 +236,11 @@ export class DocumentStorageService {
       const accessToken = await this.getAccessToken();
 
       // Step 2: Get user info to retrieve account details
+      /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
       const userInfo = await this.getUserInfo(accessToken);
       const accountId = userInfo.accounts[0].accountId;
       const baseUri = userInfo.accounts[0].baseUri;
+      /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 
       this.logger.debug(
         `Using DocuSign account: ${accountId}, baseUri: ${baseUri}`,
@@ -240,11 +252,13 @@ export class DocumentStorageService {
       this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
 
       // Step 4: Fetch document
-      const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
+      const envelopesApi = new EnvelopesApi(this.apiClient);
       const document = await envelopesApi.getDocument(
         accountId,
         envelopeId,
         'combined',
+        {},
+        undefined,
       );
 
       // Step 5: Convert to Buffer
@@ -361,6 +375,158 @@ export class DocumentStorageService {
         DocumentStorageService.name,
       );
       throw new Error(`S3 upload failed: ${errorMessage}`);
+    }
+  }
+
+  async getCustomSignedUrlForDocument(
+    documentId: string,
+    expiresIn: number,
+  ): Promise<string> {
+    try {
+      const payload: CustomSignedUrlPayload = {
+        documentId,
+      };
+
+      const signedTokenPromise = new Promise<string>((res, rej) => {
+        jwt.sign(
+          payload,
+          this.configService.getStorageConfig('documents').signingSecret,
+          {
+            expiresIn,
+          },
+          (err, result) => {
+            if (err) rej(err);
+            else res(result as string);
+          },
+        );
+      });
+      const signedToken = await signedTokenPromise;
+
+      return `${this.configService.getServiceUrl('arrive')}/documents/${signedToken}`;
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to generate custom signed URL ${errorMessage}`,
+        error instanceof Error ? error.stack : undefined,
+        DocumentStorageService.name,
+      );
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException(
+        `Failed to generate custom signed url: ${errorMessage}`,
+      );
+    }
+  }
+
+  async getProviderSignedUrlForDocumentToken(token: string): Promise<string> {
+    try {
+      this.logger.debug(
+        `Generating provider signed URL for document from token`,
+        DocumentStorageService.name,
+      );
+
+      const verifyPromise = new Promise<CustomSignedUrlPayload>((res, rej) => {
+        jwt.verify(
+          token,
+          this.configService.getStorageConfig('documents').signingSecret,
+          (err, result) => {
+            if (err) rej(err);
+            else res(result as CustomSignedUrlPayload);
+          },
+        );
+      });
+      const decoded = await verifyPromise;
+
+      const storageProviderSignedUrl =
+        await this.getProviderSignedUrlForDocument(
+          decoded.documentId,
+          60 * 60 * 24 * 2, // 48 hours
+        );
+
+      return storageProviderSignedUrl;
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to generate provider signed URL from document token ${errorMessage}`,
+        error instanceof Error ? error.stack : undefined,
+        DocumentStorageService.name,
+      );
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException(
+        `Provider signed URL generation from token failed: ${errorMessage}`,
+      );
+    }
+  }
+
+  async getProviderSignedUrlForDocument(
+    documentId: string,
+    expiresInSeconds: number,
+  ): Promise<string> {
+    try {
+      this.logger.debug(
+        `Generating provider signed URL for document ${documentId}, expiresIn: ${expiresInSeconds} seconds`,
+        DocumentStorageService.name,
+      );
+
+      const documentStorageItem = await this.storageRepo.findOne({
+        where: {
+          document: {
+            id: documentId,
+          },
+        },
+      });
+
+      if (!documentStorageItem) {
+        throw new NotFoundException(`Document with ID ${documentId} not found`);
+      }
+
+      const uri = documentStorageItem.fileUri;
+      // uri format: <provider>://<bucket>/<key>
+      const uriPattern = /^([^:]+):\/\/([^/]+)\/(.+)$/;
+      const match = uri.match(uriPattern);
+
+      if (!match) {
+        throw new BadRequestException(`Invalid URI format: ${uri}`);
+      }
+
+      const [, , bucket, key] = match;
+
+      if (!bucket || !key) {
+        throw new BadRequestException(`Invalid URI format: ${uri}`);
+      }
+
+      const signedUrl = await this.storageProvider.getSignedUrl({
+        key,
+        bucket,
+        expiresIn: expiresInSeconds,
+      });
+
+      return signedUrl;
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to generate provider signed URL ${errorMessage}`,
+        error instanceof Error ? error.stack : undefined,
+        DocumentStorageService.name,
+      );
+
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      throw new InternalServerErrorException(
+        `Provider signed URL generation failed: ${errorMessage}`,
+      );
     }
   }
 

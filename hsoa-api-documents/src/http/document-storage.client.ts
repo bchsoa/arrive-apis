@@ -7,6 +7,10 @@ import { CreateDocumentStorageResponse } from '../api/document-storage/output/cr
 import { GetDocumentStoragesResponse } from '../api/document-storage/output/get.document-storages.response';
 import { GetDocumentStorageResponse } from '../api/document-storage/output/get.document-storage.response';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { GenerateCustomSignedUrlDocumentStorageRequest } from 'src/api/document-storage/input/generate-custom-signed-url.document-storage.request';
+import { GenerateCustomSignedUrlDocumentStorageResponse } from 'src/api/document-storage/output/generate-custom-signed-url.document-storage.response';
+import { GenerateProviderSignedUrlForTokenDocumentStorageRequest } from 'src/api/document-storage/input/generate-provider-signed-url-for-token.document-storage.request';
+import { GenerateProviderSignedUrlForTokenDocumentStorageResponse } from 'src/api/document-storage/output/generate-provider-signed-url-for-token.document-storage.response';
 
 @Injectable()
 export class DocumentStorageClient extends DocumentStorageOperations {
@@ -59,6 +63,32 @@ export class DocumentStorageClient extends DocumentStorageOperations {
         `${this.serviceUrl}/api/v1/document-storage/${id}`,
       ),
     );
+  }
+
+  async generateCustomSignedUrl(
+    data: GenerateCustomSignedUrlDocumentStorageRequest,
+  ): Promise<GenerateCustomSignedUrlDocumentStorageResponse> {
+    const response = await firstValueFrom(
+      this.http.post<GenerateCustomSignedUrlDocumentStorageResponse>(
+        `${this.serviceUrl}/api/v1/document-storage/generate-custom-signed-url`,
+        data,
+      ),
+    );
+
+    return response.data;
+  }
+
+  async generateProviderSignedUrlForToken(
+    data: GenerateProviderSignedUrlForTokenDocumentStorageRequest,
+  ): Promise<GenerateProviderSignedUrlForTokenDocumentStorageResponse> {
+    const response = await firstValueFrom(
+      this.http.post<GenerateProviderSignedUrlForTokenDocumentStorageResponse>(
+        `${this.serviceUrl}/api/v1/document-storage/generate-provider-signed-url-for-token`,
+        data,
+      ),
+    );
+
+    return response.data;
   }
 
   private async getData<T>(url: string): Promise<T> {

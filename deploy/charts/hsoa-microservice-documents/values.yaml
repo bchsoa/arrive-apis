@@ -77,6 +77,10 @@ externalSecrets:
     LOKI_HOST:
       key: arrive/sandbox/loki-push
       property: host
+    # JWT signing secret for secure document access URLs
+    STORAGE_SIGNING_SECRET:
+      key: arrive/sandbox/docusign
+      property: STORAGE_SIGNING_SECRET
 
 migrations:
   enabled: true

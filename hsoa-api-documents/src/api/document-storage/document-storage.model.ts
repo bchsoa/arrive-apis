@@ -13,6 +13,7 @@ export class DocumentStorage {
   fileSize: number;
   fileType: FileType;
   storageProviderCode: StorageProvider;
+  fileUri: string;
   fileUrl: string;
   checksum: string;
   versionNumber: number;

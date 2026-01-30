@@ -136,6 +136,7 @@ describe('DocumentsService', () => {
       findAll: jest.fn(),
       getDocument: jest.fn(),
       uploadDocumentToS3: jest.fn(),
+      getCustomSignedUrlForDocument: jest.fn(),
     };
 
     // Mock EmailClient
@@ -530,8 +531,10 @@ describe('DocumentsService', () => {
       transaction: {
         id: 'trans-1',
         status: TransactionStatus.PENDING,
+        brokerageTransactionAgreements: [{ endDate: new Date(Date.now()) }],
       },
     };
+    const mockSignedUrlResponse = 'mock-signed-url';
     const mockDownloadResponse = {
       content: Buffer.from('pdf content'),
       fileName: 'document.pdf',
@@ -567,6 +570,9 @@ describe('DocumentsService', () => {
       mockQueryBuilder.getOne.mockResolvedValueOnce(mockDocument);
       mockTransactionClient.findOne.mockResolvedValueOnce(mockTransaction);
       mockTransactionClient.update.mockResolvedValueOnce({});
+      mockDocumentStorageService.getCustomSignedUrlForDocument.mockResolvedValueOnce(
+        mockSignedUrlResponse,
+      );
       mockDocumentStorageService.getDocument.mockResolvedValueOnce(
         mockDownloadResponse,
       );
@@ -752,6 +758,7 @@ describe('DocumentsService', () => {
 
   describe('sendCompletedBAANotificationEmails', () => {
     const transactionId = 'trans-1';
+    const link = 'test-link';
     const mockBuyerAgentParty = {
       id: 'party-agent-1',
       partyType: 'BUYER_AGENT',
@@ -808,8 +815,10 @@ describe('DocumentsService', () => {
       }); // All emails
 
       // Act
-      const promise =
-        service['sendCompletedBAANotificationEmails'](transactionId);
+      const promise = service['sendCompletedBAANotificationEmails'](
+        transactionId,
+        link,
+      );
 
       // Wait for the main promise and all pending microtasks
       await promise;
@@ -842,7 +851,7 @@ describe('DocumentsService', () => {
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId);
+      await service['sendCompletedBAANotificationEmails'](transactionId, link);
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert
@@ -859,7 +868,7 @@ describe('DocumentsService', () => {
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId);
+      await service['sendCompletedBAANotificationEmails'](transactionId, link);
 
       // Assert
       expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
@@ -889,7 +898,7 @@ describe('DocumentsService', () => {
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId);
+      await service['sendCompletedBAANotificationEmails'](transactionId, link);
 
       // Wait for async operations
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -915,7 +924,7 @@ describe('DocumentsService', () => {
         .mockResolvedValue({ messageId: 'msg' }); // Rest succeed
 
       // Act - should not throw despite email failure
-      await service['sendCompletedBAANotificationEmails'](transactionId);
+      await service['sendCompletedBAANotificationEmails'](transactionId, link);
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert - method completes without throwing
@@ -958,7 +967,7 @@ describe('DocumentsService', () => {
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId);
+      await service['sendCompletedBAANotificationEmails'](transactionId, link);
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert

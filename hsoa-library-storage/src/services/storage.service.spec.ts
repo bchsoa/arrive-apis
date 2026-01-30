@@ -24,6 +24,7 @@ describe('StorageService', () => {
     region: 'us-east-1',
     defaultBucket: 'test-bucket',
     signedUrlExpiration: 3600,
+    signingSecret: 'test-signing-secret',
   };
 
   beforeEach(() => {
