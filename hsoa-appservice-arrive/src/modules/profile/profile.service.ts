@@ -176,8 +176,43 @@ export class ProfileService {
     );
 
     this.logger.log(
-      `Updated TCPA consent for user ${databaseUserId} (Cognito sub: ${cognitoSub})`,
+      `Updated TCPA consent for agent ${databaseUserId} (Cognito sub: ${cognitoSub})`,
       ProfileService.name,
     );
+  }
+
+  async updateBuyerTcpaConsent(
+    userId: string,
+    request: { phone: string; tcpaConsentGiven: boolean },
+  ): Promise<void> {
+    await withMicroserviceErrorHandling(
+      () => this.userClient.findOne(userId),
+      `Buyer user with ID ${userId} not found`,
+      this.logger,
+      ProfileService.name,
+    );
+
+    await withMicroserviceErrorHandling(
+      () =>
+        this.consentClient.upsertByUserId(userId, {
+          phone: request.phone,
+          tcpaConsentGiven: request.tcpaConsentGiven,
+        }),
+      `Unable to update TCPA consent for buyer ${userId}`,
+    );
+
+    this.logger.log(
+      `Updated TCPA consent for buyer ${userId}`,
+      ProfileService.name,
+    );
+  }
+
+  async getTcpaConsentStatus(userId: string): Promise<boolean> {
+    try {
+      const consentResponse = await this.consentClient.findByUserId(userId);
+      return consentResponse.consent?.tcpaConsentGiven ?? false;
+    } catch {
+      return false;
+    }
   }
 }
