@@ -63,6 +63,7 @@ export class UpdateDraftBrokerageTransactionRequest {
   })
   @IsOptional()
   @IsNumber()
+  @Type(() => Number)
   commissionFee?: number;
 
   @ApiProperty({

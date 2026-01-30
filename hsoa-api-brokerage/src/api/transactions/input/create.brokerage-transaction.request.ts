@@ -61,6 +61,7 @@ export class CreateBrokerageTransactionRequest {
   })
   @IsOptional()
   @IsNumber()
+  @Type(() => Number)
   commissionFee?: number;
 
   @ApiProperty({
