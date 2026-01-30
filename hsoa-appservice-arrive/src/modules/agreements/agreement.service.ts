@@ -1047,6 +1047,7 @@ export class AgreementService {
           commission: request.commission,
           commissionBasedOn: request.commissionBasedOn,
           commissionFee: request.commissionFee,
+          commissionOtherAmount: request.commissionOtherAmount,
           startDate: request.startDate,
           endDate: request.endDate,
           state: request.state,
@@ -1092,6 +1093,7 @@ export class AgreementService {
           commission: request.commission,
           commissionBasedOn: request.commissionBasedOn,
           commissionFee: request.commissionFee,
+          commissionOtherAmount: request.commissionOtherAmount,
           startDate: request.startDate,
           endDate: request.endDate,
           state: request.state,
@@ -1675,8 +1677,8 @@ export class AgreementService {
         fallback: '0',
       },
       {
-        label: AgentFieldLabels.otherAmount,
-        value: null,
+        label: AgentFieldLabels.commissionOtherAmount,
+        value: request.commissionOtherAmount?.toString(),
         fallback: '0',
       },
 
