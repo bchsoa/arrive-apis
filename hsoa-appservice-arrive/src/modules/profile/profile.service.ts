@@ -201,6 +201,8 @@ export class ProfileService {
           tcpaConsentGiven: request.tcpaConsentGiven,
         }),
       `Unable to update TCPA consent for buyer ${userId}`,
+      this.logger,
+      ProfileService.name,
     );
 
     this.logger.log(

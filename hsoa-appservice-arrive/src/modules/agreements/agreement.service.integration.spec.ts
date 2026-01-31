@@ -272,6 +272,11 @@ describe('AgreementService Integration Tests', () => {
           provide: CommunicationConsentClient,
           useValue: {
             upsertByUserId: jest.fn(),
+            findByUserId: jest.fn().mockResolvedValue({
+              consent: {
+                tcpaConsentGiven: false,
+              },
+            }),
           },
         },
         {
