@@ -1,4 +1,9 @@
-import { GetUserResponse, User, UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  GetUserResponse,
+  User,
+  UserClient,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
   Logger,
@@ -89,6 +94,7 @@ export class AgreementService {
     private readonly partyClient: PartyClient,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly userClient: UserClient,
+    private readonly consentClient: CommunicationConsentClient,
     private readonly docusignService: DocusignService,
     private readonly configService: ConfigService,
     private readonly emailClient: EmailClient,
@@ -396,19 +402,37 @@ export class AgreementService {
       );
     }
 
+    if (!buyerParty.userId) {
+      throw new BadRequestException(
+        `Buyer party ${buyerParty.id} is missing userId`,
+      );
+    }
+
+    if (!agentParty.userId) {
+      throw new BadRequestException(
+        `Agent party ${agentParty.id} is missing userId`,
+      );
+    }
+
+    const buyerUserId = buyerParty.userId;
+    const agentUserId = agentParty.userId;
+
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(buyerParty.userId!),
-      `User with ID ${buyerParty.userId} not found`,
+      () => this.userClient.findOne(buyerUserId),
+      `User with ID ${buyerUserId} not found`,
       this.logger,
       AgreementService.name,
     );
 
     const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(agentParty.userId!),
-      `User with ID ${agentParty.userId} not found`,
+      () => this.userClient.findOne(agentUserId),
+      `User with ID ${agentUserId} not found`,
       this.logger,
       AgreementService.name,
     );
+
+    // Fetch TCPA consent status for the buyer
+    const buyerTcpaConsentGiven = await this.getTcpaConsentStatus(buyerUserId);
 
     // Fetch documents associated with the brokerage transaction documents
     const documentsResponse =
@@ -431,6 +455,9 @@ export class AgreementService {
       agentUser.user,
       agentParty.id,
       documentsResponse.documents,
+      [],
+      undefined,
+      buyerTcpaConsentGiven,
     );
 
     const envelopeId = brokerageTransactionResponse.transaction.envelopeId;
@@ -2000,5 +2027,14 @@ export class AgreementService {
       transactionId,
       isTransactionComplete: anyBuyerSubmitted,
     };
+  }
+
+  private async getTcpaConsentStatus(userId: string): Promise<boolean> {
+    try {
+      const consentResponse = await this.consentClient.findByUserId(userId);
+      return consentResponse.consent?.tcpaConsentGiven ?? false;
+    } catch {
+      return false;
+    }
   }
 }

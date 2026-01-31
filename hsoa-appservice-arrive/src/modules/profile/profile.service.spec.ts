@@ -26,6 +26,7 @@ describe('ProfileService', () => {
   >;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockAgentClient: jest.Mocked<AgentClient>;
+  let mockConsentClient: jest.Mocked<CommunicationConsentClient>;
 
   // Test constants - these represent two different identifiers for the same user
   const COGNITO_SUB = 'cognito-sub-abc123'; // What Cognito/Amplify returns
@@ -52,6 +53,11 @@ describe('ProfileService', () => {
       createOrUpdate: jest.fn(),
     } as any;
 
+    mockConsentClient = {
+      upsertByUserId: jest.fn(),
+      findByUserId: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProfileService,
@@ -65,9 +71,7 @@ describe('ProfileService', () => {
         { provide: AgentClient, useValue: mockAgentClient },
         {
           provide: CommunicationConsentClient,
-          useValue: {
-            upsertByUserId: jest.fn(),
-          },
+          useValue: mockConsentClient,
         },
       ],
     }).compile();
@@ -123,6 +127,18 @@ describe('ProfileService', () => {
         return Promise.resolve(null);
       });
 
+      // Mock TCPA consent lookup
+      mockConsentClient.findByUserId.mockResolvedValue({
+        consent: {
+          id: 'consent-id',
+          userId: INTERNAL_USER_ID,
+          phone: '+15035551234',
+          tcpaConsentGiven: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as any);
+
       // Act: Call getProfile with Cognito sub (what Flutter sends)
       const result = await service.getProfile(COGNITO_SUB);
 
@@ -142,6 +158,7 @@ describe('ProfileService', () => {
         AgentCommunicationPreference.BUYER,
       );
       expect(result?.flatFeeCommission).toBe(250);
+      expect(result?.tcpaConsentGiven).toBe(true);
     });
 
     it('should return user data even when agent lookup uses wrong ID', async () => {
@@ -169,6 +186,10 @@ describe('ProfileService', () => {
       } as GetUserResponse);
       // Agent lookup will fail because it's called with wrong ID
       mockAgentClient.findByUserId.mockResolvedValue(null);
+      // Consent not found
+      mockConsentClient.findByUserId.mockRejectedValue(
+        new NotFoundException('Consent not found'),
+      );
 
       const result = await service.getProfile(COGNITO_SUB);
 
@@ -180,6 +201,7 @@ describe('ProfileService', () => {
       // But agent data is missing (this is the bug)
       expect(result?.profileCompleted).toBe(false);
       expect(result?.agentId).toBeUndefined();
+      expect(result?.tcpaConsentGiven).toBe(false);
     });
 
     it('should throw NotFoundException when user not found', async () => {
@@ -244,6 +266,135 @@ describe('ProfileService', () => {
         }),
       );
       expect(result.agentId).toBe('new-agent-id');
+    });
+  });
+
+  describe('updateAgentTcpaConsent', () => {
+    it('should look up user by Cognito sub and update consent with database ID', async () => {
+      const mockUser: User = {
+        id: INTERNAL_USER_ID,
+        sub: COGNITO_SUB,
+        email: 'agent@example.com',
+      } as User;
+
+      mockUserClient.findBySub.mockResolvedValue({
+        user: mockUser,
+      } as GetUserResponse);
+      mockConsentClient.upsertByUserId.mockResolvedValue({
+        id: 'consent-id',
+      } as any);
+
+      await service.updateAgentTcpaConsent(COGNITO_SUB, {
+        phone: '+15035551234',
+        tcpaConsentGiven: true,
+      });
+
+      // Should look up by Cognito sub
+      expect(mockUserClient.findBySub).toHaveBeenCalledWith(COGNITO_SUB);
+      // Should update consent with database ID
+      expect(mockConsentClient.upsertByUserId).toHaveBeenCalledWith(
+        INTERNAL_USER_ID,
+        {
+          phone: '+15035551234',
+          tcpaConsentGiven: true,
+        },
+      );
+    });
+  });
+
+  describe('updateBuyerTcpaConsent', () => {
+    it('should use database ID directly (buyers do not have Cognito sub)', async () => {
+      const buyerDatabaseId = 'buyer-database-id-123';
+      const mockUser: User = {
+        id: buyerDatabaseId,
+        email: 'buyer@example.com',
+      } as User;
+
+      mockUserClient.findOne.mockResolvedValue({
+        user: mockUser,
+      } as GetUserResponse);
+      mockConsentClient.upsertByUserId.mockResolvedValue({
+        id: 'consent-id',
+      } as any);
+
+      await service.updateBuyerTcpaConsent(buyerDatabaseId, {
+        phone: '+15035555678',
+        tcpaConsentGiven: true,
+      });
+
+      // Should verify user exists by database ID (not findBySub)
+      expect(mockUserClient.findOne).toHaveBeenCalledWith(buyerDatabaseId);
+      expect(mockUserClient.findBySub).not.toHaveBeenCalled();
+      // Should update consent with database ID
+      expect(mockConsentClient.upsertByUserId).toHaveBeenCalledWith(
+        buyerDatabaseId,
+        {
+          phone: '+15035555678',
+          tcpaConsentGiven: true,
+        },
+      );
+    });
+
+    it('should throw NotFoundException when buyer user not found', async () => {
+      mockUserClient.findOne.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
+
+      await expect(
+        service.updateBuyerTcpaConsent('non-existent-id', {
+          phone: '+15035555678',
+          tcpaConsentGiven: true,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getTcpaConsentStatus', () => {
+    it('should return true when user has given TCPA consent', async () => {
+      mockConsentClient.findByUserId.mockResolvedValue({
+        consent: {
+          id: 'consent-id',
+          userId: INTERNAL_USER_ID,
+          phone: '+15035551234',
+          tcpaConsentGiven: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as any);
+
+      const result = await service.getTcpaConsentStatus(INTERNAL_USER_ID);
+
+      expect(result).toBe(true);
+      expect(mockConsentClient.findByUserId).toHaveBeenCalledWith(
+        INTERNAL_USER_ID,
+      );
+    });
+
+    it('should return false when user has not given TCPA consent', async () => {
+      mockConsentClient.findByUserId.mockResolvedValue({
+        consent: {
+          id: 'consent-id',
+          userId: INTERNAL_USER_ID,
+          phone: '+15035551234',
+          tcpaConsentGiven: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as any);
+
+      const result = await service.getTcpaConsentStatus(INTERNAL_USER_ID);
+
+      expect(result).toBe(false);
+    });
+
+    it('should return false when no consent record exists', async () => {
+      mockConsentClient.findByUserId.mockRejectedValue(
+        new NotFoundException('Consent not found'),
+      );
+
+      const result = await service.getTcpaConsentStatus(INTERNAL_USER_ID);
+
+      expect(result).toBe(false);
     });
   });
 });
