@@ -77,23 +77,22 @@ export class DocumentEntity extends BaseEntity {
   @Column({
     type: 'enum',
     enum: BusinessType,
-    name: 'business_type',
   })
   businessType: BusinessType;
 
-  @Column({ name: 'business_transaction_id' })
+  @Column()
   businessTransactionId: string;
 
-  @Column({ name: 'status' })
+  @Column()
   status: string;
 
-  @Column({ name: 'document_pages', nullable: true })
+  @Column({ nullable: true })
   documentPages?: number;
 
-  @Column({ type: 'json', name: 'doc_data_json', nullable: true })
+  @Column({ type: 'json', nullable: true })
   docDataJson?: DocData;
 
-  @Column({ name: 'version_number' })
+  @Column()
   versionNumber: number;
 
   @Column({ name: 'hidden', default: false })

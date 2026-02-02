@@ -16,15 +16,15 @@ export class EsignDocumentEntity extends BaseEntity {
   })
   eSignProviderCode: ProviderCode;
 
-  @Column({ name: 'provider_envelope_id' })
+  @Column()
   providerEnvelopeId: string;
 
-  @Column({ name: 'status' })
+  @Column()
   status: string;
 
-  @Column({ name: 'request_json' })
+  @Column()
   requestJson: string;
 
-  @Column({ name: 'response_json' })
+  @Column()
   responseJson: string;
 }

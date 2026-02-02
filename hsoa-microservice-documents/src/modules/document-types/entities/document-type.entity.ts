@@ -5,32 +5,31 @@ import { BusinessType } from '@hsoa/hsoa-api-documents';
 
 @Entity('document_types')
 export class DocumentTypeEntity extends BaseEntity {
-  @Column({ name: 'document_type_code' })
+  @Column()
   documentTypeCode: string;
 
-  @Column({ name: 'document_type_name' })
+  @Column()
   documentTypeName: string;
 
-  @Column({ name: 'document_type_description' })
+  @Column()
   documentTypeDescription: string;
 
   @Column({
     type: 'enum',
     enum: BusinessType,
-    name: 'business_type',
   })
   businessType: BusinessType;
 
-  @Column({ name: 'multiple_allowed', default: false })
+  @Column({ default: false })
   multipleAllowed: boolean;
 
-  @Column({ name: 'client_visible', default: true })
+  @Column({ default: true })
   clientVisible: boolean;
 
   @Column({ name: 'esign_enabled', default: true })
   eSignEnabled: boolean;
 
-  @Column({ name: 'enabled', default: true })
+  @Column({ default: true })
   enabled: boolean;
 
   @OneToMany(() => DocumentEntity, (document) => document.documentType)

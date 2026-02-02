@@ -12,31 +12,30 @@ export class DocumentSignerEntity extends BaseEntity {
   })
   document: DocumentEntity;
 
-  @Column({ name: 'party_id' })
+  @Column()
   partyId: string;
 
-  @Column({ name: 'signer_name' })
+  @Column()
   signerName: string;
 
-  @Column({ name: 'signer_email' })
+  @Column()
   signerEmail: string;
 
-  @Column({ name: 'signer_phone' })
+  @Column()
   signerPhone: string;
 
   @Column({
     type: 'enum',
     enum: SignerRole,
-    name: 'signer_role',
   })
   signerRole: SignerRole;
 
-  @Column({ name: 'signer_order' })
+  @Column()
   signerOrder: number;
 
-  @Column({ name: 'is_signed', default: false })
+  @Column({ default: false })
   isSigned: boolean;
 
-  @Column({ name: 'signed_at', type: 'timestamptz', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   signedAt: Date;
 }

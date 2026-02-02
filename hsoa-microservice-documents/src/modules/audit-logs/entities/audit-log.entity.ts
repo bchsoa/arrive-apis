@@ -3,21 +3,21 @@ import { BaseEntity } from '@hsoa/hsoa-library-commons';
 
 @Entity('audit_logs')
 export class AuditLogEntity extends BaseEntity {
-  @Column({ name: 'table_name' })
+  @Column()
   tableName: string;
 
-  @Column({ name: 'table_primary_id' })
+  @Column()
   tablePrimaryId: string;
 
-  @Column({ name: 'action' })
+  @Column()
   action: string;
 
-  @Column({ name: 'change_summary' })
+  @Column()
   changeSummary: string;
 
-  @Column({ name: 'old_data_json' })
+  @Column()
   oldDataJson: string;
 
-  @Column({ name: 'new_data_json' })
+  @Column()
   newDataJson: string;
 }

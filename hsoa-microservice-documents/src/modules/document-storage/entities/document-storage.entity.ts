@@ -12,36 +12,33 @@ export class DocumentStorageEntity extends BaseEntity {
   })
   document: DocumentEntity;
 
-  @Column({ name: 'file_name' })
+  @Column()
   fileName: string;
 
-  @Column({ name: 'file_size' })
+  @Column()
   fileSize: number;
 
-  @Column({ name: 'file_type' })
+  @Column()
   fileType: string;
 
   @Column({
     type: 'enum',
     enum: StorageProvider,
-    name: 'storage_provider_code',
   })
   storageProviderCode: StorageProvider;
 
-  @Column({
-    name: 'file_uri',
-  })
+  @Column()
   fileUri: string;
 
-  @Column({ name: 'file_url' })
+  @Column()
   fileUrl: string;
 
-  @Column({ name: 'checksum' })
+  @Column()
   checksum: string;
 
-  @Column({ name: 'version_number' })
+  @Column()
   versionNumber: number;
 
-  @Column({ name: 'enabled', default: true })
+  @Column({ default: true })
   enabled: boolean;
 }
