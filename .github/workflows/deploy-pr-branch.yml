@@ -10,6 +10,7 @@ on:
 env:
   AWS_REGION: us-east-1
   EKS_CLUSTER_NAME: sscawse1bae-eks-1
+  ENVIRONMENT: sandbox
 
 # Prevent concurrent deploys for same PR
 concurrency:
@@ -39,8 +40,10 @@ jobs:
           # Use branch slug as namespace directly
           NAMESPACE="${BRANCH_SLUG}"
         
-          # Image tag: branch slug + short SHA (unique per commit)
-          TAG="${BRANCH_SLUG}-${GITHUB_SHA::8}"
+          # Image tag: branch slug + short SHA (7 chars to match GitHub UI)
+          # Use PR head SHA (not GITHUB_SHA which is the merge commit)
+          PR_SHA="${{ github.event.pull_request.head.sha }}"
+          TAG="${BRANCH_SLUG}-${PR_SHA::7}"
 
           # ECR registry from GitHub variable
           ECR_REGISTRY="${{ vars.SANDBOX_AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
@@ -143,9 +146,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -155,10 +160,10 @@ jobs:
         run: |
           echo "Building Docker image: $ECR_REPO:$TAG"
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ github.event.pull_request.head.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/arrive.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -189,9 +194,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -200,10 +207,10 @@ jobs:
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/appservice-auth
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ github.event.pull_request.head.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/auth.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -233,9 +240,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -244,10 +253,10 @@ jobs:
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-brokerage
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ github.event.pull_request.head.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/brokerage.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -277,9 +286,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -288,10 +299,10 @@ jobs:
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-consumer
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ github.event.pull_request.head.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/consumer.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -321,9 +332,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -332,10 +345,10 @@ jobs:
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-messaging
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ github.event.pull_request.head.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/messaging.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -365,9 +378,11 @@ jobs:
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PR_NUM="${{ github.event.pull_request.number }}"
+          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -376,10 +391,10 @@ jobs:
           ECR_REPO: ${{ needs.setenv.outputs.ecr_registry }}/microservice-document
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ github.event.pull_request.head.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/documents.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -490,6 +505,7 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname=$API_HOSTNAME \
             --set ingress.groupName="arrive-sandbox" \
+            --set ingress.enableCatchAll=false \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.NAMESPACE="${NAMESPACE}" \
             --set configMapValues.ENV="sandbox" \

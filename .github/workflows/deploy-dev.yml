@@ -22,6 +22,7 @@ env:
   AWS_REGION: us-east-1
   EKS_CLUSTER_NAME: sscawse1VAE-eks-1
   ECR_REGISTRY: 861990677492.dkr.ecr.us-east-1.amazonaws.com
+  ENVIRONMENT: dev
   DEV_EXECUTION_ROLE: arn:aws:iam::861990677492:role/TerraformExecutionRole-dev
 
 # Prevent concurrent deploys to dev
@@ -220,7 +221,7 @@ jobs:
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=dev-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=dev-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -247,9 +248,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -262,7 +264,7 @@ jobs:
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/arrive.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -391,7 +393,7 @@ jobs:
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=dev-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=dev-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -418,9 +420,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -432,7 +435,7 @@ jobs:
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/auth.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -535,7 +538,7 @@ jobs:
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=dev-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=dev-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -562,9 +565,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -576,7 +580,7 @@ jobs:
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/brokerage.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -676,7 +680,7 @@ jobs:
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=dev-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=dev-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -703,9 +707,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -717,7 +722,7 @@ jobs:
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/consumer.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -819,7 +824,7 @@ jobs:
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=dev-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=dev-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -846,9 +851,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -860,7 +866,7 @@ jobs:
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/messaging.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \
@@ -966,7 +972,7 @@ jobs:
 
       - name: Set Image Tag
         id: set_tag
-        run: echo "tag=dev-${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=dev-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
       # Step 1: OIDC to GitHubActionsDeploymentRole in CICD account
       - name: Configure AWS Credentials (OIDC)
@@ -993,9 +999,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -1007,7 +1014,7 @@ jobs:
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/documents.Dockerfile \
             -t $ECR_REPO:$TAG \
             -t $ECR_REPO:latest \

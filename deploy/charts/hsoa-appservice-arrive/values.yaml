@@ -39,6 +39,9 @@ ingress:
   # Shared ALB group for all sandbox environments (ephemeral + production)
   groupName: "arrive-sandbox"
   groupOrder: 100
+  # Enable catch-all rule for ALB health checks (they don't send Host header)
+  # Set to false for PR/feature branch deployments that share an ALB group to prevent routing conflicts
+  enableCatchAll: true
   # Health check settings for ALB
   healthCheckPath: /health
   healthCheckIntervalSeconds: 15

@@ -48,6 +48,7 @@ env:
   AWS_REGION: us-east-1
   EKS_CLUSTER_NAME: sscawse1pae-eks-1
   ECR_REGISTRY: 445544362171.dkr.ecr.us-east-1.amazonaws.com
+  ENVIRONMENT: prod
   PROD_EXECUTION_ROLE: arn:aws:iam::445544362171:role/TerraformExecutionRole-prod
 
 # Prevent concurrent deploys to prod
@@ -366,9 +367,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -380,8 +382,8 @@ jobs:
           DOCKER_BUILDKIT=1 docker build \
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-            --build-arg BUILD_ENV=production \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/arrive.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -525,9 +527,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -538,8 +541,8 @@ jobs:
           DOCKER_BUILDKIT=1 docker build \
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-            --build-arg BUILD_ENV=production \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/auth.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -663,9 +666,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -676,8 +680,8 @@ jobs:
           DOCKER_BUILDKIT=1 docker build \
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-            --build-arg BUILD_ENV=production \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/brokerage.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -798,9 +802,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -811,8 +816,8 @@ jobs:
           DOCKER_BUILDKIT=1 docker build \
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-            --build-arg BUILD_ENV=production \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/consumer.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -935,9 +940,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -948,8 +954,8 @@ jobs:
           DOCKER_BUILDKIT=1 docker build \
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-            --build-arg BUILD_ENV=production \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/messaging.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
@@ -1077,9 +1083,10 @@ jobs:
           aws ecr get-login-password --region ${{ env.AWS_REGION }} | \
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
-      - name: Read package.json
+      - name: Set package version
         run: |
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
+          BASE_VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
           echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
 
       - name: Build and Push Docker Image
@@ -1090,8 +1097,8 @@ jobs:
           DOCKER_BUILDKIT=1 docker build \
             --build-arg GIT_COMMIT=${{ github.sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
-            --build-arg BUILD_ENV=production \
-            --build-arg PACKAGE_VERSION=${{ env.PACKAGE_VERSION }} \
+            --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
+            --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
             -f deploy/dockerfiles/documents.Dockerfile \
             -t $ECR_REPO:$TAG \
             .
