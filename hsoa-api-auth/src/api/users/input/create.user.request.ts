@@ -6,10 +6,6 @@ export class CreateUserRequest {
   @IsNotEmpty()
   provider: string;
 
-  @ApiProperty({ description: 'Username' })
-  @IsNotEmpty()
-  username: string;
-
   @ApiProperty({ description: 'Password (will be hashed)' })
   @IsNotEmpty()
   password: string;

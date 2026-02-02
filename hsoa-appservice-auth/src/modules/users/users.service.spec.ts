@@ -42,7 +42,6 @@ describe('UsersService', () => {
     lastName: 'User',
     phone: '555-1234',
     provider: 'cognito',
-    username: 'test@example.com',
     password: 'hashed',
     sourceSystem: 'arrive',
     verified: true,
@@ -211,7 +210,6 @@ describe('UsersService', () => {
         expect.objectContaining({
           sub: 'brand-new-sub',
           email: 'newuser@example.com',
-          username: 'newuser@example.com',
           createdBy: 'system-jit',
           provider: 'cognito',
           sourceSystem: 'arrive',

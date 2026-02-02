@@ -84,7 +84,6 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
         lastName: '',
         phone: '',
         provider: 'cognito',
-        username: 'agent@example.com',
         sourceSystem: 'ARRIVE',
         verified: true,
         enabled: true,

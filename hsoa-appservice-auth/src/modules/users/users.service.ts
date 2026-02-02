@@ -40,7 +40,6 @@ export class UsersService {
       const user = new AuthUserEntity();
       user.createdBy = 'system';
       user.provider = request.provider;
-      user.username = request.username;
       user.password = await bcrypt.hash(request.password, 10);
       user.firstName = request.firstName;
       user.middleName = request.middleName;
@@ -239,7 +238,6 @@ export class UsersService {
       newUser.provider = provider;
       newUser.sub = sub;
       newUser.email = email;
-      newUser.username = email;
       newUser.password = await bcrypt.hash(crypto.randomUUID(), 10); // Placeholder, never used with Cognito
       newUser.sourceSystem = 'arrive';
       newUser.verified = true;
@@ -290,7 +288,6 @@ export class UsersService {
     }
 
     if (request.provider !== undefined) user.provider = request.provider;
-    if (request.username !== undefined) user.username = request.username;
     if (request.password !== undefined) {
       user.password = await bcrypt.hash(request.password, 10);
     }

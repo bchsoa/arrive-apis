@@ -151,7 +151,6 @@ describe('UsersService Integration Tests', () => {
   ): CreateUserRequest {
     const request = new CreateUserRequest();
     request.provider = overrides?.provider ?? 'local';
-    request.username = overrides?.username ?? `testuser_${Date.now()}`;
     request.password = overrides?.password ?? 'SecurePass123!';
     request.firstName = overrides?.firstName ?? 'John';
     request.middleName = overrides?.middleName;
@@ -186,7 +185,6 @@ describe('UsersService Integration Tests', () => {
     it('should create a new user with all required fields', async () => {
       // Given
       const request = createTestUserRequest({
-        username: 'johndoe',
         password: 'SecurePass123!',
         firstName: 'John',
         lastName: 'Doe',
@@ -204,7 +202,6 @@ describe('UsersService Integration Tests', () => {
       // Verify user exists in database
       const userInDb = await getUserFromDatabase(response.id);
       expect(userInDb).toBeDefined();
-      expect(userInDb!.username).toBe('johndoe');
       expect(userInDb!.firstName).toBe('John');
       expect(userInDb!.lastName).toBe('Doe');
       expect(userInDb!.email).toBe('john.doe@example.com');
@@ -243,32 +240,12 @@ describe('UsersService Integration Tests', () => {
       expect(userInDb!.displayName).toBe('Johnny');
     });
 
-    it('should enforce unique username constraint', async () => {
-      // Given
-      const request1 = createTestUserRequest({
-        username: 'uniqueuser',
-        email: 'user1@example.com',
-      });
-      const request2 = createTestUserRequest({
-        username: 'uniqueuser',
-        email: 'user2@example.com',
-      });
-
-      // When
-      await usersService.create(request1);
-
-      // Then
-      await expect(usersService.create(request2)).rejects.toThrow();
-    });
-
     it('should enforce unique email constraint', async () => {
       // Given
       const request1 = createTestUserRequest({
-        username: 'user1',
         email: 'same@example.com',
       });
       const request2 = createTestUserRequest({
-        username: 'user2',
         email: 'same@example.com',
       });
 
@@ -297,9 +274,9 @@ describe('UsersService Integration Tests', () => {
 
     it('should return all users (excludes passwords)', async () => {
       // Given - Create 3 users
-      await createTestUser({ username: 'user1', email: 'user1@example.com' });
-      await createTestUser({ username: 'user2', email: 'user2@example.com' });
-      await createTestUser({ username: 'user3', email: 'user3@example.com' });
+      await createTestUser({ email: 'user1@example.com' });
+      await createTestUser({ email: 'user2@example.com' });
+      await createTestUser({ email: 'user3@example.com' });
 
       // When
       const response: GetUsersResponse = await usersService.findAll();
@@ -307,7 +284,6 @@ describe('UsersService Integration Tests', () => {
       // Then
       expect(response.users).toHaveLength(3);
       response.users.forEach((user) => {
-        expect(user.username).toBeDefined();
         expect(user.firstName).toBeDefined();
         // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
         expect((user as any).password).toBeUndefined(); // Password should be excluded
@@ -317,11 +293,10 @@ describe('UsersService Integration Tests', () => {
     it('should exclude soft-deleted users', async () => {
       // Given - Create 3 users and soft-delete 1
       const user1 = await createTestUser({
-        username: 'user1',
         email: 'user1@example.com',
       });
-      await createTestUser({ username: 'user2', email: 'user2@example.com' });
-      await createTestUser({ username: 'user3', email: 'user3@example.com' });
+      await createTestUser({ email: 'user2@example.com' });
+      await createTestUser({ email: 'user3@example.com' });
 
       await usersService.remove(user1.id);
 
@@ -331,7 +306,7 @@ describe('UsersService Integration Tests', () => {
       // Then
       expect(response.users).toHaveLength(2);
       expect(
-        response.users.find((u) => u.username === 'user1'),
+        response.users.find((u) => u.email === 'user1@example.com'),
       ).toBeUndefined();
     });
   });
@@ -344,7 +319,6 @@ describe('UsersService Integration Tests', () => {
     it('should return user by ID (excludes password)', async () => {
       // Given
       const created = await createTestUser({
-        username: 'findmeuser',
         email: 'findme@example.com',
         firstName: 'Find',
         lastName: 'Me',
@@ -357,7 +331,6 @@ describe('UsersService Integration Tests', () => {
       expect(response).toBeDefined();
       expect(response.user).toBeDefined();
       expect(response.user.id).toBe(created.id);
-      expect(response.user.username).toBe('findmeuser');
       expect(response.user.firstName).toBe('Find');
       expect(response.user.lastName).toBe('Me');
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
@@ -451,7 +424,6 @@ describe('UsersService Integration Tests', () => {
     it('should update only provided fields (partial update)', async () => {
       // Given
       const created = await createTestUser({
-        username: 'originaluser',
         email: 'original@example.com',
         firstName: 'Original',
         lastName: 'Name',
@@ -466,7 +438,6 @@ describe('UsersService Integration Tests', () => {
       // Then
       const response = await usersService.findOne(created.id);
       expect(response.user.email).toBe('newemail@example.com');
-      expect(response.user.username).toBe('originaluser'); // Unchanged
       expect(response.user.firstName).toBe('Original'); // Unchanged
       expect(response.user.lastName).toBe('Name'); // Unchanged
     });
@@ -556,7 +527,6 @@ describe('UsersService Integration Tests', () => {
     it('should preserve user data after soft delete', async () => {
       // Given
       const created = await createTestUser({
-        username: 'preserveme',
         firstName: 'Preserve',
         lastName: 'Me',
         email: 'preserve@example.com',
@@ -567,7 +537,6 @@ describe('UsersService Integration Tests', () => {
 
       // Then
       const userInDb = await getUserFromDatabase(created.id);
-      expect(userInDb!.username).toBe('preserveme');
       expect(userInDb!.firstName).toBe('Preserve');
       expect(userInDb!.lastName).toBe('Me');
       expect(userInDb!.email).toBe('preserve@example.com');
@@ -603,31 +572,6 @@ describe('UsersService Integration Tests', () => {
   // ============================================================================
 
   describe('Error Handling & Edge Cases', () => {
-    it('should handle concurrent creates with same username (one should fail)', async () => {
-      // Given
-      const request1 = createTestUserRequest({
-        username: 'concurrent',
-        email: 'user1@example.com',
-      });
-      const request2 = createTestUserRequest({
-        username: 'concurrent',
-        email: 'user2@example.com',
-      });
-
-      // When
-      const results = await Promise.allSettled([
-        usersService.create(request1),
-        usersService.create(request2),
-      ]);
-
-      // Then
-      const fulfilled = results.filter((r) => r.status === 'fulfilled');
-      const rejected = results.filter((r) => r.status === 'rejected');
-
-      expect(fulfilled).toHaveLength(1);
-      expect(rejected).toHaveLength(1);
-    });
-
     it('should create users with special characters in names', async () => {
       // Given
       const request = createTestUserRequest({

@@ -8,7 +8,6 @@ export class User {
   deletedAt?: Date;
   deleted!: boolean;
   provider!: string;
-  username!: string;
   // password is intentionally excluded from the model for security
   firstName?: string;
   middleName?: string;

@@ -318,7 +318,6 @@ describe('AgreementService Integration Tests', () => {
       updatedAt: new Date(),
       deleted: false,
       provider: 'cognito',
-      username: 'testuser',
       firstName: overrides?.firstName || 'John',
       middleName: undefined,
       lastName: overrides?.lastName || 'Doe',

@@ -88,7 +88,6 @@ export class TransactionsService {
           // User doesn't exist, create new user in auth.users
           const createUserRequest: CreateUserRequest = {
             provider: 'local',
-            username: party.email!.split('@')[0],
             password: 'TempPassword123!',
             firstName: party.firstName!,
             middleName: party.middleName,
@@ -587,7 +586,6 @@ export class TransactionsService {
   ): Promise<string> {
     const createUserRequest = new CreateUserRequest();
     createUserRequest.provider = 'local';
-    createUserRequest.username = party.email!.split('@')[0];
     createUserRequest.password = 'TempPassword123!';
     createUserRequest.firstName = party.firstName!;
     createUserRequest.middleName = party.middleName;

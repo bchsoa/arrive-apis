@@ -7,9 +7,6 @@ export class AuthUserEntity extends BaseEntity {
   @Column()
   provider: string;
 
-  @Column({ unique: true })
-  username: string;
-
   @Column()
   password: string; // bcrypt hash
 

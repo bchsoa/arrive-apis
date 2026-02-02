@@ -6,10 +6,6 @@ export class UpdateUserRequest {
   @IsOptional()
   provider?: string;
 
-  @ApiProperty({ description: 'Username', required: false })
-  @IsOptional()
-  username?: string;
-
   @ApiProperty({ description: 'Password (will be hashed)', required: false })
   @IsOptional()
   password?: string;

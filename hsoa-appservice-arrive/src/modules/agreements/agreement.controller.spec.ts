@@ -583,7 +583,6 @@ describe('AgreementController', () => {
       updatedAt: new Date(),
       deleted: false,
       provider: 'cognito',
-      username: 'testagent',
       firstName: 'Jane',
       middleName: '',
       lastName: 'Agent',
