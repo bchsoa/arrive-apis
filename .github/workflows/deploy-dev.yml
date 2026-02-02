@@ -1105,6 +1105,7 @@ jobs:
             --set configMapValues.BROKERAGE_SERVICE_URL="http://brokerage.brokerage.svc.cluster.local:3100" \
             --set configMapValues.CONSUMER_SERVICE_URL="http://consumer.consumer.svc.cluster.local:3003" \
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
+            --set configMapValues.ARRIVE_SERVICE_URL="https://api-new.dev.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent-new.dev.arrivehome.net" \
             --set configMapValues.BUYER_APP_URL="https://app.dev.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/dev/loki-push" \
