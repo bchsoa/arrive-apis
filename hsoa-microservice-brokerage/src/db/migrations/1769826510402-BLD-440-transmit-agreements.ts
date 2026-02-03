@@ -9,8 +9,8 @@ export class BLD440TransmitAgreements1769826510402 implements MigrationInterface
         await queryRunner.query(`CREATE INDEX "IDX_acfa514ad7ffb66741ecf7f9cd" ON "brokerage"."agents_offices" ("agent_id") `);
         await queryRunner.query(`CREATE INDEX "IDX_e6350ec512bfb6ff2d07d8c36f" ON "brokerage"."agents_offices" ("office_id") `);
         await queryRunner.query(`ALTER TABLE "brokerage"."brokerage_transactions" ADD "office_id" uuid`);
-        await queryRunner.query(`ALTER TABLE "brokerage"."offices" ADD CONSTRAINT "fk_offices_id" FOREIGN KEY ("company_id") REFERENCES "companies"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
-        await queryRunner.query(`ALTER TABLE "brokerage"."brokerage_transactions" ADD CONSTRAINT "fk_transactions_office_id" FOREIGN KEY ("office_id") REFERENCES "offices"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "brokerage"."offices" ADD CONSTRAINT "fk_offices_id" FOREIGN KEY ("company_id") REFERENCES "brokerage"."companies"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "brokerage"."brokerage_transactions" ADD CONSTRAINT "fk_transactions_office_id" FOREIGN KEY ("office_id") REFERENCES "brokerage"."offices"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
         await queryRunner.query(`ALTER TABLE "brokerage"."agents_offices" ADD CONSTRAINT "FK_acfa514ad7ffb66741ecf7f9cd9" FOREIGN KEY ("agent_id") REFERENCES "brokerage"."agents"("id") ON DELETE CASCADE ON UPDATE CASCADE`);
         await queryRunner.query(`ALTER TABLE "brokerage"."agents_offices" ADD CONSTRAINT "FK_e6350ec512bfb6ff2d07d8c36f0" FOREIGN KEY ("office_id") REFERENCES "brokerage"."offices"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
     }
