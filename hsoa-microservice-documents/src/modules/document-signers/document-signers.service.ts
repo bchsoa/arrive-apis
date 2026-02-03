@@ -58,7 +58,9 @@ export class DocumentSignersService {
   }
 
   async findAll(): Promise<GetDocumentSignersResponse> {
-    const documentSigners = await this.signersRepo.find();
+    const documentSigners = await this.signersRepo.find({
+      relations: ['documents'],
+    });
     return {
       documentSigners: convertDocumentSignerEntities(documentSigners),
     };
@@ -67,6 +69,7 @@ export class DocumentSignersService {
   async findOne(id: string): Promise<GetDocumentSignerResponse> {
     const documentSigner = await this.signersRepo.findOne({
       where: { id },
+      relations: ['document'],
     });
 
     if (!documentSigner) {

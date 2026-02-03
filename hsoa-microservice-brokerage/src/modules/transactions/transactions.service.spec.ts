@@ -11,8 +11,12 @@ import { DocumentTypeClient } from '@hsoa/hsoa-api-documents';
 import {
   TransactionStatus,
   TransactionAgreementStatus,
+  PartyType,
+  CommissionBasedOn,
 } from '@hsoa/hsoa-api-brokerage';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { PartiesService } from '../parties/parties.service';
+import { NotFoundException } from '@nestjs/common';
 
 describe('TransactionsService', () => {
   let service: TransactionsService;
@@ -22,6 +26,11 @@ describe('TransactionsService', () => {
   let agreementRepository: jest.Mocked<
     Repository<BrokerageTransactionAgreementEntity>
   >;
+  let partyRepository: jest.Mocked<Repository<PartyEntity>>;
+  let agentRepository: jest.Mocked<Repository<AgentEntity>>;
+  let userClient: jest.Mocked<UserClient>;
+  let partiesService: jest.Mocked<PartiesService>;
+  let dataSource: jest.Mocked<DataSource>;
 
   const mockQueryBuilder = {
     leftJoinAndSelect: jest.fn().mockReturnThis(),
@@ -46,6 +55,7 @@ describe('TransactionsService', () => {
           provide: getRepositoryToken(PartyEntity),
           useValue: {
             save: jest.fn(),
+            find: jest.fn(),
           },
         },
         {
@@ -66,6 +76,7 @@ describe('TransactionsService', () => {
           useValue: {
             findByEmail: jest.fn(),
             create: jest.fn(),
+            findOne: jest.fn(),
           },
         },
         {
@@ -96,6 +107,13 @@ describe('TransactionsService', () => {
             debug: jest.fn(),
           },
         },
+        {
+          provide: PartiesService,
+          useValue: {
+            update: jest.fn(),
+            delete: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -106,6 +124,11 @@ describe('TransactionsService', () => {
     agreementRepository = module.get(
       getRepositoryToken(BrokerageTransactionAgreementEntity),
     );
+    partyRepository = module.get(getRepositoryToken(PartyEntity));
+    agentRepository = module.get(getRepositoryToken(AgentEntity));
+    userClient = module.get(UserClient);
+    partiesService = module.get(PartiesService);
+    dataSource = module.get(DataSource);
   });
 
   it('should be defined', () => {
@@ -251,6 +274,382 @@ describe('TransactionsService', () => {
 
       expect(transactionRepository.save).toHaveBeenCalled();
       expect(agreementRepository.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create', () => {
+    const mockAgent: Partial<AgentEntity> = {
+      id: 'agent-1',
+      userId: 'user-agent-1',
+    };
+
+    const mockEntityManager = {
+      save: jest.fn().mockImplementation((entity) => {
+        // Assign an ID to transaction entities when saved
+        if (entity instanceof BrokerageTransactionEntity) {
+          entity.id = 'tx-new-123';
+        }
+        return Promise.resolve(entity);
+      }),
+    };
+
+    beforeEach(() => {
+      agentRepository.findOne.mockResolvedValue(mockAgent as AgentEntity);
+      userClient.findByEmail.mockRejectedValue(
+        new NotFoundException('User not found'),
+      );
+      userClient.create.mockResolvedValue({ id: 'new-user-id' } as any);
+      userClient.findOne.mockResolvedValue({
+        user: {
+          id: 'user-agent-1',
+          email: 'agent@example.com',
+          firstName: 'Agent',
+          lastName: 'Smith',
+        },
+      } as any);
+
+      dataSource.transaction = jest
+        .fn()
+        .mockImplementation(async (callback) => {
+          return await callback(mockEntityManager);
+        });
+    });
+
+    it('should create a transaction with buyer and co-buyers', async () => {
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '555-1234',
+            partyType: PartyType.BUYER,
+          },
+          {
+            email: 'cobuyer@example.com',
+            firstName: 'Jane',
+            lastName: 'Doe',
+            phone: '555-5678',
+            partyType: PartyType.COBUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionFee: 5000,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      const result = await service.create(request);
+
+      expect(agentRepository.findOne).toHaveBeenCalledWith({
+        where: { userId: 'user-agent-1' },
+      });
+      expect(userClient.findByEmail).toHaveBeenCalledTimes(2);
+      expect(userClient.create).toHaveBeenCalledTimes(2);
+      expect(dataSource.transaction).toHaveBeenCalled();
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: 'CA',
+          status: TransactionStatus.DRAFT,
+        }),
+      );
+      expect(result.id).toBeDefined();
+    });
+
+    it('should throw error if no agent found', async () => {
+      agentRepository.findOne.mockResolvedValue(null);
+
+      const request = {
+        agentId: 'non-existent-agent',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: false,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await expect(service.create(request)).rejects.toThrow(
+        'No agents available in the system',
+      );
+    });
+
+    it('should use existing user if email already exists', async () => {
+      userClient.findByEmail.mockResolvedValue({
+        user: { id: 'existing-user-id', email: 'buyer@example.com' },
+      } as any);
+
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: false,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.create(request);
+
+      expect(userClient.findByEmail).toHaveBeenCalledWith('buyer@example.com');
+      expect(userClient.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateDraft', () => {
+    const transactionId = 'tx-draft-123';
+    const mockTransaction: Partial<BrokerageTransactionEntity> = {
+      id: transactionId,
+      status: TransactionStatus.DRAFT,
+      transactionAgreements: [
+        {
+          id: 'agreement-1',
+          transactionAgreementStatus: TransactionAgreementStatus.DRAFT,
+        } as BrokerageTransactionAgreementEntity,
+      ],
+      parties: [],
+    };
+
+    const mockExistingBuyerParty: Partial<PartyEntity> = {
+      id: 'party-buyer-1',
+      userId: 'user-buyer-1',
+      email: 'buyer@example.com',
+      partyType: PartyType.BUYER,
+    };
+
+    const mockExistingCoBuyerParty: Partial<PartyEntity> = {
+      id: 'party-cobuyer-1',
+      userId: 'user-cobuyer-1',
+      email: 'cobuyer@example.com',
+      partyType: PartyType.COBUYER,
+    };
+
+    const mockEntityManager = {
+      save: jest.fn().mockImplementation((entity) => Promise.resolve(entity)),
+      getRepository: jest.fn().mockReturnValue({
+        findOne: jest.fn(),
+        save: jest.fn(),
+        delete: jest.fn(),
+      }),
+    };
+
+    beforeEach(() => {
+      transactionRepository.findOne.mockResolvedValue(
+        mockTransaction as BrokerageTransactionEntity,
+      );
+      partyRepository.find.mockResolvedValue([
+        mockExistingBuyerParty as PartyEntity,
+        mockExistingCoBuyerParty as PartyEntity,
+      ]);
+
+      partiesService.update.mockResolvedValue(undefined);
+      partiesService.delete.mockResolvedValue(1);
+
+      dataSource.transaction = jest
+        .fn()
+        .mockImplementation(async (callback) => {
+          return await callback(mockEntityManager);
+        });
+    });
+
+    it('should update buyer and co-buyers in a draft transaction', async () => {
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Smith',
+            partyType: PartyType.BUYER,
+          },
+          {
+            email: 'cobuyer@example.com',
+            firstName: 'Jane',
+            lastName: 'Smith',
+            partyType: PartyType.COBUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.updateDraft(transactionId, request);
+
+      expect(transactionRepository.findOne).toHaveBeenCalledWith({
+        where: { id: transactionId },
+        relations: ['transactionAgreements', 'parties'],
+      });
+      expect(partiesService.update).toHaveBeenCalledWith(
+        'party-buyer-1',
+        expect.objectContaining({
+          email: 'buyer@example.com',
+          firstName: 'John',
+          lastName: 'Smith',
+        }),
+        mockEntityManager,
+      );
+      expect(partiesService.update).toHaveBeenCalledWith(
+        'party-cobuyer-1',
+        expect.objectContaining({
+          firstName: 'Jane',
+          lastName: 'Smith',
+        }),
+        mockEntityManager,
+      );
+    });
+
+    it('should delete co-buyers that are not in the request', async () => {
+      const mockRemovedCoBuyerParty: Partial<PartyEntity> = {
+        id: 'party-cobuyer-2',
+        userId: 'user-cobuyer-2',
+        email: 'removed-cobuyer@example.com',
+        partyType: PartyType.COBUYER,
+      };
+
+      partyRepository.find.mockResolvedValue([
+        mockExistingBuyerParty as PartyEntity,
+        mockExistingCoBuyerParty as PartyEntity,
+        mockRemovedCoBuyerParty as PartyEntity,
+      ]);
+
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+          {
+            email: 'cobuyer@example.com',
+            firstName: 'Jane',
+            lastName: 'Doe',
+            partyType: PartyType.COBUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.updateDraft(transactionId, request);
+
+      expect(partiesService.delete).toHaveBeenCalledWith(
+        { ids: ['party-cobuyer-2'] },
+        mockEntityManager,
+      );
+    });
+
+    it('should update transaction status to PENDING when finalizing draft', async () => {
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: false, // Finalizing the draft
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.updateDraft(transactionId, request);
+
+      expect(mockEntityManager.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: TransactionStatus.PENDING,
+        }),
+      );
+    });
+
+    it('should throw error if transaction not found', async () => {
+      transactionRepository.findOne.mockResolvedValue(null);
+
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await expect(service.updateDraft(transactionId, request)).rejects.toThrow(
+        `Transaction with ID ${transactionId} not found`,
+      );
+    });
+
+    it('should not update if transaction status is not DRAFT', async () => {
+      transactionRepository.findOne.mockResolvedValue({
+        ...mockTransaction,
+        status: TransactionStatus.COMPLETED,
+      } as BrokerageTransactionEntity);
+
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.updateDraft(transactionId, request);
+
+      expect(partiesService.update).not.toHaveBeenCalled();
+      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
   });
 });

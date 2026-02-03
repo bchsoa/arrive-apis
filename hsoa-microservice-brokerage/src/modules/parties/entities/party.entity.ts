@@ -28,6 +28,33 @@ export class PartyEntity extends BaseEntity {
   })
   partyType: PartyType;
 
+  @Column({ nullable: true })
+  email: string;
+
+  @Column()
+  firstName: string;
+
+  @Column()
+  lastName: string;
+
+  @Column({ nullable: true })
+  address1?: string;
+
+  @Column({ nullable: true })
+  address2?: string;
+
+  @Column({ nullable: true })
+  city?: string;
+
+  @Column({ nullable: true })
+  state?: string;
+
+  @Column({ nullable: true })
+  postalCode?: string;
+
+  @Column({ nullable: true })
+  phone?: string;
+
   @Column()
   verified: boolean = true;
 

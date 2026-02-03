@@ -3,6 +3,7 @@ import {
   User,
   UserClient,
   CommunicationConsentClient,
+  GetCommunicationConsentResponse,
 } from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
@@ -80,8 +81,7 @@ import {
   DocusignService,
   SignerTabs,
 } from '../esign/services/docusign.service';
-import { convertToAgreementResponse } from './converters/agreement-response.converter';
-import { DocusignEnvelopePreviewResponse } from './models/output/docusign-envelope-preview.response';
+import { convertTransactionToAgreementResponse } from './converters/agreement-response.converter';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import { buildTextTabs } from './utils/tab-builder.util';
 
@@ -402,63 +402,10 @@ export class AgreementService {
       );
     }
 
-    if (!buyerParty.userId) {
-      throw new BadRequestException(
-        `Buyer party ${buyerParty.id} is missing userId`,
+    const response: GetAgreementResponse =
+      await this.buildAgreementFromTransaction(
+        brokerageTransactionResponse.transaction,
       );
-    }
-
-    if (!agentParty.userId) {
-      throw new BadRequestException(
-        `Agent party ${agentParty.id} is missing userId`,
-      );
-    }
-
-    const buyerUserId = buyerParty.userId;
-    const agentUserId = agentParty.userId;
-
-    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(buyerUserId),
-      `User with ID ${buyerUserId} not found`,
-      this.logger,
-      AgreementService.name,
-    );
-
-    const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(agentUserId),
-      `User with ID ${agentUserId} not found`,
-      this.logger,
-      AgreementService.name,
-    );
-
-    // Fetch TCPA consent status for the buyer
-    const buyerTcpaConsentGiven = await this.getTcpaConsentStatus(buyerUserId);
-
-    // Fetch documents associated with the brokerage transaction documents
-    const documentsResponse =
-      await withMicroserviceErrorHandling<GetDocumentsResponse>(
-        () =>
-          this.documentClient.findByIds(
-            brokerageTransactionResponse.transaction.brokerageTransactionDocuments.map(
-              (txDoc) => txDoc.documentId,
-            ),
-          ),
-        `Unable to retrieve documents for brokerage transaction ${brokerageTransactionResponse.transaction.id}`,
-        this.logger,
-        AgreementService.name,
-      );
-
-    const response = convertToAgreementResponse(
-      brokerageTransactionResponse.transaction,
-      buyerUser.user,
-      buyerId,
-      agentUser.user,
-      agentParty.id,
-      documentsResponse.documents,
-      [],
-      undefined,
-      buyerTcpaConsentGiven,
-    );
 
     const envelopeId = brokerageTransactionResponse.transaction.envelopeId;
     response.envelopeId = envelopeId ?? undefined;
@@ -604,7 +551,7 @@ export class AgreementService {
 
     // Get agent user details for sender info
     const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(agentParty.userId!),
+      () => this.userClient.findOne(agentParty.userId),
       `Agent user with ID ${agentParty.userId} not found`,
       this.logger,
       AgreementService.name,
@@ -649,7 +596,7 @@ export class AgreementService {
 
       // Get buyer user details
       const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
-        () => this.userClient.findOne(buyerParty.userId!),
+        () => this.userClient.findOne(buyerParty.userId),
         `Buyer user with ID ${buyerParty.userId} not found`,
         this.logger,
         AgreementService.name,
@@ -969,23 +916,6 @@ export class AgreementService {
       signingUrl: signingSession.signingUrl,
       envelopeId,
       expiresAt: signingSession.expiresAt,
-    };
-  }
-
-  async getAgreementPreview(
-    envelopeId: string,
-  ): Promise<DocusignEnvelopePreviewResponse> {
-    this.logger.info(
-      `Getting preview for envelopeId: ${envelopeId}`,
-      AgreementService.name,
-    );
-
-    const htmlPreview =
-      await this.docusignService.createResponsiveHtmlPreview(envelopeId);
-
-    return {
-      envelopeId,
-      htmlPreview,
     };
   }
 
@@ -1574,21 +1504,6 @@ export class AgreementService {
       );
     }
 
-    // Get user details for buyer and agent
-    const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(buyerParty.userId!),
-      `User with ID ${buyerParty.userId} not found`,
-      this.logger,
-      AgreementService.name,
-    );
-
-    const agentUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(agentParty.userId!),
-      `User with ID ${agentParty.userId} not found`,
-      this.logger,
-      AgreementService.name,
-    );
-
     // Fetch documents associated with the brokerage transaction documents
     const documentIds = transaction.brokerageTransactionDocuments.map(
       (txDoc) => txDoc.documentId,
@@ -1613,41 +1528,36 @@ export class AgreementService {
       (signer) => signer.isSigned,
     )?.signedAt;
 
-    // Get user details for all co-buyers in parallel
-    const coBuyerUsers = await Promise.all(
+    const coBuyersWithSignedAt = await Promise.all(
       coBuyerParties.map(async (coBuyerParty) => {
-        const coBuyerUserResponse =
-          await withMicroserviceErrorHandling<GetUserResponse>(
-            () => this.userClient.findOne(coBuyerParty.userId!),
-            `User with ID ${coBuyerParty.userId} not found`,
-            this.logger,
-            AgreementService.name,
-          );
-
-        // Get signedAt from DocumentSigner for this co-buyer
         const coBuyerSignersResponse =
           await this.documentSignerClient.findByPartyId(coBuyerParty.id);
         const coBuyerSignedAt = coBuyerSignersResponse.documentSigners.find(
           (signer) => signer.isSigned,
         )?.signedAt;
 
+        const consent =
+          await withMicroserviceErrorHandling<GetCommunicationConsentResponse>(
+            () => this.consentClient.findByUserId(coBuyerParty.userId),
+            `Consent for ${coBuyerParty.id} not found`, // Also: should this be coBuyerParty instead of buyerParty?
+            this.logger,
+            AgreementService.name,
+          );
+
         return {
-          user: coBuyerUserResponse.user,
-          userId: coBuyerParty.userId!,
+          coBuyer: coBuyerParty,
           signedAt: coBuyerSignedAt,
+          tcpaConsentGiven: consent.consent.tcpaConsentGiven,
         };
       }),
     );
 
-    // Convert to agreement response
-    return convertToAgreementResponse(
+    return convertTransactionToAgreementResponse(
       transaction,
-      buyerUser.user,
-      buyerParty.userId!,
-      agentUser.user,
-      agentParty.id,
+      agentParty,
+      buyerParty,
+      coBuyersWithSignedAt,
       documentsResponse.documents,
-      coBuyerUsers,
       buyerSignedAt,
     );
   }

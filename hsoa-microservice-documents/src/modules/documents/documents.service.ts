@@ -566,7 +566,7 @@ export class DocumentsService {
     }
     const primaryBuyerUser =
       await withMicroserviceErrorHandling<GetUserResponse>(
-        () => this.userClient.findOne(primaryBuyerParty.userId!),
+        () => this.userClient.findOne(primaryBuyerParty.userId),
         `[DOCUMENTS_SERVICE] - User with ID ${primaryBuyerParty.userId} not found`,
         this.logger,
         DocumentsService.name,
@@ -576,7 +576,7 @@ export class DocumentsService {
       const buyerAgentUserId = buyerAgentParty.userId;
       buyerAgentUsers.push(
         await withMicroserviceErrorHandling<GetUserResponse>(
-          () => this.userClient.findOne(buyerAgentUserId!),
+          () => this.userClient.findOne(buyerAgentUserId),
           `[DOCUMENTS_SERVICE] - User with ID ${buyerAgentUserId} not found`,
           this.logger,
           DocumentsService.name,
@@ -648,7 +648,7 @@ export class DocumentsService {
   ): Promise<void> {
     const buyerUserId = buyerParty.userId;
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(buyerUserId!),
+      () => this.userClient.findOne(buyerUserId),
       `[DOCUMENTS_SERVICE] - User with ID ${buyerUserId} not found`,
       this.logger,
       DocumentsService.name,

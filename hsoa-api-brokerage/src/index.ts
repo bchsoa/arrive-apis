@@ -51,6 +51,7 @@ export * from './api/parties/party-type.enum';
 export * from './api/parties/party.model';
 export * from './api/parties/input/create.party.request';
 export * from './api/parties/input/update.party.request';
+export * from './api/parties/input/delete.parties.request';
 export * from './api/parties/output/create.party.response';
 export * from './api/parties/output/get.party.response';
 export * from './api/parties/output/get.parties.response';

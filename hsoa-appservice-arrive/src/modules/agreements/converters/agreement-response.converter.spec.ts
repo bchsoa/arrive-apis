@@ -1,36 +1,29 @@
-import { User, UserProfile } from '@hsoa/hsoa-api-auth';
+import { Party, PartyType } from '@hsoa/hsoa-api-brokerage';
 import { BrokerageTransaction } from '@hsoa/hsoa-api-brokerage';
 import { Document } from '@hsoa/hsoa-api-documents';
-import { convertToAgreementResponse } from './agreement-response.converter';
+import { convertTransactionToAgreementResponse } from './agreement-response.converter';
 
-describe('convertToAgreementResponse', () => {
-  const createMockProfile = (
-    overrides: Partial<UserProfile> = {},
-  ): UserProfile =>
+describe('convertTransactionToAgreementResponse', () => {
+  const createMockParty = (overrides: Partial<Party> = {}): Party =>
     ({
-      id: 'profile-1',
+      id: 'party-1',
+      userId: 'user-1',
+      firstName: 'Jane',
+      lastName: 'Smith',
+      email: 'jane.smith@example.com',
+      phone: '555-5678',
       address1: '123 Main St',
       address2: 'Apt 4',
       city: 'Portland',
       state: 'Oregon',
       postalCode: '97201',
+      partyType: PartyType.BUYER,
       createdBy: 'system',
       createdAt: new Date(),
       updatedAt: new Date(),
+      deleted: false,
       ...overrides,
-    }) as UserProfile;
-
-  const createMockUser = (overrides: Partial<User> = {}): User =>
-    ({
-      id: 'user-1',
-      firstName: 'Jane',
-      lastName: 'Smith',
-      middleName: 'M',
-      email: 'jane.smith@example.com',
-      phone: '555-5678',
-      profile: createMockProfile(),
-      ...overrides,
-    }) as User;
+    }) as Party;
 
   const createMockTransaction = (
     overrides: Partial<BrokerageTransaction> = {},
@@ -42,33 +35,35 @@ describe('convertToAgreementResponse', () => {
       ...overrides,
     }) as BrokerageTransaction;
 
-  const mockBuyerUser = createMockUser({ id: 'buyer-user-1' });
-  const mockAgentUser = createMockUser({
-    id: 'agent-user-1',
+  const mockBuyerParty = createMockParty({
+    id: 'buyer-party-1',
+    userId: 'buyer-user-1',
+    partyType: PartyType.BUYER,
+  });
+  const mockAgentParty = createMockParty({
+    id: 'agent-party-1',
+    userId: 'agent-user-1',
     firstName: 'Agent',
     lastName: 'Smith',
+    partyType: PartyType.BUYER_AGENT,
   });
-  const buyerId = 'buyer-party-1';
-  const agentId = 'agent-party-1';
 
   it('should convert transaction to agreement response with buyer signedAt', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
     const buyerSignedAt = new Date('2025-01-16T12:33:00.000Z');
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
-      documents,
+      mockAgentParty,
+      mockBuyerParty,
       [],
+      documents,
       buyerSignedAt,
     );
 
     expect(response.transactionId).toBe('transaction-1');
-    expect(response.buyer.id).toBe(buyerId);
+    expect(response.buyer.id).toBe('buyer-party-1');
     expect(response.buyer.signedAt).toBe(buyerSignedAt);
   });
 
@@ -76,12 +71,11 @@ describe('convertToAgreementResponse', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
       documents,
     );
 
@@ -94,56 +88,69 @@ describe('convertToAgreementResponse', () => {
     const coBuyer1SignedAt = new Date('2025-01-16T13:00:00.000Z');
     const coBuyer2SignedAt = new Date('2025-01-16T14:00:00.000Z');
 
-    const coBuyerUsers = [
+    const coBuyerParties = [
       {
-        user: createMockUser({ id: 'cobuyer-user-1', firstName: 'CoBuyer1' }),
-        userId: 'cobuyer-party-1',
+        coBuyer: createMockParty({
+          id: 'cobuyer-party-1',
+          userId: 'cobuyer-user-1',
+          firstName: 'CoBuyer1',
+          partyType: PartyType.COBUYER,
+        }),
         signedAt: coBuyer1SignedAt,
+        tcpaConsentGiven: false,
       },
       {
-        user: createMockUser({ id: 'cobuyer-user-2', firstName: 'CoBuyer2' }),
-        userId: 'cobuyer-party-2',
+        coBuyer: createMockParty({
+          id: 'cobuyer-party-2',
+          userId: 'cobuyer-user-2',
+          firstName: 'CoBuyer2',
+          partyType: PartyType.COBUYER,
+        }),
         signedAt: coBuyer2SignedAt,
+        tcpaConsentGiven: true,
       },
     ];
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
+      mockAgentParty,
+      mockBuyerParty,
+      coBuyerParties,
       documents,
-      coBuyerUsers,
     );
 
     expect(response.buyer.coBuyers).toHaveLength(2);
     expect(response.buyer.coBuyers[0].id).toBe('cobuyer-party-1');
     expect(response.buyer.coBuyers[0].signedAt).toBe(coBuyer1SignedAt);
+    expect(response.buyer.coBuyers[0].tcpaConsentGiven).toBe(false);
     expect(response.buyer.coBuyers[1].id).toBe('cobuyer-party-2');
     expect(response.buyer.coBuyers[1].signedAt).toBe(coBuyer2SignedAt);
+    expect(response.buyer.coBuyers[1].tcpaConsentGiven).toBe(true);
   });
 
   it('should handle co-buyers without signedAt', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const coBuyerUsers = [
+    const coBuyerParties = [
       {
-        user: createMockUser({ id: 'cobuyer-user-1', firstName: 'CoBuyer1' }),
-        userId: 'cobuyer-party-1',
+        coBuyer: createMockParty({
+          id: 'cobuyer-party-1',
+          userId: 'cobuyer-user-1',
+          firstName: 'CoBuyer1',
+          partyType: PartyType.COBUYER,
+        }),
         signedAt: undefined,
+        tcpaConsentGiven: false,
       },
     ];
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
+      mockAgentParty,
+      mockBuyerParty,
+      coBuyerParties,
       documents,
-      coBuyerUsers,
     );
 
     expect(response.buyer.coBuyers).toHaveLength(1);
@@ -156,27 +163,35 @@ describe('convertToAgreementResponse', () => {
     const coBuyer1SignedAt = new Date('2025-01-16T13:00:00.000Z');
     const buyerSignedAt = new Date('2025-01-16T12:00:00.000Z');
 
-    const coBuyerUsers = [
+    const coBuyerParties = [
       {
-        user: createMockUser({ id: 'cobuyer-user-1', firstName: 'CoBuyer1' }),
-        userId: 'cobuyer-party-1',
+        coBuyer: createMockParty({
+          id: 'cobuyer-party-1',
+          userId: 'cobuyer-user-1',
+          firstName: 'CoBuyer1',
+          partyType: PartyType.COBUYER,
+        }),
         signedAt: coBuyer1SignedAt,
+        tcpaConsentGiven: true,
       },
       {
-        user: createMockUser({ id: 'cobuyer-user-2', firstName: 'CoBuyer2' }),
-        userId: 'cobuyer-party-2',
+        coBuyer: createMockParty({
+          id: 'cobuyer-party-2',
+          userId: 'cobuyer-user-2',
+          firstName: 'CoBuyer2',
+          partyType: PartyType.COBUYER,
+        }),
         signedAt: undefined,
+        tcpaConsentGiven: false,
       },
     ];
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
+      mockAgentParty,
+      mockBuyerParty,
+      coBuyerParties,
       documents,
-      coBuyerUsers,
       buyerSignedAt,
     );
 
@@ -196,12 +211,11 @@ describe('convertToAgreementResponse', () => {
     });
     const documents: Document[] = [];
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
       documents,
     );
 
@@ -220,17 +234,90 @@ describe('convertToAgreementResponse', () => {
       { id: 'doc-2', documentPages: 10 } as Document,
     ];
 
-    const response = convertToAgreementResponse(
+    const response = convertTransactionToAgreementResponse(
       transaction,
-      mockBuyerUser,
-      buyerId,
-      mockAgentUser,
-      agentId,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
       documents,
     );
 
     expect(response.documents).toHaveLength(2);
     expect(response.documents[0].pageCount).toBe(5);
     expect(response.documents[1].pageCount).toBe(10);
+  });
+
+  it('should set buyer tcpaConsentGiven correctly', () => {
+    const transaction = createMockTransaction();
+    const documents: Document[] = [];
+
+    const response = convertTransactionToAgreementResponse(
+      transaction,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
+      documents,
+      undefined,
+      true, // buyerTcpaConsentGiven
+    );
+
+    expect(response.buyer.tcpaConsentGiven).toBe(true);
+  });
+
+  it('should default buyer tcpaConsentGiven to false when not provided', () => {
+    const transaction = createMockTransaction();
+    const documents: Document[] = [];
+
+    const response = convertTransactionToAgreementResponse(
+      transaction,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
+      documents,
+    );
+
+    expect(response.buyer.tcpaConsentGiven).toBe(false);
+  });
+
+  it('should map buyer party fields correctly', () => {
+    const transaction = createMockTransaction();
+    const documents: Document[] = [];
+
+    const response = convertTransactionToAgreementResponse(
+      transaction,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
+      documents,
+    );
+
+    expect(response.buyer.firstName).toBe('Jane');
+    expect(response.buyer.lastName).toBe('Smith');
+    expect(response.buyer.email).toBe('jane.smith@example.com');
+    expect(response.buyer.phone).toBe('555-5678');
+    expect(response.buyer.addressOne).toBe('123 Main St');
+    expect(response.buyer.addressTwo).toBe('Apt 4');
+    expect(response.buyer.city).toBe('Portland');
+    expect(response.buyer.state).toBe('Oregon');
+    expect(response.buyer.postalCode).toBe('97201');
+  });
+
+  it('should map agent party fields correctly', () => {
+    const transaction = createMockTransaction();
+    const documents: Document[] = [];
+
+    const response = convertTransactionToAgreementResponse(
+      transaction,
+      mockAgentParty,
+      mockBuyerParty,
+      [],
+      documents,
+    );
+
+    expect(response.agent.id).toBe('agent-party-1');
+    expect(response.agent.firstName).toBe('Agent');
+    expect(response.agent.lastName).toBe('Smith');
+    expect(response.agent.email).toBe('jane.smith@example.com');
+    expect(response.agent.phone).toBe('555-5678');
   });
 });

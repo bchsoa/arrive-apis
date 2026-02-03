@@ -1,4 +1,5 @@
 import { CreatePartyRequest } from './input/create.party.request';
+import { DeletePartiesRequest } from './input/delete.parties.request';
 import { UpdatePartyRequest } from './input/update.party.request';
 import { CreatePartyResponse } from './output/create.party.response';
 import { GetPartyResponse } from './output/get.party.response';
@@ -18,4 +19,6 @@ export abstract class PartyOperations {
   abstract update(id: string, request: UpdatePartyRequest): Promise<void>;
 
   abstract remove(id: string): Promise<void>;
+
+  abstract delete(request: DeletePartiesRequest): Promise<void>;
 }

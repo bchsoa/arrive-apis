@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PartiesService } from '../parties/parties.service';
 import { TransactionsService } from './transactions.service';
 import { TransactionsController } from './transactions.controller';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
@@ -21,6 +22,6 @@ import { DocumentsApiModule } from '@hsoa/hsoa-api-documents';
     DocumentsApiModule,
   ],
   controllers: [TransactionsController],
-  providers: [TransactionsService],
+  providers: [TransactionsService, PartiesService],
 })
 export class TransactionsModule {}

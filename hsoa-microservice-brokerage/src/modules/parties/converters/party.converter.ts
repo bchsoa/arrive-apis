@@ -1,17 +1,70 @@
+import { User } from '@hsoa/hsoa-api-auth';
 import { PartyEntity } from '../entities/party.entity';
-import { Party } from '@hsoa/hsoa-api-brokerage';
+import { CreatePartyRequest, Party } from '@hsoa/hsoa-api-brokerage';
 
-export function convertPartyEntity(entity: PartyEntity): Party {
-  // Extract transaction relationship to avoid circular references
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { transaction, agent, ...rest } = entity;
+export function convertPartyEntityToModel(input: PartyEntity): Party {
+  const { ...rest } = input;
 
   return {
     ...rest,
-    brokerageTransactionId: transaction?.id,
   };
 }
 
-export function convertPartyEntities(entities: PartyEntity[]): Party[] {
-  return entities.map((e) => convertPartyEntity(e));
+export function convertPartyEntitiesToModels(input: PartyEntity[]): Party[] {
+  return input.map((e) => convertPartyEntityToModel(e));
+}
+
+export function convertPartyModelToEntity(input: Party): PartyEntity {
+  const partyEntity = new PartyEntity();
+  partyEntity.createdBy = 'system';
+  partyEntity.userId = input.userId;
+  partyEntity.partyType = input.partyType;
+  partyEntity.email = input.email;
+  partyEntity.firstName = input.firstName;
+  partyEntity.lastName = input.lastName;
+  partyEntity.address1 = input.address1;
+  partyEntity.address2 = input.address2;
+  partyEntity.city = input.city;
+  partyEntity.state = input.state;
+  partyEntity.postalCode = input.postalCode;
+  partyEntity.phone = input.phone;
+  partyEntity.verified = input.verified ?? true;
+  partyEntity.enabled = input.enabled ?? true;
+  return partyEntity;
+}
+
+export function convertCreatePartyRequestToEntity(
+  input: CreatePartyRequest,
+): PartyEntity {
+  const entity = new PartyEntity();
+  entity.createdBy = 'system';
+  entity.partyType = input.partyType;
+  entity.email = input.email;
+  entity.firstName = input.firstName;
+  entity.lastName = input.lastName;
+  entity.address1 = input.address1;
+  entity.address2 = input.address2;
+  entity.city = input.city;
+  entity.state = input.state;
+  entity.postalCode = input.postalCode;
+  entity.phone = input.phone;
+  entity.verified = input.verified ?? true;
+  entity.enabled = input.enabled ?? true;
+  return entity;
+}
+
+export function convertUserToPartyEntity(input: User): PartyEntity {
+  const entity = new PartyEntity();
+  entity.email = input.email;
+  entity.firstName = input.firstName ?? '';
+  entity.lastName = input.lastName ?? '';
+  entity.address1 = input.profile?.address1;
+  entity.address2 = input.profile?.address2;
+  entity.city = input.profile?.city;
+  entity.state = input.profile?.state;
+  entity.postalCode = input.profile?.postalCode;
+  entity.phone = input.phone;
+  entity.verified = true;
+  entity.enabled = true;
+  return entity;
 }

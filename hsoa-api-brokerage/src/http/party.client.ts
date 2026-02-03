@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
+import { DeletePartiesRequest } from '../api/parties/input/delete.parties.request';
 import { PartyOperations } from '../api/parties/party.operations';
 import { CreatePartyRequest } from '../api/parties/input/create.party.request';
 import { UpdatePartyRequest } from '../api/parties/input/update.party.request';
@@ -73,6 +74,15 @@ export class PartyClient extends PartyOperations {
     await firstValueFrom(
       this.http.delete<void>(
         `${this.serviceUrl}/api/v1/brokerages/parties/${id}`,
+      ),
+    );
+  }
+
+  async delete(request: DeletePartiesRequest): Promise<void> {
+    await firstValueFrom(
+      this.http.post<void>(
+        `${this.serviceUrl}/api/v1/brokerages/parties/delete`,
+        request,
       ),
     );
   }

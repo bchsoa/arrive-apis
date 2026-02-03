@@ -1,8 +1,6 @@
+import { Buyer } from '../models/buyer.model';
 import { GetAgreementResponse } from '../models/output/get.agreement.response';
-import { BrokerageTransaction } from '@hsoa/hsoa-api-brokerage';
-import { User } from '@hsoa/hsoa-api-auth';
-import { convertUserToBuyer } from './user-to-buyer.converter';
-import { convertUserToAgent } from './user-to-agent.converter';
+import { BrokerageTransaction, Party } from '@hsoa/hsoa-api-brokerage';
 import { MortgageAddendum } from '../models/mortgage-addendum.model';
 import { Document } from '@hsoa/hsoa-api-documents';
 
@@ -25,47 +23,76 @@ function extractAgentNotes(
   }
 }
 
-export function convertToAgreementResponse(
+export function convertTransactionToAgreementResponse(
   transaction: BrokerageTransaction,
-  buyerUser: User,
-  buyerId: string,
-  agentUser: User,
-  agentId: string,
-  documents: Document[],
-  coBuyerUsers: {
-    user: User;
-    userId: string;
+  agentParty: Party,
+  buyerParty: Party,
+  coBuyerParties: {
+    coBuyer: Party;
     signedAt?: Date;
-    tcpaConsentGiven?: boolean;
+    tcpaConsentGiven: boolean;
   }[] = [],
+  documents: Document[],
   buyerSignedAt?: Date,
   buyerTcpaConsentGiven: boolean = false,
 ): GetAgreementResponse {
   const response = new GetAgreementResponse();
   response.transactionId = transaction.id;
-  response.buyer = convertUserToBuyer(
-    buyerUser,
-    buyerId,
-    buyerSignedAt,
-    buyerTcpaConsentGiven,
-  );
 
-  // Convert co-buyers and attach to primary buyer
-  response.buyer.coBuyers = coBuyerUsers.map((coBuyer) =>
-    convertUserToBuyer(
-      coBuyer.user,
-      coBuyer.userId,
-      coBuyer.signedAt,
-      coBuyer.tcpaConsentGiven ?? false,
-    ),
-  );
-
-  // Extract agent notes from agreement data
   const agentNotes = extractAgentNotes(
     transaction.brokerageTransactionAgreements,
   );
 
-  response.agent = convertUserToAgent(agentUser, agentId, agentNotes);
+  response.agent = {
+    id: agentParty.id,
+    firstName: agentParty.firstName,
+    middleName: undefined,
+    lastName: agentParty.lastName,
+    email: agentParty.email,
+    phone: agentParty.phone ?? '',
+    notes: agentNotes ?? '',
+  };
+
+  const buyer: Buyer = {
+    id: buyerParty.id,
+    userId: buyerParty.userId,
+    firstName: buyerParty.firstName ?? '',
+    middleName: undefined,
+    lastName: buyerParty.lastName ?? '',
+    email: buyerParty.email,
+    phone: buyerParty.phone ?? '',
+    addressOne: buyerParty.address1,
+    addressTwo: buyerParty.address2 ?? '',
+    city: buyerParty.city,
+    state: buyerParty.state,
+    postalCode: buyerParty.postalCode,
+    signedAt: buyerSignedAt,
+    coBuyers: [],
+    tcpaConsentGiven: buyerTcpaConsentGiven,
+  };
+
+  for (const coBuyerParty of coBuyerParties) {
+    const coBuyer: Buyer = {
+      id: coBuyerParty.coBuyer.id,
+      userId: coBuyerParty.coBuyer.userId,
+      firstName: coBuyerParty.coBuyer.firstName ?? '',
+      middleName: undefined,
+      lastName: coBuyerParty.coBuyer.lastName ?? '',
+      email: coBuyerParty.coBuyer.email,
+      phone: coBuyerParty.coBuyer.phone ?? '',
+      addressOne: coBuyerParty.coBuyer.address1,
+      addressTwo: coBuyerParty.coBuyer.address2 ?? '',
+      city: coBuyerParty.coBuyer.city,
+      state: coBuyerParty.coBuyer.state,
+      postalCode: coBuyerParty.coBuyer.postalCode,
+      signedAt: coBuyerParty.signedAt,
+      coBuyers: [],
+      tcpaConsentGiven: coBuyerParty.tcpaConsentGiven,
+    };
+
+    buyer.coBuyers.push(coBuyer);
+  }
+  response.buyer = buyer;
   response.agreements = transaction.brokerageTransactionAgreements;
   response.documents = transaction.brokerageTransactionDocuments.map(
     (txDoc) => {
@@ -79,5 +106,6 @@ export function convertToAgreementResponse(
   response.mortgageAddendum = transaction.mortgageAddendum
     ? (transaction.mortgageAddendum as MortgageAddendum)
     : undefined;
+
   return response;
 }

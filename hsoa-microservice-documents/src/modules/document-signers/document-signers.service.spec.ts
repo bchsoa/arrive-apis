@@ -222,6 +222,7 @@ describe('DocumentSignersService', () => {
       expect(result.documentSigner.id).toBe('signer-1');
       expect(mockSignerRepository.findOne).toHaveBeenCalledWith({
         where: { id: 'signer-1', deleted: false },
+        relations: ['document'],
       });
     });
 

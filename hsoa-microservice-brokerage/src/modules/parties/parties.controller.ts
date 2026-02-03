@@ -16,6 +16,7 @@ import {
   GetPartyResponse,
   GetPartiesResponse,
   PartyOperations,
+  DeletePartiesRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { PartiesService } from './parties.service';
@@ -63,5 +64,11 @@ export class PartiesController implements PartyOperations {
   @HttpCode(204)
   async remove(@Param('id') id: string): Promise<void> {
     await this.partiesService.remove(id);
+  }
+
+  @Post('delete')
+  @HttpCode(204)
+  async delete(@Body() request: DeletePartiesRequest): Promise<void> {
+    await this.partiesService.delete(request);
   }
 }

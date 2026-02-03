@@ -2,10 +2,17 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class Buyer {
   @ApiProperty({
-    description: 'Unique identifier for the buyer',
+    description:
+      'A Buyer is a Brokerage Party. This is the Unique identifier for the buyer',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   id: string;
+
+  @ApiProperty({
+    description: 'The User ID that represents an authenticated buyer',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  userId: string;
 
   @ApiProperty({
     description: 'Buyer first name',

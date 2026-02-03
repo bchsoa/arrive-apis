@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
@@ -23,6 +27,11 @@ import {
 } from '@hsoa/hsoa-api-auth';
 import { DocumentTypeClient, DocumentType } from '@hsoa/hsoa-api-documents';
 import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
+import {
+  convertCreatePartyRequestToEntity,
+  convertUserToPartyEntity,
+} from '../parties/converters/party.converter';
+import { PartiesService } from '../parties/parties.service';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import { PartyEntity } from '../parties/entities/party.entity';
@@ -48,6 +57,7 @@ export class TransactionsService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly logger: LoggerService,
+    private readonly partiesService: PartiesService,
   ) {}
 
   async create(
@@ -76,7 +86,7 @@ export class TransactionsService {
       try {
         // Try to find existing user by email
         const existingUser = await withMicroserviceErrorHandling(
-          () => this.userClient.findByEmail(party.email!),
+          () => this.userClient.findByEmail(party.email),
           `Failed to lookup user by email ${party.email}`,
           this.logger,
           TransactionsService.name,
@@ -89,11 +99,10 @@ export class TransactionsService {
           const createUserRequest: CreateUserRequest = {
             provider: 'local',
             password: 'TempPassword123!',
-            firstName: party.firstName!,
-            middleName: party.middleName,
-            lastName: party.lastName!,
-            email: party.email!,
-            phone: party.phone!,
+            firstName: party.firstName,
+            lastName: party.lastName,
+            email: party.email,
+            phone: party.phone,
             address1: party.address1,
             address2: party.address2,
             city: party.city,
@@ -135,7 +144,7 @@ export class TransactionsService {
       async (entityManager) => {
         // Step 4: Create the transaction with minimal information
         const transaction = new BrokerageTransactionEntity();
-        transaction.createdBy = 'system'; // TODO: Replace with actual authenticated user
+        transaction.createdBy = 'system';
         transaction.state = request.state;
         transaction.sourceSystem = SourceSystem.ARRIVE;
         transaction.transactionType = TransactionType.SALE;
@@ -152,24 +161,24 @@ export class TransactionsService {
 
         // Step 5: Create BUYER and COBUYER party entities
         for (const mapping of partyUserMappings) {
-          const partyEntity = new PartyEntity();
-          partyEntity.createdBy = 'system';
-          partyEntity.userId = mapping.userId;
-          partyEntity.partyType = mapping.party.partyType;
-          partyEntity.verified = mapping.party.verified ?? true;
-          partyEntity.enabled = mapping.party.enabled ?? true;
-          partyEntity.transaction = transaction;
-
-          await entityManager.save(partyEntity);
+          const buyerEntity = convertCreatePartyRequestToEntity(mapping.party);
+          buyerEntity.userId = mapping.userId;
+          buyerEntity.transaction = transaction;
+          await entityManager.save(buyerEntity);
         }
 
         // Step 6: Create BUYER_AGENT party
-        const agentParty = new PartyEntity();
+        const { user } = await withMicroserviceErrorHandling(
+          () => this.userClient.findOne(agent.userId),
+          `Failed to retrieve user ${agent.userId}`,
+          this.logger,
+          TransactionsService.name,
+        );
+
+        const agentParty = convertUserToPartyEntity(user);
         agentParty.createdBy = 'system';
         agentParty.userId = agent.userId;
         agentParty.partyType = PartyType.BUYER_AGENT;
-        agentParty.verified = true;
-        agentParty.enabled = true;
         agentParty.transaction = transaction;
 
         await entityManager.save(agentParty);
@@ -407,68 +416,131 @@ export class TransactionsService {
     id: string,
     request: UpdateDraftBrokerageTransactionRequest,
   ): Promise<void> {
-    const transaction = await this.findTransactionOrThrow(id);
-    const { buyers, cobuyers } = this.extractAndValidateBuyerParties(request);
-    const { existingBuyerParty, existingCobuyerParties } =
-      await this.getExistingPartiesForTransaction(id);
-
-    await this.dataSource.transaction(async (entityManager) => {
-      await this.updatePrimaryBuyerUser(existingBuyerParty, buyers[0]);
-
-      await this.syncCobuyerParties(
-        cobuyers,
-        existingCobuyerParties,
-        transaction,
-        entityManager,
-      );
-
-      await this.updateTransactionStatusIfFinalizing(
-        transaction,
-        request,
-        entityManager,
-      );
-
-      await this.updateAgreementRecord(transaction, request, entityManager);
-    });
-  }
-
-  private async findTransactionOrThrow(
-    id: string,
-  ): Promise<BrokerageTransactionEntity> {
     const transaction = await this.brokerageTransactionRepository.findOne({
       where: { id },
-      relations: ['transactionAgreements'],
+      relations: ['transactionAgreements', 'parties'],
     });
 
     if (!transaction) {
+      throw new NotFoundException(`Transaction with ID ${id} not found`);
+    }
+
+    const { buyer, coBuyers } = this.extractAndValidateBuyerParties(request);
+    const { existingBuyerParty, existingCoBuyerParties } =
+      await this.getExistingPartiesForTransaction(id);
+
+    if (!existingBuyerParty) {
       throw new NotFoundException(
-        `Brokerage transaction with ID ${id} not found`,
+        `Party not found with user ID ${buyer.userId}`,
       );
     }
 
-    return transaction;
+    if (transaction.status === TransactionStatus.DRAFT) {
+      await this.dataSource.transaction(async (entityManager) => {
+        // Update existing buyer (party)
+        await this.partiesService.update(
+          existingBuyerParty.id,
+          {
+            email: buyer.email,
+            firstName: buyer.firstName,
+            lastName: buyer.lastName,
+            address1: buyer.address1,
+            address2: buyer.address2,
+            city: buyer.city,
+            state: buyer.state,
+            postalCode: buyer.postalCode,
+            phone: buyer.phone,
+          },
+          entityManager,
+        );
+
+        // Update co-buyers in parallel
+        const coBuyerUpdatePromises = coBuyers
+          .map((coBuyer) => {
+            const existingCoBuyerParty = existingCoBuyerParties.find(
+              (p) => p.email === coBuyer.email,
+            );
+
+            if (!existingCoBuyerParty) {
+              return null;
+            }
+
+            return this.partiesService.update(
+              existingCoBuyerParty.id,
+              {
+                // TODO uncomment once FE is updated
+                // email: coBuyer.email,
+                firstName: coBuyer.firstName,
+                lastName: coBuyer.lastName,
+                address1: coBuyer.address1,
+                address2: coBuyer.address2,
+                city: coBuyer.city,
+                state: coBuyer.state,
+                postalCode: coBuyer.postalCode,
+                phone: coBuyer.phone,
+              },
+              entityManager,
+            );
+          })
+          .filter((promise) => promise !== null);
+
+        await Promise.all(coBuyerUpdatePromises);
+
+        // Identify and delete parties that are no longer in the request
+        const existingCoBuyerMap: Map<string, PartyEntity> =
+          this.buildExistingCoBuyerEmailMap(existingCoBuyerParties);
+        const requestedEmails = new Set(
+          coBuyers.map((cb: CreatePartyRequest): string => cb.email),
+        );
+
+        const partiesToDelete: PartyEntity[] = Array.from(
+          existingCoBuyerMap.entries(),
+        )
+          .filter(
+            ([email]: [string, PartyEntity]): boolean =>
+              !requestedEmails.has(email),
+          )
+          .map(([, party]: [string, PartyEntity]): PartyEntity => party);
+
+        const idsToDelete: string[] = partiesToDelete.map(
+          (p: PartyEntity): string => p.id,
+        );
+
+        if (idsToDelete.length > 0) {
+          await this.partiesService.delete({ ids: idsToDelete }, entityManager);
+        }
+
+        await this.updateTransactionStatusIfFinalizing(
+          transaction,
+          request,
+          entityManager,
+        );
+
+        await this.updateAgreementRecord(transaction, request, entityManager);
+      });
+    }
   }
 
   private extractAndValidateBuyerParties(
     request: UpdateDraftBrokerageTransactionRequest,
-  ): { buyers: CreatePartyRequest[]; cobuyers: CreatePartyRequest[] } {
-    const buyers = request.parties.filter(
+  ): { buyer: CreatePartyRequest; coBuyers: CreatePartyRequest[] } {
+    const buyers: CreatePartyRequest[] = request.parties.filter(
       (p) => p.partyType === PartyType.BUYER,
     );
-    const cobuyers = request.parties.filter(
+    const coBuyers: CreatePartyRequest[] = request.parties.filter(
       (p) => p.partyType === PartyType.COBUYER,
     );
 
     if (buyers.length !== 1) {
-      throw new Error('Exactly one BUYER party is required');
+      throw new ConflictException('There can only be one primary Buyer');
     }
 
-    return { buyers, cobuyers };
+    return { buyer: buyers[0], coBuyers };
   }
 
   private async getExistingPartiesForTransaction(id: string): Promise<{
     existingBuyerParty: PartyEntity | undefined;
-    existingCobuyerParties: PartyEntity[];
+    existingCoBuyerParties: PartyEntity[];
   }> {
     const existingParties = await this.partyRepository.find({
       where: { transaction: { id } },
@@ -478,10 +550,49 @@ export class TransactionsService {
       existingBuyerParty: existingParties.find(
         (p) => p.partyType === PartyType.BUYER,
       ),
-      existingCobuyerParties: existingParties.filter(
+      existingCoBuyerParties: existingParties.filter(
         (p) => p.partyType === PartyType.COBUYER,
       ),
     };
+  }
+
+  /**
+   * Builds a map of email addresses to PartyEntity for co-buyers.
+   * Since PartyEntity already has email as a field, no external API calls are needed.
+   * @param existingCoBuyerParties - Array of co-buyer party entities
+   * @returns Map of email addresses to PartyEntity objects
+   */
+  private buildExistingCoBuyerEmailMap(
+    existingCoBuyerParties: PartyEntity[],
+  ): Map<string, PartyEntity> {
+    const emailMap = new Map<string, PartyEntity>();
+
+    for (const party of existingCoBuyerParties) {
+      if (!party.email) {
+        this.logger.warn(
+          `Party ${party.id} has no email address, skipping from email map`,
+          TransactionsService.name,
+        );
+        continue;
+      }
+
+      // Check for duplicate emails
+      if (emailMap.has(party.email)) {
+        this.logger.warn(
+          `Duplicate email ${party.email} found for parties ${emailMap.get(party.email)?.id} and ${party.id}. Using latest party.`,
+          TransactionsService.name,
+        );
+      }
+
+      emailMap.set(party.email, party);
+    }
+
+    this.logger.debug(
+      `Built co-buyer email map with ${emailMap.size} entries from ${existingCoBuyerParties.length} parties`,
+      TransactionsService.name,
+    );
+
+    return emailMap;
   }
 
   private async updatePrimaryBuyerUser(
@@ -496,59 +607,12 @@ export class TransactionsService {
     }
   }
 
-  private async syncCobuyerParties(
-    requestedCobuyers: CreatePartyRequest[],
-    existingCobuyerParties: PartyEntity[],
-    transaction: BrokerageTransactionEntity,
-    entityManager: EntityManager,
-  ): Promise<void> {
-    const existingCobuyerMap = await this.buildExistingCobuyerEmailMap(
-      existingCobuyerParties,
-    );
-    const processedEmails = new Set<string>();
-
-    for (const cobuyer of requestedCobuyers) {
-      const existingParty = existingCobuyerMap.get(cobuyer.email!);
-
-      if (existingParty) {
-        await this.updateUserFromPartyRequest(cobuyer, existingParty.userId);
-        processedEmails.add(cobuyer.email!);
-      } else {
-        await this.createNewCobuyerParty(cobuyer, transaction, entityManager);
-      }
-    }
-
-    await this.removeDeletedCobuyers(
-      existingCobuyerMap,
-      processedEmails,
-      entityManager,
-    );
-  }
-
-  private async buildExistingCobuyerEmailMap(
-    existingCobuyerParties: PartyEntity[],
-  ): Promise<Map<string, PartyEntity>> {
-    const map = new Map<string, PartyEntity>();
-
-    for (const party of existingCobuyerParties) {
-      const user = await withMicroserviceErrorHandling(
-        () => this.userClient.findOne(party.userId),
-        `Failed to retrieve user ${party.userId}`,
-        this.logger,
-        TransactionsService.name,
-      );
-      map.set(user.user.email, party);
-    }
-
-    return map;
-  }
-
   private async createNewCobuyerParty(
     cobuyer: CreatePartyRequest,
     transaction: BrokerageTransactionEntity,
     entityManager: EntityManager,
   ): Promise<void> {
-    const userId = await this.findOrCreateUserForCobuyer(cobuyer);
+    const userId = await this.findOrCreateUserForCoBuyer(cobuyer);
 
     const partyEntity = new PartyEntity();
     partyEntity.createdBy = 'system';
@@ -561,12 +625,12 @@ export class TransactionsService {
     await entityManager.save(partyEntity);
   }
 
-  private async findOrCreateUserForCobuyer(
+  private async findOrCreateUserForCoBuyer(
     cobuyer: CreatePartyRequest,
   ): Promise<string> {
     try {
       const existingUser = await withMicroserviceErrorHandling(
-        () => this.userClient.findByEmail(cobuyer.email!),
+        () => this.userClient.findByEmail(cobuyer.email),
         `Failed to lookup user by email ${cobuyer.email}`,
         this.logger,
         TransactionsService.name,
@@ -584,22 +648,22 @@ export class TransactionsService {
   private async createNewUserFromPartyRequest(
     party: CreatePartyRequest,
   ): Promise<string> {
-    const createUserRequest = new CreateUserRequest();
-    createUserRequest.provider = 'local';
-    createUserRequest.password = 'TempPassword123!';
-    createUserRequest.firstName = party.firstName!;
-    createUserRequest.middleName = party.middleName;
-    createUserRequest.lastName = party.lastName!;
-    createUserRequest.email = party.email!;
-    createUserRequest.phone = party.phone!;
-    createUserRequest.address1 = party.address1;
-    createUserRequest.address2 = party.address2;
-    createUserRequest.city = party.city;
-    createUserRequest.state = party.state;
-    createUserRequest.postalCode = party.postalCode;
-    createUserRequest.sourceSystem = 'ARRIVE';
-    createUserRequest.verified = false;
-    createUserRequest.enabled = true;
+    const createUserRequest: CreateUserRequest = {
+      provider: 'local',
+      password: 'TempPassword123!',
+      firstName: party.firstName,
+      lastName: party.lastName,
+      email: party.email,
+      phone: party.phone,
+      address1: party.address1,
+      address2: party.address2,
+      city: party.city,
+      state: party.state,
+      postalCode: party.postalCode,
+      sourceSystem: 'ARRIVE',
+      verified: false,
+      enabled: true,
+    };
 
     const createdUser = await withMicroserviceErrorHandling(
       () => this.userClient.create(createUserRequest),
@@ -608,18 +672,6 @@ export class TransactionsService {
       TransactionsService.name,
     );
     return createdUser.id;
-  }
-
-  private async removeDeletedCobuyers(
-    existingCobuyerMap: Map<string, PartyEntity>,
-    processedEmails: Set<string>,
-    entityManager: EntityManager,
-  ): Promise<void> {
-    for (const [email, party] of existingCobuyerMap) {
-      if (!processedEmails.has(email)) {
-        await entityManager.remove(party);
-      }
-    }
   }
 
   private async updateTransactionStatusIfFinalizing(

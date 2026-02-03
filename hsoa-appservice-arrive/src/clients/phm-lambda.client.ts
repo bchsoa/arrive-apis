@@ -128,7 +128,7 @@ export class PhmLambdaClient {
 
     const primaryBuyer = data.buyers.length > 0 ? data.buyers[0] : null;
 
-    const payload: Record<string, any> = {
+    const payload: Record<string, unknown> = {
       arrive_id: data.transactionId,
       agent_id: data.agentId,
       agent_first: data.agentFirstName,
@@ -443,7 +443,7 @@ export class PhmLambdaClient {
           throw new Error(`Buyer ${buyer.id} has no userId assigned`);
         }
         const userResponse = await withMicroserviceErrorHandling(
-          () => this.userClient.findOne(buyer.userId!),
+          () => this.userClient.findOne(buyer.userId),
           `Failed to fetch buyer user profile ${buyer.userId}`,
         );
         return userResponse.user;
