@@ -1504,6 +1504,14 @@ export class AgreementService {
       );
     }
 
+    const { consent } =
+      await withMicroserviceErrorHandling<GetCommunicationConsentResponse>(
+        () => this.consentClient.findByUserId(buyerParty.userId),
+        `Consent for ${buyerParty.id} not found`, // Also: should this be coBuyerParty instead of buyerParty?
+        this.logger,
+        AgreementService.name,
+      );
+
     // Fetch documents associated with the brokerage transaction documents
     const documentIds = transaction.brokerageTransactionDocuments.map(
       (txDoc) => txDoc.documentId,
@@ -1536,7 +1544,7 @@ export class AgreementService {
           (signer) => signer.isSigned,
         )?.signedAt;
 
-        const consent =
+        const { consent } =
           await withMicroserviceErrorHandling<GetCommunicationConsentResponse>(
             () => this.consentClient.findByUserId(coBuyerParty.userId),
             `Consent for ${coBuyerParty.id} not found`, // Also: should this be coBuyerParty instead of buyerParty?
@@ -1547,7 +1555,7 @@ export class AgreementService {
         return {
           coBuyer: coBuyerParty,
           signedAt: coBuyerSignedAt,
-          tcpaConsentGiven: consent.consent.tcpaConsentGiven,
+          tcpaConsentGiven: consent.tcpaConsentGiven,
         };
       }),
     );
@@ -1559,6 +1567,7 @@ export class AgreementService {
       coBuyersWithSignedAt,
       documentsResponse.documents,
       buyerSignedAt,
+      consent.tcpaConsentGiven,
     );
   }
 
