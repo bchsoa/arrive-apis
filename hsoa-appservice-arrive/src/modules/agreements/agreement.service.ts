@@ -3,7 +3,6 @@ import {
   User,
   UserClient,
   CommunicationConsentClient,
-  GetCommunicationConsentResponse,
 } from '@hsoa/hsoa-api-auth';
 import {
   Injectable,
