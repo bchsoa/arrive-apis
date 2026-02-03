@@ -20,6 +20,8 @@ import { ConfigService, EmailProvider } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailSenderService } from './email-sender.service';
 import { footerCopyright } from './email-template.service';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
 
 // file-type is ESM-only, use dynamic import
 async function getFileType(filePath: string) {
@@ -32,6 +34,7 @@ export class SendgridEmailSenderService implements EmailSenderService {
   constructor(
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
+    private readonly httpService: HttpService,
   ) {}
 
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
@@ -60,6 +63,32 @@ export class SendgridEmailSenderService implements EmailSenderService {
               disposition: 'attachment',
             });
           }
+        }
+      }
+    }
+
+    if (payload.attachmentUrls.length > 0) {
+      for (const attachmentUrl of payload.attachmentUrls) {
+        try {
+          const response = await firstValueFrom(
+            this.httpService.get<ArrayBuffer>(attachmentUrl.url, {
+              responseType: 'arraybuffer',
+            }),
+          );
+          const buffer = Buffer.from(response.data);
+
+          attachments.push({
+            content: buffer.toString('base64'),
+            filename: attachmentUrl.name,
+            type: 'application/pdf',
+            disposition: 'attachment',
+          });
+        } catch (err) {
+          const errorMessage =
+            err instanceof Error ? err.message : 'Unknown error';
+          this.logger.error(
+            `Failed to fetch remote attachment: ${attachmentUrl.name} at URL: ${attachmentUrl.url}, error: ${errorMessage}`,
+          );
         }
       }
     }

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsEmail, IsOptional } from 'class-validator';
+import { UrlAttachment } from '../url.attachment.model';
 
 export class SendEmailRequest {
   @ApiProperty({
@@ -57,6 +58,13 @@ export class SendEmailRequest {
   })
   @IsOptional()
   attachmentPaths?: string;
+
+  @ApiProperty({
+    description:
+      'Attachment URL where attachments can be downloaded such as a signed S3 URL and the name of the file',
+  })
+  @IsOptional()
+  attachmentUrls: UrlAttachment[] = [];
 
   @ApiProperty({
     description: 'Tracking categories separated by semicolons',

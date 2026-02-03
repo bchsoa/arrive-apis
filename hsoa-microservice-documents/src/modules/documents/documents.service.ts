@@ -521,6 +521,138 @@ export class DocumentsService {
         DocumentsService.name,
       );
     });
+
+    // Step 9: Send completed document to agent's office (non-transactional)
+    this.sendCompletedDocumentToAgentsOffice(
+      transactionRes.transaction.id,
+      uploadResponse.url,
+      transactionRes.transaction.office?.tmsEmail,
+    ).catch((error) => {
+      this.logger.error(
+        `[DOCUMENTS_SERVICE] - Failed to send completed document to agents office: ${getErrorMessage(error)}`,
+        error instanceof Error ? error.stack : undefined,
+        DocumentsService.name,
+      );
+    });
+  }
+
+  private async sendCompletedDocumentToAgentsOffice(
+    transactionId: string,
+    signedUrl: string,
+    officeTmsEmail?: string,
+  ): Promise<void> {
+    if (!officeTmsEmail) {
+      this.logger.warn(
+        `[DOCUMENTS_SERVICE] - No office TMS email provided for transaction Id ${transactionId}, skipping sendCompletedDocumentToAgentsOffice`,
+        DocumentsService.name,
+      );
+      return;
+    }
+
+    this.logger.info(
+      `[DOCUMENTS_SERVICE] - sendCompletedDocumentToAgentsOffice, Getting parties for transaction Id ${transactionId}`,
+      DocumentsService.name,
+    );
+
+    const partiesResponse = await withMicroserviceErrorHandling(
+      () => this.partyClient.findByTransactionId(transactionId),
+      `Failed to retrieve parties for transaction ${transactionId}`,
+      this.logger,
+      DocumentsService.name,
+    );
+    const primaryBuyerParty = partiesResponse.parties.find(
+      (p) => p.partyType === PartyType.BUYER,
+    );
+    const coBuyerParties = partiesResponse.parties.filter(
+      (p) => p.partyType === PartyType.COBUYER,
+    );
+
+    let subject = 'Buyer Rep Agreement';
+    let body = 'Buyer Rep Agreement from Arrive for';
+
+    if (primaryBuyerParty?.userId) {
+      const primaryBuyerUser =
+        await withMicroserviceErrorHandling<GetUserResponse>(
+          () => this.userClient.findOne(primaryBuyerParty.userId),
+          `[DOCUMENTS_SERVICE] - User with ID ${primaryBuyerParty.userId} not found`,
+          this.logger,
+          DocumentsService.name,
+        );
+
+      if (primaryBuyerUser) {
+        subject += ` - ${primaryBuyerUser.user.firstName} ${primaryBuyerUser.user.lastName}`;
+        body += ` - ${primaryBuyerUser.user.firstName} ${primaryBuyerUser.user.lastName}`;
+      }
+    }
+
+    for (const [index, coBuyerParty] of coBuyerParties.entries()) {
+      if (coBuyerParty?.userId) {
+        const coBuyerUser =
+          await withMicroserviceErrorHandling<GetUserResponse>(
+            () => this.userClient.findOne(coBuyerParty.userId),
+            `[DOCUMENTS_SERVICE] - User with ID ${coBuyerParty.userId} not found`,
+            this.logger,
+            DocumentsService.name,
+          );
+
+        if (coBuyerUser) {
+          // Only append to subject if it's the first coBuyer
+          if (index === 0) {
+            subject += ` - ${coBuyerUser.user.firstName} ${coBuyerUser.user.lastName}`;
+          }
+
+          body += ` - ${coBuyerUser.user.firstName} ${coBuyerUser.user.lastName}`;
+        }
+      }
+    }
+
+    try {
+      const res: SendEmailResponse = await withMicroserviceErrorHandling(
+        () =>
+          this.emailClient.sendEmail({
+            to: officeTmsEmail,
+            replyTo: 'no-reply@arrivehome.net',
+            subject,
+            text: body,
+            html: this.generateHtmlBody(body),
+            messageCategories: 'signedDocsToOffice',
+            attachmentUrls: [
+              {
+                url: signedUrl,
+                name: 'SignedBuyerAgencyAgreement.pdf',
+              },
+            ],
+          }),
+        `Failed to send email to agents office ${officeTmsEmail}`,
+        this.logger,
+        DocumentsService.name,
+      );
+      this.logger.info(
+        `[DOCUMENTS_SERVICE] -  sent successfully to agents ofice! Response: ${JSON.stringify(res)}`,
+        DocumentsService.name,
+      );
+    } catch (error) {
+      //Warning only - email failure shouldn't block document completion
+      this.logger.warn(
+        `[DOCUMENTS_SERVICE] -  Failed to send email to agents office: ${error instanceof Error ? error.message : String(error)}`,
+        DocumentsService.name,
+      );
+    }
+  }
+
+  private generateHtmlBody(text: string): string {
+    // Convert newlines to breaks
+    const body = text.replace(/\n/g, '<br />');
+
+    return `
+    <html>
+      <body>
+        <div>
+          <p>${body}</p>
+        </div>
+      </body>
+    </html>
+  `;
   }
 
   private async sendCompletedBAANotificationEmails(

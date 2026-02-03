@@ -133,6 +133,7 @@ export class TransactionsService {
     // Step 3: Find the agent
     const agent: AgentEntity | null = await this.agentRepository.findOne({
       where: { userId: request.agentId },
+      relations: ['offices'],
     });
 
     if (!agent) {
@@ -155,6 +156,12 @@ export class TransactionsService {
 
         // Set the buyer agent relationship
         transaction.buyerAgent = agent;
+
+        // Set office if available, this will let us know where the transaction documents
+        // should be sent once everyone has signed. For now assume that the agent has one office.
+        if (agent.offices && agent.offices.length > 0) {
+          transaction.office = agent.offices[0];
+        }
 
         // Save transaction first to get the ID
         await entityManager.save(transaction);
@@ -288,6 +295,7 @@ export class TransactionsService {
         'sellerAgent',
         'transactionAgreements',
         'transactionDocuments',
+        'office',
       ],
     });
 

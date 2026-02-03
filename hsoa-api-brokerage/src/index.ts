@@ -9,6 +9,13 @@ export * from './api/companies/output/get.company.response';
 export * from './api/companies/company.operations';
 export * from './http/company.client';
 
+// Office
+export * from './api/offices/office.model';
+export * from './api/offices/output/get.offices.response';
+export * from './api/offices/output/get.office.response';
+export * from './api/offices/office.operations';
+export * from './http/office.client';
+
 // Agents
 export * from './api/agents/agent-communication-preference.enum';
 export * from './api/agents/input/create.agent.request';

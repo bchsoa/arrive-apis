@@ -35,4 +35,7 @@ export class CreateAgentResponse {
 
   @ApiProperty({ description: 'Default flat fee commission', required: false })
   flatFeeCommission?: number;
+
+  @ApiProperty({ description: 'office ID', required: false })
+  officeId?: string;
 }

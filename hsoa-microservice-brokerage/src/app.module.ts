@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { BrokerageModule } from './modules/brokerage/brokerage.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CompaniesModule } from './modules/companies/companies-module';
+import { OfficesModule } from './modules/offices/offices-module';
 import { ConfigModule, ConfigService } from '@hsoa/hsoa-library-config';
 import { HealthModule } from '@hsoa/hsoa-library-health';
 import {
@@ -55,6 +56,7 @@ import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
     LoggingModule,
     BrokerageModule,
     CompaniesModule,
+    OfficesModule,
     TransactionsModule,
     AgentsModule,
     PartiesModule,

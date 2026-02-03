@@ -3,6 +3,7 @@ import { EmailModule } from './modules/email/email.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { ConfigModule } from '@hsoa/hsoa-library-config';
 import { HealthModule } from '@hsoa/hsoa-library-health';
+import { HttpModule } from '@nestjs/axios';
 import {
   LoggingModule,
   CorrelationIdMiddleware,
@@ -26,6 +27,7 @@ import {
     LoggingModule,
     EmailModule,
     SmsModule,
+    HttpModule,
   ],
 })
 export class AppModule implements NestModule {

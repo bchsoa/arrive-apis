@@ -2,6 +2,8 @@ import {
   Column,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   OneToMany,
   OneToOne,
@@ -10,6 +12,7 @@ import { BaseEntity } from '@hsoa/hsoa-library-commons';
 import { BrokerageTransactionAgreementEntity } from '../../transactions/entities/transaction-agreement.entity';
 import { BrokerageTransactionEntity } from '../../transactions/entities/transaction.entity';
 import { CompanyEntity } from '../../companies/entities/company.entity';
+import { OfficeEntity } from '../../offices/entities/office.entity';
 import { AgentPreferencesEntity } from './agent-preferences.entity';
 
 @Entity('agents')
@@ -44,4 +47,18 @@ export class AgentEntity extends BaseEntity {
 
   @OneToOne(() => AgentPreferencesEntity, (preferences) => preferences.agent)
   preferences?: AgentPreferencesEntity;
+
+  @ManyToMany(() => OfficeEntity, (office) => office.agents)
+  @JoinTable({
+    name: 'agents_offices', // Name of the junction table
+    joinColumn: {
+      name: 'agent_id',
+      referencedColumnName: 'id',
+    },
+    inverseJoinColumn: {
+      name: 'office_id',
+      referencedColumnName: 'id',
+    },
+  })
+  offices?: OfficeEntity[];
 }

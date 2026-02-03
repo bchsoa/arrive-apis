@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { CompanyClient } from './http/company.client';
+import { OfficeClient } from './http/office.client';
 import { PartyClient } from './http/party.client';
 import { BrokerageTransactionClient } from './http/brokerage-transaction.client';
 import { BrokerageTransactionDocumentClient } from './http/brokerage-transaction-document.client';
@@ -12,6 +13,7 @@ import { ConfigModule } from '@hsoa/hsoa-library-config';
   controllers: [],
   providers: [
     CompanyClient,
+    OfficeClient,
     PartyClient,
     BrokerageTransactionClient,
     BrokerageTransactionDocumentClient,
@@ -19,6 +21,7 @@ import { ConfigModule } from '@hsoa/hsoa-library-config';
   ],
   exports: [
     CompanyClient,
+    OfficeClient,
     PartyClient,
     BrokerageTransactionClient,
     BrokerageTransactionDocumentClient,

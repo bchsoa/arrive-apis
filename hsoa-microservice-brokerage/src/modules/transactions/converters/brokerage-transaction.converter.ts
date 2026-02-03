@@ -3,6 +3,7 @@ import { BrokerageTransactionEntity } from '../entities/transaction.entity';
 import { convertBrokerageTransactionAgreementEntities } from './brokerage-transaction-agreement.converter';
 import { convertBrokerageTransactionDocuments } from '../../transaction-documents/converters/brokerage-transaction-document.converter';
 import { DocumentType } from '@hsoa/hsoa-api-documents';
+import { convertOfficeEntityToModel } from '../../offices/converters/office.converter';
 
 export function convertBrokerageTransactionEntity(
   entity: BrokerageTransactionEntity,
@@ -14,6 +15,7 @@ export function convertBrokerageTransactionEntity(
     // parties,
     transactionAgreements,
     transactionDocuments,
+    office,
     ...rest
   } = entity;
 
@@ -40,6 +42,7 @@ export function convertBrokerageTransactionEntity(
           documentTypeMap,
         )
       : [],
+    office: office ? convertOfficeEntityToModel(office) : null,
   };
 }
 

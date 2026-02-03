@@ -45,7 +45,7 @@ catalogs:
       specifier: ^11.0.0
       version: 11.0.0
     axios:
-      specifier: ^1.7.9
+      specifier: ^1.13.2
       version: 1.13.2
     class-transformer:
       specifier: ^0.5.1
@@ -2078,6 +2078,9 @@ importers:
       '@hsoa/hsoa-library-logging':
         specifier: workspace:*
         version: link:../hsoa-library-logging
+      '@nestjs/axios':
+        specifier: 'catalog:'
+        version: 4.0.1(@nestjs/common@11.1.12(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2))(axios@1.13.2)(rxjs@7.8.2)
       '@nestjs/common':
         specifier: 'catalog:'
         version: 11.1.12(class-transformer@0.5.1)(class-validator@0.14.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -2102,6 +2105,9 @@ importers:
       '@sendgrid/mail':
         specifier: ^8.1.6
         version: 8.1.6
+      axios:
+        specifier: 'catalog:'
+        version: 1.13.2
       class-transformer:
         specifier: 'catalog:'
         version: 0.5.1

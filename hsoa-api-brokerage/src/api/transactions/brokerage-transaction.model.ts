@@ -5,6 +5,7 @@ import { TransactionStatus } from './transaction-status.enum';
 import { TransactionType } from './transaction-type.enum';
 import { BrokerageTransactionAgreement } from './brokerage-transaction-agreement.model';
 import { BrokerageTransactionDocument } from '../transaction-documents/brokerage-transaction-document.model';
+import { Office } from '../offices/office.model';
 
 export class BrokerageTransaction {
   id!: string;
@@ -50,4 +51,5 @@ export class BrokerageTransaction {
   titleAddendum?: Record<string, any> | null;
   insuranceAddendum?: Record<string, any> | null;
   phmSurvey?: Record<string, any> | null;
+  office?: Office | null;
 }

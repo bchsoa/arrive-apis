@@ -347,6 +347,7 @@ describe('TransactionsService', () => {
 
       expect(agentRepository.findOne).toHaveBeenCalledWith({
         where: { userId: 'user-agent-1' },
+        relations: ['offices'],
       });
       expect(userClient.findByEmail).toHaveBeenCalledTimes(2);
       expect(userClient.create).toHaveBeenCalledTimes(2);
