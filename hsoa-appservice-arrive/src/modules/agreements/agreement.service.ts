@@ -1504,9 +1504,9 @@ export class AgreementService {
       );
     }
 
-    // no need to throw an error here. It's okay if the consent doesn't exist
-    const consentResponse: GetCommunicationConsentResponse =
-      await this.consentClient.findByUserId(buyerParty.userId);
+    const consentGiven: boolean = await this.getConsentForBuyer(
+      buyerParty.userId,
+    );
 
     // Fetch documents associated with the brokerage transaction documents
     const documentIds = transaction.brokerageTransactionDocuments.map(
@@ -1540,18 +1540,14 @@ export class AgreementService {
           (signer) => signer.isSigned,
         )?.signedAt;
 
-        const { consent } =
-          await withMicroserviceErrorHandling<GetCommunicationConsentResponse>(
-            () => this.consentClient.findByUserId(coBuyerParty.userId),
-            `Consent for ${coBuyerParty.id} not found`, // Also: should this be coBuyerParty instead of buyerParty?
-            this.logger,
-            AgreementService.name,
-          );
+        const consentGiven: boolean = await this.getConsentForBuyer(
+          coBuyerParty.userId,
+        );
 
         return {
           coBuyer: coBuyerParty,
           signedAt: coBuyerSignedAt,
-          tcpaConsentGiven: consent.tcpaConsentGiven,
+          tcpaConsentGiven: consentGiven,
         };
       }),
     );
@@ -1563,8 +1559,21 @@ export class AgreementService {
       coBuyersWithSignedAt,
       documentsResponse.documents,
       buyerSignedAt,
-      consentResponse?.consent.tcpaConsentGiven ?? false,
+      consentGiven,
     );
+  }
+
+  private async getConsentForBuyer(id: string): Promise<boolean> {
+    // no need to throw an error here. It's okay if the consent doesn't exist
+    try {
+      const { consent } = await this.consentClient.findByUserId(id);
+      return consent.tcpaConsentGiven;
+    } catch {
+      this.logger.warn(
+        `Could not find consent record for co-buyer party with user ID ${id}, that's okay`,
+      );
+      return false;
+    }
   }
 
   /**
