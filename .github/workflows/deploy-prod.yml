@@ -6,13 +6,24 @@ run-name: "APIs → prod${{ github.event_name == 'release' && format(' @ {0}', g
 # Production Deployment Workflow
 # =============================================================================
 # Triggers:
-#   1. GitHub Release (published) - auto-deploys changed services
-#   2. Manual workflow_dispatch - deploy specific service or all
+#   1. GitHub Release (published) - Recommended: publish release from RC tag
+#   2. Manual workflow_dispatch - Emergency deploys with confirmation
+#
+# Approval:
+#   Requires approval from quality-engineering team configured in GitHub Environment
+#   settings for 'prod' environment before deployment proceeds.
 #
 # Change Detection:
 #   - On release: compares release tag to target branch
 #   - On manual with 'auto': compares specified ref to origin/develop
 #   - On manual with 'all' or specific service: deploys without detection
+#
+# Recommended Flow:
+#   1. QA validates Stage (v1.2.0-rc1)
+#   2. Create GitHub Release: tag v1.2.0, target v1.2.0-rc1
+#   3. Publish release → workflow triggers
+#   4. Approver clicks "Approve and deploy" in GitHub Actions
+#   5. Production deploys
 # =============================================================================
 
 on:
@@ -399,7 +410,6 @@ jobs:
       contents: read
     environment:
       name: prod
-      url: https://api.arrivehome.net
     steps:
       - uses: actions/checkout@v4
         with:
@@ -694,6 +704,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: prod
     steps:
       - uses: actions/checkout@v4
         with:
@@ -830,6 +842,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: prod
     steps:
       - uses: actions/checkout@v4
         with:
@@ -968,6 +982,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: prod
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1111,6 +1127,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: prod
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1198,10 +1216,11 @@ jobs:
           kubectl rollout status deployment/documents -n documents --timeout=600s
 
   # ============================================================================
-  # SUMMARY
+  # SMOKE TESTS
+  # Validates that the API is healthy after deployment
   # ============================================================================
-  summary:
-    name: Deployment Summary
+  smoke-test:
+    name: Smoke Test
     runs-on: arrive-apps-linux-large
     needs:
       - deploy-appservice-arrive
@@ -1210,6 +1229,35 @@ jobs:
       - deploy-microservice-consumer
       - deploy-microservice-messaging
       - deploy-microservice-documents
+    if: |
+      always() && 
+      (needs.deploy-appservice-arrive.result == 'success' || needs.deploy-appservice-arrive.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run smoke test
+        uses: ./.github/actions/smoke-test
+        with:
+          api-url: https://api.arrivehome.net
+          environment: prod
+
+  # ============================================================================
+  # SUMMARY
+  # ============================================================================
+  summary:
+    name: Deployment Summary
+    runs-on: arrive-apps-linux-large
+    environment:
+      name: prod
+      url: https://api.arrivehome.net/health
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+      - smoke-test
     if: always()
     steps:
       - name: Generate Summary
@@ -1224,3 +1272,5 @@ jobs:
           echo "| microservice-consumer | ${{ needs.deploy-microservice-consumer.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-messaging | ${{ needs.deploy-microservice-messaging.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-documents | ${{ needs.deploy-microservice-documents.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Smoke Test | ${{ needs.smoke-test.result || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY

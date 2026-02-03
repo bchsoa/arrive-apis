@@ -265,7 +265,6 @@ jobs:
       contents: read
     environment:
       name: sandbox
-      url: https://api.sandbox.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 
@@ -383,7 +382,6 @@ jobs:
       contents: read
     environment:
       name: sandbox
-      url: https://auth.sandbox.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 
@@ -490,6 +488,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: sandbox
     steps:
       - uses: actions/checkout@v4
 
@@ -595,6 +595,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: sandbox
     steps:
       - uses: actions/checkout@v4
 
@@ -700,6 +702,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: sandbox
     steps:
       - uses: actions/checkout@v4
 
@@ -806,6 +810,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: sandbox
     steps:
       - uses: actions/checkout@v4
 
@@ -886,7 +892,7 @@ jobs:
     if: always()
     environment:
       name: sandbox
-      url: https://api.sandbox.arrivehome.net
+      url: https://api.sandbox.arrivehome.net/health
     needs:
       - deploy-appservice-arrive
       - deploy-appservice-auth

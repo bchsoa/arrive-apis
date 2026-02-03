@@ -1,0 +1,109 @@
+name: 'Smoke Test'
+description: 'Validates API health after deployment with retries and detailed reporting'
+
+inputs:
+  api-url:
+    description: 'Base URL of the API to test (e.g., https://api.stage.arrivehome.net)'
+    required: true
+  environment:
+    description: 'Environment name for reporting (dev, test, stage, prod)'
+    required: true
+  max-retries:
+    description: 'Maximum number of retry attempts'
+    required: false
+    default: '10'
+  retry-interval:
+    description: 'Seconds between retries'
+    required: false
+    default: '15'
+  stabilization-wait:
+    description: 'Seconds to wait before starting health checks'
+    required: false
+    default: '30'
+
+outputs:
+  status:
+    description: 'Health check status (success/failure)'
+    value: ${{ steps.health-check.outputs.status }}
+  response:
+    description: 'Health check response body'
+    value: ${{ steps.health-check.outputs.response }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Wait for services to stabilize
+      shell: bash
+      run: |
+        echo "⏳ Waiting ${{ inputs.stabilization-wait }}s for services to stabilize..."
+        sleep ${{ inputs.stabilization-wait }}
+
+    - name: Health Check - API Gateway
+      id: health-check
+      shell: bash
+      run: |
+        echo "## 🔍 Smoke Test Results - ${{ inputs.environment }}" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Target:** ${{ inputs.api-url }}/health" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        MAX_RETRIES=${{ inputs.max-retries }}
+        RETRY_INTERVAL=${{ inputs.retry-interval }}
+        
+        for i in $(seq 1 $MAX_RETRIES); do
+          echo "Attempt $i/$MAX_RETRIES: Checking ${{ inputs.api-url }}/health"
+          
+          RESPONSE=$(curl -s -w "\n%{http_code}" "${{ inputs.api-url }}/health" 2>/dev/null || echo "error")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          
+          if [ "$HTTP_CODE" == "200" ]; then
+            echo "✅ Health check passed (HTTP $HTTP_CODE)"
+            echo "status=success" >> $GITHUB_OUTPUT
+            echo "response=$BODY" >> $GITHUB_OUTPUT
+            
+            echo "### ✅ Health Check Passed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            echo "$BODY" | jq '.' >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "$BODY" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            
+            # Check individual service status from response
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### Service Status" >> $GITHUB_STEP_SUMMARY
+            echo "| Service | Status |" >> $GITHUB_STEP_SUMMARY
+            echo "|---------|--------|" >> $GITHUB_STEP_SUMMARY
+            
+            for svc in auth-service brokerage-service messaging-service documents-service; do
+              STATUS=$(echo "$BODY" | jq -r ".info[\"$svc\"].status" 2>/dev/null || echo "unknown")
+              if [ "$STATUS" == "up" ]; then
+                echo "| $svc | ✅ $STATUS |" >> $GITHUB_STEP_SUMMARY
+              else
+                echo "| $svc | ⚠️ $STATUS |" >> $GITHUB_STEP_SUMMARY
+              fi
+            done
+            
+            exit 0
+          fi
+          
+          echo "⏳ HTTP $HTTP_CODE - Retrying in ${RETRY_INTERVAL}s..."
+          sleep $RETRY_INTERVAL
+        done
+        
+        echo "status=failure" >> $GITHUB_OUTPUT
+        echo "### ❌ Health Check Failed" >> $GITHUB_STEP_SUMMARY
+        echo "API did not respond with 200 after $MAX_RETRIES attempts" >> $GITHUB_STEP_SUMMARY
+        echo "::error::Health check failed after $MAX_RETRIES attempts"
+        exit 1
+
+    - name: Verify Version Deployed
+      if: success()
+      shell: bash
+      run: |
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### 📦 Deployed Version" >> $GITHUB_STEP_SUMMARY
+        
+        VERSION_INFO=$(curl -s "${{ inputs.api-url }}/health" | jq '.version' 2>/dev/null || echo "{}")
+        echo '```json' >> $GITHUB_STEP_SUMMARY
+        echo "$VERSION_INFO" >> $GITHUB_STEP_SUMMARY
+        echo '```' >> $GITHUB_STEP_SUMMARY

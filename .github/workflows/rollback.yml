@@ -1,0 +1,293 @@
+name: "CI/CD: Emergency Rollback"
+
+run-name: "🔙 Rollback ${{ inputs.service }} → ${{ inputs.environment }} @ ${{ inputs.target-tag }}"
+
+# =============================================================================
+# Emergency Rollback Workflow
+# =============================================================================
+# Use this workflow to quickly rollback a service to a previous known-good
+# version. This deploys a previously-built Docker image without rebuilding.
+#
+# Prerequisites:
+#   - The target tag must exist in ECR for the target environment
+#   - Use `kubectl get pods -n <namespace> -o jsonpath='{.items[*].spec.containers[*].image}'`
+#     to find currently running image tags
+#
+# Usage:
+#   1. Go to Actions → "CI/CD: Emergency Rollback"
+#   2. Select environment (dev/test/stage/prod)
+#   3. Select service to rollback
+#   4. Enter the target image tag (e.g., v1.1.0, dev-abc123)
+#   5. Click "Run workflow"
+#   6. For stage/prod: approve when prompted
+# =============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options:
+          - dev
+          - test
+          - stage
+          - prod
+      service:
+        description: 'Service to rollback'
+        required: true
+        type: choice
+        options:
+          - appservice-arrive
+          - appservice-auth
+          - microservice-brokerage
+          - microservice-consumer
+          - microservice-messaging
+          - microservice-documents
+      target-tag:
+        description: 'Target image tag to rollback to (e.g., v1.1.0, dev-abc123)'
+        required: true
+        type: string
+      reason:
+        description: 'Reason for rollback'
+        required: true
+        type: string
+
+# Prevent concurrent rollbacks to same environment
+concurrency:
+  group: rollback-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # VALIDATE
+  # ============================================================================
+  validate:
+    name: Validate Rollback Request
+    runs-on: arrive-apps-linux-large
+    outputs:
+      ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
+      eks_cluster: ${{ steps.set-vars.outputs.eks_cluster }}
+      execution_role: ${{ steps.set-vars.outputs.execution_role }}
+      namespace: ${{ steps.set-vars.outputs.namespace }}
+      deployment_name: ${{ steps.set-vars.outputs.deployment_name }}
+      ecr_repo: ${{ steps.set-vars.outputs.ecr_repo }}
+      api_url: ${{ steps.set-vars.outputs.api_url }}
+    steps:
+      - name: Set environment variables
+        id: set-vars
+        run: |
+          ENV="${{ inputs.environment }}"
+          SERVICE="${{ inputs.service }}"
+          
+          # Set ECR registry and EKS cluster based on environment
+          case $ENV in
+            dev)
+              echo "ecr_registry=690550551754.dkr.ecr.us-east-1.amazonaws.com" >> $GITHUB_OUTPUT
+              echo "eks_cluster=sscawse1dae-eks-1" >> $GITHUB_OUTPUT
+              echo "execution_role=arn:aws:iam::690550551754:role/TerraformExecutionRole-sandbox" >> $GITHUB_OUTPUT
+              echo "api_url=https://api-new.dev.arrivehome.net" >> $GITHUB_OUTPUT
+              ;;
+            test)
+              echo "ecr_registry=690550551754.dkr.ecr.us-east-1.amazonaws.com" >> $GITHUB_OUTPUT
+              echo "eks_cluster=sscawse1tae-eks-1" >> $GITHUB_OUTPUT
+              echo "execution_role=arn:aws:iam::690550551754:role/TerraformExecutionRole-test" >> $GITHUB_OUTPUT
+              echo "api_url=https://api.test.arrivehome.net" >> $GITHUB_OUTPUT
+              ;;
+            stage)
+              echo "ecr_registry=690550551754.dkr.ecr.us-east-1.amazonaws.com" >> $GITHUB_OUTPUT
+              echo "eks_cluster=sscawse1gae-eks-1" >> $GITHUB_OUTPUT
+              echo "execution_role=arn:aws:iam::690550551754:role/TerraformExecutionRole-stage" >> $GITHUB_OUTPUT
+              echo "api_url=https://api.stage.arrivehome.net" >> $GITHUB_OUTPUT
+              ;;
+            prod)
+              echo "ecr_registry=058264261641.dkr.ecr.us-east-1.amazonaws.com" >> $GITHUB_OUTPUT
+              echo "eks_cluster=pscawse1pae-eks-1" >> $GITHUB_OUTPUT
+              echo "execution_role=arn:aws:iam::058264261641:role/TerraformExecutionRole-prod" >> $GITHUB_OUTPUT
+              echo "api_url=https://api.arrivehome.net" >> $GITHUB_OUTPUT
+              ;;
+          esac
+          
+          # Set namespace and deployment name based on service
+          case $SERVICE in
+            appservice-arrive)
+              echo "namespace=arrive-apis" >> $GITHUB_OUTPUT
+              echo "deployment_name=arrive" >> $GITHUB_OUTPUT
+              echo "ecr_repo=appservice-arrive" >> $GITHUB_OUTPUT
+              ;;
+            appservice-auth)
+              echo "namespace=authservice" >> $GITHUB_OUTPUT
+              echo "deployment_name=auth" >> $GITHUB_OUTPUT
+              echo "ecr_repo=appservice-auth" >> $GITHUB_OUTPUT
+              ;;
+            microservice-brokerage)
+              echo "namespace=brokerage" >> $GITHUB_OUTPUT
+              echo "deployment_name=brokerage" >> $GITHUB_OUTPUT
+              echo "ecr_repo=microservice-brokerage" >> $GITHUB_OUTPUT
+              ;;
+            microservice-consumer)
+              echo "namespace=consumer" >> $GITHUB_OUTPUT
+              echo "deployment_name=consumer" >> $GITHUB_OUTPUT
+              echo "ecr_repo=microservice-consumer" >> $GITHUB_OUTPUT
+              ;;
+            microservice-messaging)
+              echo "namespace=messaging" >> $GITHUB_OUTPUT
+              echo "deployment_name=messaging" >> $GITHUB_OUTPUT
+              echo "ecr_repo=microservice-messaging" >> $GITHUB_OUTPUT
+              ;;
+            microservice-documents)
+              echo "namespace=documents" >> $GITHUB_OUTPUT
+              echo "deployment_name=documents" >> $GITHUB_OUTPUT
+              echo "ecr_repo=microservice-document" >> $GITHUB_OUTPUT
+              ;;
+          esac
+
+      - name: Log rollback request
+        run: |
+          echo "## 🔙 Rollback Request" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Parameter | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|-----------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | ${{ inputs.environment }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Service | ${{ inputs.service }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Target Tag | ${{ inputs.target-tag }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Reason | ${{ inputs.reason }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Initiated By | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Time | $(date -u +"%Y-%m-%d %H:%M:%S UTC") |" >> $GITHUB_STEP_SUMMARY
+
+  # ============================================================================
+  # ROLLBACK
+  # ============================================================================
+  rollback:
+    name: Rollback ${{ inputs.service }}
+    runs-on: arrive-apps-linux-large
+    needs: validate
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ needs.validate.outputs.execution_role }}
+          aws-region: us-east-1
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Verify image exists in ECR
+        id: verify-image
+        run: |
+          IMAGE="${{ needs.validate.outputs.ecr_registry }}/${{ needs.validate.outputs.ecr_repo }}:${{ inputs.target-tag }}"
+          echo "Verifying image exists: $IMAGE"
+          
+          # Check if image exists
+          if aws ecr describe-images \
+            --repository-name ${{ needs.validate.outputs.ecr_repo }} \
+            --image-ids imageTag=${{ inputs.target-tag }} \
+            --region us-east-1 2>/dev/null; then
+            echo "✅ Image found in ECR"
+            echo "image=$IMAGE" >> $GITHUB_OUTPUT
+          else
+            echo "::error::Image not found in ECR: $IMAGE"
+            echo "### ❌ Image Not Found" >> $GITHUB_STEP_SUMMARY
+            echo "The target image tag '${{ inputs.target-tag }}' does not exist in ECR." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig \
+            --name ${{ needs.validate.outputs.eks_cluster }} \
+            --region us-east-1
+
+      - name: Get current deployment info
+        id: current
+        run: |
+          echo "### Current Deployment" >> $GITHUB_STEP_SUMMARY
+          
+          CURRENT_IMAGE=$(kubectl get deployment ${{ needs.validate.outputs.deployment_name }} \
+            -n ${{ needs.validate.outputs.namespace }} \
+            -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null || echo "unknown")
+          
+          echo "Current image: $CURRENT_IMAGE"
+          echo "current_image=$CURRENT_IMAGE" >> $GITHUB_OUTPUT
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Current Image | $CURRENT_IMAGE |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Perform rollback
+        run: |
+          echo "🔙 Rolling back ${{ inputs.service }} to ${{ inputs.target-tag }}..."
+          
+          kubectl set image deployment/${{ needs.validate.outputs.deployment_name }} \
+            ${{ needs.validate.outputs.deployment_name }}=${{ steps.verify-image.outputs.image }} \
+            -n ${{ needs.validate.outputs.namespace }}
+          
+          echo "⏳ Waiting for rollout to complete..."
+          kubectl rollout status deployment/${{ needs.validate.outputs.deployment_name }} \
+            -n ${{ needs.validate.outputs.namespace }} \
+            --timeout=600s
+          
+          echo "### ✅ Rollback Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| New Image | ${{ steps.verify-image.outputs.image }} |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Verify pods are running
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Pod Status" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          kubectl get pods -n ${{ needs.validate.outputs.namespace }} \
+            -l app=${{ needs.validate.outputs.deployment_name }} \
+            -o wide >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+  # ============================================================================
+  # SMOKE TEST
+  # ============================================================================
+  smoke-test:
+    name: Smoke Test
+    runs-on: arrive-apps-linux-large
+    needs: [validate, rollback]
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run smoke test
+        uses: ./.github/actions/smoke-test
+        with:
+          api-url: ${{ needs.validate.outputs.api_url }}
+          environment: ${{ inputs.environment }}
+          stabilization-wait: '15'
+
+  # ============================================================================
+  # SUMMARY
+  # ============================================================================
+  summary:
+    name: Rollback Summary
+    runs-on: arrive-apps-linux-large
+    needs: [validate, rollback, smoke-test]
+    if: always()
+    steps:
+      - name: Generate summary
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "## Final Status" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Step | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Validation | ${{ needs.validate.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rollback | ${{ needs.rollback.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Smoke Test | ${{ needs.smoke-test.result }} |" >> $GITHUB_STEP_SUMMARY
+          
+          if [[ "${{ needs.rollback.result }}" == "success" ]] && [[ "${{ needs.smoke-test.result }}" == "success" ]]; then
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### ✅ Rollback Successful" >> $GITHUB_STEP_SUMMARY
+            echo "${{ inputs.service }} has been rolled back to **${{ inputs.target-tag }}** in **${{ inputs.environment }}**" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### ⚠️ Rollback May Have Issues" >> $GITHUB_STEP_SUMMARY
+            echo "Please verify the service status manually" >> $GITHUB_STEP_SUMMARY
+          fi

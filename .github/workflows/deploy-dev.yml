@@ -282,7 +282,6 @@ jobs:
       contents: read
     environment:
       name: dev
-      url: https://api-new.dev.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 
@@ -595,6 +594,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -737,6 +738,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -881,6 +884,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -1029,6 +1034,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: dev
     steps:
       - uses: actions/checkout@v4
 
@@ -1121,6 +1128,32 @@ jobs:
           kubectl get pods -n documents
 
   # ============================================================================
+  # SMOKE TESTS
+  # Validates that the API is healthy after deployment
+  # ============================================================================
+  smoke-test:
+    name: Smoke Test
+    runs-on: arrive-apps-linux-large
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+    if: |
+      always() && 
+      (needs.deploy-appservice-arrive.result == 'success' || needs.deploy-appservice-arrive.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run smoke test
+        uses: ./.github/actions/smoke-test
+        with:
+          api-url: https://api-new.dev.arrivehome.net
+          environment: dev
+
+  # ============================================================================
   # SUMMARY
   # ============================================================================
   summary:
@@ -1129,7 +1162,7 @@ jobs:
     if: always()
     environment:
       name: dev
-      url: https://api-new.dev.arrivehome.net
+      url: https://api-new.dev.arrivehome.net/health
     needs:
       - deploy-appservice-arrive
       - deploy-appservice-auth
@@ -1137,6 +1170,7 @@ jobs:
       - deploy-microservice-consumer
       - deploy-microservice-messaging
       - deploy-microservice-documents
+      - smoke-test
     steps:
       - name: Summary
         run: |
@@ -1155,3 +1189,5 @@ jobs:
           echo "| microservice-consumer | consumer | arrivedb.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-messaging | messaging | None (SendGrid/Twilio) | ${{ needs.deploy-microservice-messaging.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-documents | documents | arrivedb.documents | ${{ needs.deploy-microservice-documents.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Smoke Test | ${{ needs.smoke-test.result }} |" >> $GITHUB_STEP_SUMMARY

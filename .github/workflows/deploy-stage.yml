@@ -1,14 +1,22 @@
 name: "CI/CD: Deploy to Stage"
 
-run-name: "APIs → stage${{ github.event.inputs.ref && format(' @ {0}', github.event.inputs.ref) || '' }}"
+run-name: "APIs → stage${{ github.event_name == 'push' && format(' @ {0}', github.ref_name) || (github.event.inputs.ref && format(' @ {0}', github.event.inputs.ref) || '') }}"
 
 # =============================================================================
-# Stage Deployment Workflow (Manual Only)
+# Stage Deployment Workflow
 # =============================================================================
-# Allows deployment of specific commits/branches/tags to stage environment
-# for pre-production testing before promoting to prod.
+# Triggers:
+#   1. Tag push (v*-rc*) - Release candidate tags trigger Stage deployment
+#   2. Manual workflow_dispatch - Deploy specific ref for testing
+#
+# Approval:
+#   Requires approval from required reviewers configured in GitHub Environment
+#   settings for 'stage' environment before deployment proceeds.
 # =============================================================================
 on:
+  push:
+    tags:
+      - 'v*-rc*'  # Release candidate tags (e.g., v1.2.0-rc1)
   workflow_dispatch:
     inputs:
       ref:
@@ -67,15 +75,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.ref || 'develop' }}
+          ref: ${{ github.event_name == 'push' && github.ref_name || (github.event.inputs.ref || 'develop') }}
           fetch-depth: 0
 
       - name: Set variables
         id: set-vars
+        env:
+          # For tag push: use the tag name; for manual: use input or default to develop
+          DEPLOY_REF: ${{ github.event_name == 'push' && github.ref_name || (github.event.inputs.ref || 'develop') }}
         run: |
           echo "ecr_registry=${{ env.ECR_REGISTRY }}" >> $GITHUB_OUTPUT
-          echo "deploy_ref=${{ github.event.inputs.ref || 'develop' }}" >> $GITHUB_OUTPUT
-          echo "## Deploy Reference: ${{ github.event.inputs.ref || 'develop' }}" >> $GITHUB_STEP_SUMMARY
+          echo "deploy_ref=$DEPLOY_REF" >> $GITHUB_OUTPUT
+          echo "## Deploy Reference: $DEPLOY_REF" >> $GITHUB_STEP_SUMMARY
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            echo "## 🏷️ Tag-based deployment: $DEPLOY_REF" >> $GITHUB_STEP_SUMMARY
+            echo "Triggered by tag push. Waiting for environment approval..." >> $GITHUB_STEP_SUMMARY
+          fi
 
       - name: Check for changes
         id: changes
@@ -155,7 +170,19 @@ jobs:
         id: final
         run: |
           SERVICE="${{ github.event.inputs.service }}"
-          if [[ "$SERVICE" == "all" ]]; then
+          EVENT="${{ github.event_name }}"
+          
+          # For tag pushes (RC releases), deploy all services
+          if [[ "$EVENT" == "push" ]]; then
+            echo "🏷️ Tag-based release: deploying all services"
+            echo "appservice-arrive=true" >> $GITHUB_OUTPUT
+            echo "appservice-auth=true" >> $GITHUB_OUTPUT
+            echo "microservice-brokerage=true" >> $GITHUB_OUTPUT
+            echo "microservice-consumer=true" >> $GITHUB_OUTPUT
+            echo "microservice-messaging=true" >> $GITHUB_OUTPUT
+            echo "microservice-documents=true" >> $GITHUB_OUTPUT
+            echo "any-changed=true" >> $GITHUB_OUTPUT
+          elif [[ "$SERVICE" == "all" ]]; then
             echo "appservice-arrive=true" >> $GITHUB_OUTPUT
             echo "appservice-auth=true" >> $GITHUB_OUTPUT
             echo "microservice-brokerage=true" >> $GITHUB_OUTPUT
@@ -338,7 +365,6 @@ jobs:
       contents: read
     environment:
       name: stage
-      url: https://api.stage.arrivehome.net
     steps:
       - uses: actions/checkout@v4
         with:
@@ -646,6 +672,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: stage
     steps:
       - uses: actions/checkout@v4
         with:
@@ -789,6 +817,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: stage
     steps:
       - uses: actions/checkout@v4
         with:
@@ -934,6 +964,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: stage
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1083,6 +1115,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: stage
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1173,11 +1207,40 @@ jobs:
           kubectl rollout status deployment/documents -n documents --timeout=600s
 
   # ============================================================================
+  # SMOKE TESTS
+  # Validates that the API is healthy after deployment
+  # ============================================================================
+  smoke-test:
+    name: Smoke Test
+    runs-on: arrive-apps-linux-large
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+    if: |
+      always() && 
+      (needs.deploy-appservice-arrive.result == 'success' || needs.deploy-appservice-arrive.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run smoke test
+        uses: ./.github/actions/smoke-test
+        with:
+          api-url: https://api.stage.arrivehome.net
+          environment: stage
+
+  # ============================================================================
   # SUMMARY
   # ============================================================================
   summary:
     name: Deployment Summary
     runs-on: arrive-apps-linux-large
+    environment:
+      name: stage
+      url: https://api.stage.arrivehome.net/health
     if: always()
     needs:
       - deploy-appservice-arrive
@@ -1186,6 +1249,7 @@ jobs:
       - deploy-microservice-consumer
       - deploy-microservice-messaging
       - deploy-microservice-documents
+      - smoke-test
     steps:
       - name: Summary
         run: |
@@ -1199,4 +1263,6 @@ jobs:
           echo "| microservice-consumer | consumer | arrivedb.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-messaging | messaging | None (SendGrid/Twilio) | ${{ needs.deploy-microservice-messaging.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-documents | documents | arrivedb.documents | ${{ needs.deploy-microservice-documents.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Smoke Test | ${{ needs.smoke-test.result }} |" >> $GITHUB_STEP_SUMMARY
 

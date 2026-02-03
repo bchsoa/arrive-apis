@@ -1,8 +1,13 @@
 name: "CI/CD: Deploy to Test"
 
-# Triggered on push to develop branch (same as sandbox/dev)
+# =============================================================================
+# Triggered automatically after successful Dev deployment
+# Also supports manual workflow_dispatch for emergency/targeted deploys
+# =============================================================================
 on:
-  push:
+  workflow_run:
+    workflows: ["CI/CD: Deploy to Dev"]
+    types: [completed]
     branches: [develop]
   workflow_dispatch:
     inputs:
@@ -12,6 +17,7 @@ on:
         type: choice
         options:
           - all
+          - auto
           - appservice-arrive
           - appservice-auth
           - microservice-brokerage
@@ -33,14 +39,42 @@ concurrency:
 
 jobs:
   # ============================================================================
+  # GATE: Only proceed if Dev deployment succeeded (for workflow_run trigger)
+  # ============================================================================
+  check-dev-status:
+    name: Check Dev Status
+    runs-on: arrive-apps-linux-large
+    if: |
+      github.event_name == 'workflow_dispatch' || 
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    outputs:
+      should-deploy: ${{ steps.check.outputs.should-deploy }}
+    steps:
+      - name: Check if should deploy
+        id: check
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "Manual trigger - proceeding with deployment"
+            echo "should-deploy=true" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.event.workflow_run.conclusion }}" == "success" ]]; then
+            echo "Dev deployment succeeded - proceeding with Test deployment"
+            echo "should-deploy=true" >> $GITHUB_OUTPUT
+          else
+            echo "Dev deployment did not succeed - skipping Test deployment"
+            echo "should-deploy=false" >> $GITHUB_OUTPUT
+          fi
+
+  # ============================================================================
   # DETECT CHANGES
   # Compares pushed commits against their parent to detect which services changed.
-  # For push triggers, dorny/paths-filter automatically uses git diff on the push.
+  # For workflow_run triggers, deploys all services that were deployed to Dev.
   # If workflow file changes, all services are rebuilt to ensure consistency.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
     runs-on: arrive-apps-linux-large
+    needs: check-dev-status
+    if: needs.check-dev-status.outputs.should-deploy == 'true'
     outputs:
       appservice-arrive: ${{ steps.changes.outputs.appservice-arrive }}
       appservice-auth: ${{ steps.changes.outputs.appservice-auth }}
@@ -283,7 +317,6 @@ jobs:
       contents: read
     environment:
       name: test
-      url: https://api.test.arrivehome.net
     steps:
       - uses: actions/checkout@v4
 
@@ -586,6 +619,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: test
     steps:
       - uses: actions/checkout@v4
 
@@ -728,6 +763,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: test
     steps:
       - uses: actions/checkout@v4
 
@@ -872,6 +909,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: test
     steps:
       - uses: actions/checkout@v4
 
@@ -1020,6 +1059,8 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    environment:
+      name: test
     steps:
       - uses: actions/checkout@v4
 
@@ -1109,11 +1150,40 @@ jobs:
           kubectl rollout status deployment/documents -n documents --timeout=600s
 
   # ============================================================================
+  # SMOKE TESTS
+  # Validates that the API is healthy after deployment
+  # ============================================================================
+  smoke-test:
+    name: Smoke Test
+    runs-on: arrive-apps-linux-large
+    needs:
+      - deploy-appservice-arrive
+      - deploy-appservice-auth
+      - deploy-microservice-brokerage
+      - deploy-microservice-consumer
+      - deploy-microservice-messaging
+      - deploy-microservice-documents
+    if: |
+      always() && 
+      (needs.deploy-appservice-arrive.result == 'success' || needs.deploy-appservice-arrive.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Run smoke test
+        uses: ./.github/actions/smoke-test
+        with:
+          api-url: https://api.test.arrivehome.net
+          environment: test
+
+  # ============================================================================
   # SUMMARY
   # ============================================================================
   summary:
     name: Deployment Summary
     runs-on: arrive-apps-linux-large
+    environment:
+      name: test
+      url: https://api.test.arrivehome.net/health
     if: always()
     needs:
       - deploy-appservice-arrive
@@ -1122,6 +1192,7 @@ jobs:
       - deploy-microservice-consumer
       - deploy-microservice-messaging
       - deploy-microservice-documents
+      - smoke-test
     steps:
       - name: Summary
         run: |
@@ -1135,3 +1206,5 @@ jobs:
           echo "| microservice-consumer | consumer | arrivedb.consumer | ${{ needs.deploy-microservice-consumer.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-messaging | messaging | None (SendGrid/Twilio) | ${{ needs.deploy-microservice-messaging.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| microservice-documents | documents | arrivedb.documents | ${{ needs.deploy-microservice-documents.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Smoke Test | ${{ needs.smoke-test.result }} |" >> $GITHUB_STEP_SUMMARY
