@@ -1504,13 +1504,9 @@ export class AgreementService {
       );
     }
 
-    const { consent } =
-      await withMicroserviceErrorHandling<GetCommunicationConsentResponse>(
-        () => this.consentClient.findByUserId(buyerParty.userId),
-        `Consent for ${buyerParty.id} not found`, // Also: should this be coBuyerParty instead of buyerParty?
-        this.logger,
-        AgreementService.name,
-      );
+    // no need to throw an error here. It's okay if the consent doesn't exist
+    const consentResponse: GetCommunicationConsentResponse =
+      await this.consentClient.findByUserId(buyerParty.userId);
 
     // Fetch documents associated with the brokerage transaction documents
     const documentIds = transaction.brokerageTransactionDocuments.map(
@@ -1567,7 +1563,7 @@ export class AgreementService {
       coBuyersWithSignedAt,
       documentsResponse.documents,
       buyerSignedAt,
-      consent.tcpaConsentGiven,
+      consentResponse?.consent.tcpaConsentGiven ?? false,
     );
   }
 
