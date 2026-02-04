@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
@@ -6,9 +7,12 @@ import {
   CreateAgentResponse,
   GetAgentResponse,
 } from '@hsoa/hsoa-api-brokerage';
+import { convertAgentEntityToModel } from './converters/agent.converter';
 import { AgentEntity } from './entities/agent.entity';
 import { AgentLicenseEntity } from './entities/agent-license.entity';
 import { AgentPreferencesEntity } from './entities/agent-preferences.entity';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class AgentsService {
@@ -19,12 +23,20 @@ export class AgentsService {
     private readonly agentLicenseRepository: Repository<AgentLicenseEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly logger: LoggerService,
+    private readonly userClient: UserClient,
   ) {}
 
   async create(request: CreateAgentRequest): Promise<CreateAgentResponse> {
     const existing = await this.agentRepository.findOne({
       where: { userId: request.userId },
-      relations: ['company', 'preferences'],
+      relations: [
+        'company',
+        'company.companyLicenses',
+        'preferences',
+        'offices',
+        'license',
+      ],
     });
 
     if (existing) {
@@ -49,23 +61,11 @@ export class AgentsService {
 
         await entityManager.save(license);
 
-        const preferences = await this.upsertPreferences(
-          entityManager,
-          existing,
-          request,
-        );
-        const resolvedPreferences = preferences ?? existing.preferences ?? null;
+        await this.upsertPreferences(entityManager, existing, request);
 
-        const response = new CreateAgentResponse();
-        response.id = existing.id;
-        response.userId = existing.userId;
-        response.commissionPercentage =
-          resolvedPreferences?.commissionPercentage;
-        response.communicationPreference =
-          resolvedPreferences?.communicationPreference;
-        response.flatFeeCommission = resolvedPreferences?.flatFeeCommission;
-
-        return response;
+        return {
+          id: existing.id,
+        };
       });
     }
 
@@ -84,50 +84,45 @@ export class AgentsService {
 
       await entityManager.save(license);
 
-      const preferences = await this.upsertPreferences(
-        entityManager,
-        agent,
-        request,
-      );
+      await this.upsertPreferences(entityManager, agent, request);
 
-      const response = new CreateAgentResponse();
-      response.id = agent.id;
-      response.userId = agent.userId;
-      // response.companyId = company.id;
-      response.commissionPercentage = preferences?.commissionPercentage;
-      response.communicationPreference = preferences?.communicationPreference;
-      response.flatFeeCommission = preferences?.flatFeeCommission;
-
-      return response;
+      return {
+        id: agent.id,
+      };
     });
   }
 
-  async findByUserId(userId: string): Promise<GetAgentResponse | null> {
+  async findByUserId(userId: string): Promise<GetAgentResponse> {
     const agent = await this.agentRepository.findOne({
       where: { userId },
-      relations: ['company', 'preferences'],
+      relations: [
+        'company',
+        'company.companyLicenses',
+        'preferences',
+        'offices',
+        'license',
+      ],
     });
 
     if (!agent) {
-      return null;
+      this.logger.error(
+        `[findByUserId] - Agent with user ID ${userId} not found.`,
+        AgentsService.name,
+      );
+      throw new NotFoundException(`Agent with user ID ${userId} not found`);
     }
 
-    const license = await this.agentLicenseRepository.findOne({
-      where: { agent: { id: agent.id } },
-    });
+    const getUserResponse =
+      await withMicroserviceErrorHandling<GetUserResponse>(
+        () => this.userClient.findOne(agent.userId),
+        `[findByUserId] - User with ID ${agent.userId} not found while trying to fetch the agent`,
+        this.logger,
+        AgentsService.name,
+      );
 
-    const response = new GetAgentResponse();
-    response.id = agent.id;
-    response.userId = agent.userId;
-    response.companyId = agent.company?.id;
-    response.commissionPercentage = agent.preferences?.commissionPercentage;
-    response.licenseNumber = license?.licenseNumber || '';
-    response.licenseState = license?.licenseState || '';
-    response.communicationPreference =
-      agent.preferences?.communicationPreference;
-    response.flatFeeCommission = agent.preferences?.flatFeeCommission;
-
-    return response;
+    return {
+      agent: convertAgentEntityToModel(agent, getUserResponse.user),
+    };
   }
 
   private async upsertPreferences(

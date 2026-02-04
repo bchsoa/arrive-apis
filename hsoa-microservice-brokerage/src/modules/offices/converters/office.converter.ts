@@ -1,7 +1,7 @@
 import { OfficeEntity } from '../entities/office.entity';
 import { Company } from '@hsoa/hsoa-api-brokerage';
 import { Office } from '@hsoa/hsoa-api-brokerage';
-import { convertCompanyEntity } from '../../companies/converters/company.converter';
+import { convertCompanyEntityToModel } from '../../companies/converters/company.converter';
 
 export function convertOfficeEntityToModel(input: OfficeEntity): Office {
   const { company: entityParentCompany, ...rest } = input;
@@ -9,7 +9,7 @@ export function convertOfficeEntityToModel(input: OfficeEntity): Office {
   let parentCompany: Company | undefined = undefined;
 
   if (entityParentCompany) {
-    parentCompany = convertCompanyEntity(entityParentCompany);
+    parentCompany = convertCompanyEntityToModel(entityParentCompany);
   }
 
   return { company: parentCompany, ...rest };

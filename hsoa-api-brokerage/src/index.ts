@@ -2,6 +2,7 @@ export * from './brokerage-api.module';
 
 // Company
 export * from './api/companies/company.model';
+export * from './api/companies/company-license.model';
 export * from './api/companies/input/create.company.request';
 export * from './api/companies/output/create.company.response';
 export * from './api/companies/output/get.companies.response';
@@ -18,10 +19,12 @@ export * from './http/office.client';
 
 // Agents
 export * from './api/agents/agent-communication-preference.enum';
+export * from './api/agents/agent.model';
 export * from './api/agents/input/create.agent.request';
 export * from './api/agents/output/create.agent.response';
 export * from './api/agents/output/get.agent.response';
 export * from './api/agents/agent.operations';
+export * from './api/agents/agent-license.model';
 export * from './http/agent.client';
 
 // Transactions

@@ -40,17 +40,15 @@ export class AgentClient extends AgentOperations {
     return result;
   }
 
-  async findByUserId(userId: string): Promise<GetAgentResponse | null> {
-    try {
-      const response = await firstValueFrom(
-        this.http.get<GetAgentResponse>(
-          `${this.serviceUrl}/api/v1/brokerages/agents/user/${userId}`,
-        ),
-      );
-      return response.data;
-    } catch {
-      return null;
-    }
+  async findByUserId(userId: string): Promise<GetAgentResponse> {
+    return this.getData(
+      `${this.serviceUrl}/api/v1/brokerages/agents/user/${userId}`,
+    );
+  }
+
+  private async getData<T>(url: string): Promise<T> {
+    const response = await firstValueFrom(this.http.get<T>(url));
+    return response.data;
   }
 
   private extractIdFromLocation(location: string): string {

@@ -9,8 +9,8 @@ import {
 } from '@hsoa/hsoa-api-brokerage';
 import { CompanyEntity } from './entities/company.entity';
 import {
-  convertCompanyEntity,
-  convertCompanyEntities,
+  convertCompanyEntityToModel,
+  convertCompanyEntitiesToModels,
 } from './converters/company.converter';
 
 @Injectable()
@@ -21,9 +21,18 @@ export class CompaniesService {
   ) {}
 
   async findAll(): Promise<GetCompaniesResponse> {
-    const companies: CompanyEntity[] = await this.companyRepository.find();
+    const companies: CompanyEntity[] = await this.companyRepository
+      .createQueryBuilder('company')
+      .leftJoinAndSelect(
+        'company.companyLicenses',
+        'license',
+        'license.active = :active',
+        { active: true },
+      )
+      .getMany();
+
     const response = new GetCompaniesResponse();
-    response.companies = convertCompanyEntities(companies);
+    response.companies = convertCompanyEntitiesToModels(companies);
     return response;
   }
 
@@ -57,17 +66,24 @@ export class CompaniesService {
   }
 
   async findOne(id: string): Promise<GetCompanyResponse> {
-    const company = await this.companyRepository.findOne({
-      where: { id },
-      relations: ['parent'],
-    });
+    const company = await this.companyRepository
+      .createQueryBuilder('company')
+      .leftJoinAndSelect('company.parent', 'parent')
+      .leftJoinAndSelect(
+        'company.companyLicenses',
+        'license',
+        'license.active = :active',
+        { active: true },
+      )
+      .where('company.id = :id', { id })
+      .getOne();
 
     if (!company) {
       throw new NotFoundException(`Company with ID ${id} not found`);
     }
 
     const response = new GetCompanyResponse();
-    response.company = convertCompanyEntity(company);
+    response.company = convertCompanyEntityToModel(company);
     return response;
   }
 

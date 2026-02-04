@@ -100,14 +100,23 @@ describe('ProfileService', () => {
       } as User;
 
       const mockAgent: GetAgentResponse = {
-        id: 'agent-id-123',
-        userId: INTERNAL_USER_ID, // Agent was created with INTERNAL user ID (correct)
-        companyId: 'company-123',
-        licenseNumber: 'LIC-12345',
-        licenseState: 'KS',
-        commissionPercentage: 3.0,
-        communicationPreference: AgentCommunicationPreference.BUYER,
-        flatFeeCommission: 250,
+        agent: {
+          id: 'agent-id-123',
+          userId: INTERNAL_USER_ID, // Agent was created with INTERNAL user ID (correct)
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'agent@example.com',
+          phone: '+15035551234',
+          notes: '',
+          company: { id: 'company-123' } as any,
+          license: {
+            licenseNumber: 'LIC-12345',
+            licenseState: 'KS',
+          } as any,
+          commissionPercentage: 3.0,
+          communicationPreference: AgentCommunicationPreference.BUYER,
+          flatFeeCommission: 250,
+        } as any,
       };
 
       // findBySub correctly finds the user

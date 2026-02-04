@@ -6,5 +6,5 @@ export abstract class AgentOperations {
   abstract createOrUpdate(
     request: CreateAgentRequest,
   ): Promise<CreateAgentResponse>;
-  abstract findByUserId(userId: string): Promise<GetAgentResponse | null>;
+  abstract findByUserId(userId: string): Promise<GetAgentResponse>;
 }

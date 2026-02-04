@@ -14,6 +14,7 @@ import { BrokerageTransactionEntity } from '../../transactions/entities/transact
 import { CompanyEntity } from '../../companies/entities/company.entity';
 import { OfficeEntity } from '../../offices/entities/office.entity';
 import { AgentPreferencesEntity } from './agent-preferences.entity';
+import { AgentLicenseEntity } from './agent-license.entity';
 
 @Entity('agents')
 export class AgentEntity extends BaseEntity {
@@ -47,6 +48,9 @@ export class AgentEntity extends BaseEntity {
 
   @OneToOne(() => AgentPreferencesEntity, (preferences) => preferences.agent)
   preferences?: AgentPreferencesEntity;
+
+  @OneToOne(() => AgentLicenseEntity, (license) => license.agent)
+  license?: AgentLicenseEntity;
 
   @ManyToMany(() => OfficeEntity, (office) => office.agents)
   @JoinTable({

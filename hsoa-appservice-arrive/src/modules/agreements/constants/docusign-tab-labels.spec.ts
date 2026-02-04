@@ -50,7 +50,7 @@ describe('DocuSign Field Labels', () => {
 
     it('should have the expected broker labels', () => {
       expect(AgentFieldLabels.brokerageName).toBe('brokerageName');
-      expect(AgentFieldLabels.brokerLicense).toBe('brokerLicense');
+      expect(AgentFieldLabels.brokerageLicense).toBe('brokerageLicense');
     });
 
     it('should have exactly 14 agent field labels', () => {

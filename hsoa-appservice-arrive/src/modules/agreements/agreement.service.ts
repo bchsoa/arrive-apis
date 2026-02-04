@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+// import { Agent } from './models/agent.model';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { UpdateAgreementRequest } from './models/input/update-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -40,8 +41,10 @@ import {
   hash,
 } from '@hsoa/hsoa-library-commons';
 import {
+  AgentClient,
   BrokerageTransaction,
   BrokerageTransactionClient,
+  Agent,
   CreatePartyRequest,
   GetBrokerageTransactionResponse,
   GetBrokerageTransactionsResponse,
@@ -105,6 +108,7 @@ export class AgreementService {
     private readonly documentSignerClient: DocumentSignerClient,
     private readonly logger: LoggerService,
     private readonly phmLambdaClient: PhmLambdaClient,
+    private readonly agentClient: AgentClient,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
@@ -1171,7 +1175,14 @@ export class AgreementService {
         AgreementService.name,
       );
 
-      const agentTabs = this.buildAgentTabs(user, request);
+      const res = await withMicroserviceErrorHandling(
+        () => this.agentClient.findByUserId(user.id),
+        `Agent with user ID ${user.id} not found`,
+        this.logger,
+        AgreementService.name,
+      );
+
+      const agentTabs = this.buildAgentTabs(user, res.agent, request);
       const buyerTabs = this.buildBuyerTabs(request.buyer);
       const coBuyers = request.buyer.coBuyers || [];
 
@@ -1594,16 +1605,14 @@ export class AgreementService {
    */
   private buildAgentTabs(
     user: User,
+    agent: Agent,
     request: AgreementRequestData,
   ): SignerTabs {
     const textTabs = buildTextTabs([
-      // === Brokerage/Company Field ===
-      // Note: Using textTab instead of companyTab because companyTab values don't override template values
-      // TODO: Missing
       {
         label: AgentFieldLabels.brokerageName,
-        value: null,
-      }, // brokerageName
+        value: agent.company?.name,
+      },
       {
         label: AgentFieldLabels.agreementCreatedDate,
         value: this.formatDate(new Date()),
@@ -1631,27 +1640,23 @@ export class AgreementService {
         value: request.commissionOtherAmount?.toString(),
         fallback: '0',
       },
-
-      // === Broker Info ===
-      // TODO: Missing
       {
-        label: AgentFieldLabels.brokerLicense,
-        value: null,
+        label: AgentFieldLabels.brokerageLicense,
+        value: agent.company?.activeLicense?.licenseNumber,
       }, // brokerageLicense
 
       // === Agent Info ===
-      // TODO: Missing
       {
         label: AgentFieldLabels.agentLicense,
-        value: null,
+        value: agent.license?.licenseNumber,
       }, // user.agentLicense
       {
         label: AgentFieldLabels.agentStreetAddressLine,
-        value: user.profile?.streetAddress,
+        value: `${agent.offices?.[0].address1} ${agent.offices?.[0].address2}`,
       },
       {
         label: AgentFieldLabels.agentCityStateZipLine,
-        value: user.profile?.cityStateZip,
+        value: `${agent.offices?.[0].city} ${agent.offices?.[0].state} ${agent.offices?.[0].postalCode}`,
       },
       {
         label: AgentFieldLabels.agentEmail,

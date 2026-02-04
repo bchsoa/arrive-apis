@@ -46,6 +46,7 @@ describe('AgreementService Integration Tests', () => {
   let agreementService: AgreementService;
   let mockTransactionClient: jest.Mocked<BrokerageTransactionClient>;
   let mockPartyClient: jest.Mocked<PartyClient>;
+  let mockAgentClient: jest.Mocked<AgentClient>;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockEmailClient: jest.Mocked<EmailClient>;
   let mockSmsClient: jest.Mocked<SmsClient>;
@@ -88,6 +89,11 @@ describe('AgreementService Integration Tests', () => {
       findByTransactionId: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
+    } as any;
+
+    mockAgentClient = {
+      findByUserId: jest.fn(),
+      createOrUpdate: jest.fn(),
     } as any;
 
     mockUserClient = {
@@ -207,9 +213,7 @@ describe('AgreementService Integration Tests', () => {
         },
         {
           provide: AgentClient,
-          useValue: {
-            findByUserId: jest.fn(),
-          },
+          useValue: mockAgentClient,
         },
         {
           provide: UserClient,
@@ -304,6 +308,42 @@ describe('AgreementService Integration Tests', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+
+    // Set up a default agent mock response for all tests
+    // Tests can override this by calling mockAgentClient.findByUserId.mockResolvedValue() again
+    mockAgentClient.findByUserId.mockResolvedValue({
+      agent: {
+        id: 'default-agent-id',
+        userId: 'default-user-id',
+        firstName: 'Test',
+        lastName: 'Agent',
+        email: 'agent@test.com',
+        phone: '+15555555555',
+        notes: '',
+        company: {
+          id: 'default-company-id',
+          name: 'Test Company',
+          activeLicense: {
+            licenseNumber: 'TEST-LICENSE-123',
+          },
+        },
+        offices: [
+          {
+            id: 'default-office-id',
+            name: 'Test Office',
+            address1: '123 Test St',
+            address2: 'Suite 100',
+            city: 'Test City',
+            state: 'TS',
+            postalCode: '12345',
+          },
+        ],
+        license: {
+          licenseNumber: 'AGENT-LICENSE-123',
+          licenseState: 'TS',
+        },
+      },
+    } as any);
   });
 
   // ============================================================================

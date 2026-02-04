@@ -1,5 +1,6 @@
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '@hsoa/hsoa-library-commons';
+import { CompanyLicenseEntity } from './company-license.entity';
 
 @Entity('companies')
 export class CompanyEntity extends BaseEntity {
@@ -25,6 +26,18 @@ export class CompanyEntity extends BaseEntity {
     (company: CompanyEntity): CompanyEntity | undefined => company.parent,
   )
   children?: CompanyEntity[];
+
+  @OneToMany(
+    () => CompanyLicenseEntity,
+    (license: CompanyLicenseEntity) => license.company,
+  )
+  companyLicenses: CompanyLicenseEntity[];
+
+  @Column({ type: 'integer', nullable: true })
+  relianceCompanyId?: number;
+
+  @Column({ type: 'uuid', nullable: true })
+  rosterCompanyId?: string;
 
   @Column({ nullable: true })
   address1?: string;

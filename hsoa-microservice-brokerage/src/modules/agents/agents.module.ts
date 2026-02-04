@@ -1,4 +1,6 @@
+import { UserClient } from '@hsoa/hsoa-api-auth';
 import { Module } from '@nestjs/common';
+import { HttpModule } from '@nestjs/axios';
 import { AgentsService } from './agents.service';
 import { AgentsController } from './agents.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,6 +11,7 @@ import { CompanyEntity } from '../companies/entities/company.entity';
 
 @Module({
   imports: [
+    HttpModule,
     TypeOrmModule.forFeature([
       AgentEntity,
       AgentLicenseEntity,
@@ -17,6 +20,6 @@ import { CompanyEntity } from '../companies/entities/company.entity';
     ]),
   ],
   controllers: [AgentsController],
-  providers: [AgentsService],
+  providers: [AgentsService, UserClient],
 })
 export class AgentsModule {}

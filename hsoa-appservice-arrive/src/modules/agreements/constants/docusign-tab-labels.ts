@@ -40,13 +40,13 @@ export const AgentFieldLabels = {
   agentFullName: 'agentFullName',
   agentEmail: 'agentEmail',
   agentPhone: 'agentPhone',
-  agentLicense: 'agentLicense', // TODO: missing - Justin needs to get us this data (also means we need agents)
+  agentLicense: 'agentLicense',
   agentStreetAddressLine: 'agentStreetAddressLine',
   agentCityStateZipLine: 'agentCityStateZipLine',
 
   // Broker info
-  brokerageName: 'brokerageName', // Company tab TODO - coming from Justin (maybe)?
-  brokerLicense: 'brokerLicense', // TODO: missing - coming from justin (part of company)
+  brokerageName: 'brokerageName',
+  brokerageLicense: 'brokerageLicense',
 } as const;
 
 /**

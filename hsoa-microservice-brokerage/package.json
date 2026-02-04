@@ -39,6 +39,7 @@
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:api",
     "@nestjs/typeorm": "catalog:microservice",
+    "@nestjs/axios": "catalog:api",
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
     "dotenv": "catalog:microservice",

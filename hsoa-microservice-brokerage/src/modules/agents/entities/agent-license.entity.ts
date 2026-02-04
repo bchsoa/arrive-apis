@@ -16,4 +16,10 @@ export class AgentLicenseEntity extends BaseEntity {
 
   @Column()
   licenseState: string;
+
+  @Column({ length: 50, nullable: true })
+  licenseName?: string;
+
+  @Column({ type: 'text', nullable: true })
+  licenseDescription?: string;
 }

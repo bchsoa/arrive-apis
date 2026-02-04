@@ -9,15 +9,31 @@ import {
   AgentCommunicationPreference,
   CreateAgentRequest,
 } from '@hsoa/hsoa-api-brokerage';
+import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { UserClient } from '@hsoa/hsoa-api-auth';
 
 describe('AgentsService', () => {
   let service: AgentsService;
   let agentRepository: jest.Mocked<Repository<AgentEntity>>;
-  let agentLicenseRepository: jest.Mocked<Repository<AgentLicenseEntity>>;
   let dataSource: { transaction: jest.Mock };
+  let mockLoggerService: jest.Mocked<LoggerService>;
+  let mockUserClient: jest.Mocked<UserClient>;
 
   beforeEach(async () => {
     dataSource = { transaction: jest.fn() };
+
+    mockLoggerService = {
+      log: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+      debug: jest.fn(),
+    } as any;
+
+    mockUserClient = {
+      findOne: jest.fn(),
+      findBySub: jest.fn(),
+      update: jest.fn(),
+    } as any;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -37,6 +53,14 @@ describe('AgentsService', () => {
         {
           provide: DataSource,
           useValue: dataSource,
+        },
+        {
+          provide: LoggerService,
+          useValue: mockLoggerService,
+        },
+        {
+          provide: UserClient,
+          useValue: mockUserClient,
         },
       ],
     }).compile();
@@ -93,14 +117,11 @@ describe('AgentsService', () => {
         AgentPreferencesEntity,
         expect.anything(),
       );
-      expect(result.commissionPercentage).toBe(2.5);
-      expect(result.communicationPreference).toBe(
-        AgentCommunicationPreference.BUYER,
-      );
-      expect(result.flatFeeCommission).toBe(150);
+      // CreateAgentResponse only contains id, not preferences
+      expect(result.id).toBe('agent-1');
     });
 
-    it('returns updated preferences when request includes preference fields', async () => {
+    it('saves updated preferences when request includes preference fields', async () => {
       const existingPreferences = {
         commissionPercentage: 2.5,
         communicationPreference: AgentCommunicationPreference.BUYER,
@@ -148,6 +169,7 @@ describe('AgentsService', () => {
 
       const result = await service.create(request);
 
+      // Verify preferences were saved with correct values
       expect(entityManager.save).toHaveBeenCalledWith(
         expect.objectContaining({
           commissionPercentage: 3.0,
@@ -155,14 +177,11 @@ describe('AgentsService', () => {
           flatFeeCommission: 225,
         }),
       );
-      expect(result.commissionPercentage).toBe(3.0);
-      expect(result.communicationPreference).toBe(
-        AgentCommunicationPreference.AGENT,
-      );
-      expect(result.flatFeeCommission).toBe(225);
+      // CreateAgentResponse only contains id
+      expect(result.id).toBe('agent-1');
     });
 
-    it('creates preferences for a new agent and returns them', async () => {
+    it('creates preferences for a new agent', async () => {
       agentRepository.findOne.mockResolvedValue(null);
 
       const entityManager = {
@@ -190,12 +209,9 @@ describe('AgentsService', () => {
 
       const result = await service.create(request);
 
+      // Verify agent was created with correct ID
       expect(result.id).toBe('agent-2');
-      expect(result.commissionPercentage).toBe(1.75);
-      expect(result.communicationPreference).toBe(
-        AgentCommunicationPreference.BUYER,
-      );
-      expect(result.flatFeeCommission).toBe(350);
+      // Verify preferences were saved
       expect(entityManager.save).toHaveBeenCalledWith(
         expect.objectContaining({
           commissionPercentage: 1.75,
@@ -208,6 +224,11 @@ describe('AgentsService', () => {
 
   describe('findByUserId', () => {
     it('returns preferences-based commission fields', async () => {
+      const license = {
+        licenseNumber: 'LIC-789',
+        licenseState: 'TX',
+      } as AgentLicenseEntity;
+
       const agent = {
         id: 'agent-3',
         userId: 'user-3',
@@ -217,24 +238,30 @@ describe('AgentsService', () => {
           communicationPreference: AgentCommunicationPreference.AGENT,
           flatFeeCommission: 400,
         },
+        license: license,
       } as AgentEntity;
-      const license = {
-        licenseNumber: 'LIC-789',
-        licenseState: 'TX',
-      } as AgentLicenseEntity;
 
       agentRepository.findOne.mockResolvedValue(agent);
-      agentLicenseRepository.findOne.mockResolvedValue(license);
+
+      // Mock UserClient response
+      mockUserClient.findOne.mockResolvedValue({
+        user: {
+          id: 'user-3',
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'john.doe@example.com',
+        },
+      } as any);
 
       const result = await service.findByUserId('user-3');
 
-      expect(result?.commissionPercentage).toBe(2.25);
-      expect(result?.communicationPreference).toBe(
+      expect(result?.agent.commissionPercentage).toBe(2.25);
+      expect(result?.agent.communicationPreference).toBe(
         AgentCommunicationPreference.AGENT,
       );
-      expect(result?.flatFeeCommission).toBe(400);
-      expect(result?.licenseNumber).toBe('LIC-789');
-      expect(result?.licenseState).toBe('TX');
+      expect(result?.agent.flatFeeCommission).toBe(400);
+      expect(result?.agent.license?.licenseNumber).toBe('LIC-789');
+      expect(result?.agent.license?.licenseState).toBe('TX');
     });
   });
 });

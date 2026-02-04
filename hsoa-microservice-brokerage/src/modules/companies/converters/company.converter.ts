@@ -1,20 +1,28 @@
 import { CompanyEntity } from '../entities/company.entity';
-import { Company } from '@hsoa/hsoa-api-brokerage';
+import { Company, CompanyLicense } from '@hsoa/hsoa-api-brokerage';
+import { convertCompanyLicenseEntityToModel } from './company-license.converter';
 
-export function convertCompanyEntity(input: CompanyEntity): Company {
-  const { parent: entityParent, ...rest } = input;
+export function convertCompanyEntityToModel(input: CompanyEntity): Company {
+  const { parent: entityParent, companyLicenses, ...rest } = input;
 
   let parentCompany: Company | undefined = undefined;
 
   if (entityParent) {
-    parentCompany = convertCompanyEntity(entityParent);
+    parentCompany = convertCompanyEntityToModel(entityParent);
   }
 
-  return { parent: parentCompany, ...rest };
+  // Get the first active license (should only be one due to unique constraint)
+  const activeLicense: CompanyLicense | undefined = companyLicenses?.[0]
+    ? convertCompanyLicenseEntityToModel(companyLicenses[0])
+    : undefined;
+
+  return { parent: parentCompany, activeLicense, ...rest };
 }
 
-export function convertCompanyEntities(input: CompanyEntity[]): Company[] {
+export function convertCompanyEntitiesToModels(
+  input: CompanyEntity[],
+): Company[] {
   return input.map((e) => {
-    return convertCompanyEntity(e);
+    return convertCompanyEntityToModel(e);
   });
 }
