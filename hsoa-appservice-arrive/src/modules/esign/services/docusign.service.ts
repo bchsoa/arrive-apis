@@ -52,6 +52,33 @@ export interface CreateDraftEnvelopeOptions {
   emailSubject?: string;
 }
 
+/**
+ * Mapping of DocuSign error codes to user-friendly error messages.
+ * These error codes come from the DocuSign API error responses.
+ */
+const DOCUSIGN_ERROR_MESSAGES: Record<string, string> = {
+  RECIPIENT_NOT_IN_SEQUENCE:
+    'Cannot generate signing URL - You are not next in signing order. Please ensure all previous signers have completed their signatures.',
+  ENVELOPE_CANNOT_CORRECT_INVALID_STATE:
+    'The envelope is in a state that cannot be modified. It may have already been completed or voided.',
+  INVALID_EMAIL_ADDRESS_FOR_RECIPIENT:
+    'The recipient email address is invalid. Please verify the email address and try again.',
+  ACCOUNT_LACKS_PERMISSIONS:
+    'Your DocuSign account does not have permission to perform this action. Please contact your administrator.',
+  ENVELOPE_DOES_NOT_EXIST: 'The requested envelope does not exist.',
+  RECIPIENT_DOES_NOT_EXIST:
+    'The specified recipient does not exist in this envelope.',
+  ENVELOPE_IS_NOT_READY_FOR_SIGNING:
+    'The envelope is not ready for signing. Please ensure the envelope has been sent.',
+  INVALID_TOKEN_FORMAT: 'The signing token format is invalid.',
+  TOKEN_HAS_EXPIRED:
+    'The signing session has expired. Please request a new signing URL.',
+  ENVELOPE_HAS_BEEN_DELETED:
+    'The envelope has been deleted and cannot be accessed.',
+  USER_AUTHENTICATION_FAILED:
+    'Failed to authenticate with DocuSign. Please contact support.',
+} as const;
+
 @Injectable()
 export class DocusignService {
   private apiClient: docusign.ApiClient;
@@ -67,6 +94,41 @@ export class DocusignService {
       this.docusignConfig.authServer || 'https://account-d.docusign.com';
     const oauthBasePath = authServer.replace('https://', '');
     this.apiClient.setOAuthBasePath(oauthBasePath);
+  }
+
+  /**
+   * Extracts the DocuSign error code from an error response and returns a user-friendly message.
+   * Falls back to the original error message if no mapping is found.
+   */
+  private getDocuSignErrorMessage(error: unknown): {
+    userMessage: string;
+    errorCode?: string;
+    originalMessage: string;
+  } {
+    // Extract error body from various possible locations
+    const errorBody =
+      (error as any)?.response?.body ||
+      (error as any)?.response?.data ||
+      (error as any)?.body;
+
+    // Extract error code if present
+    const errorCode = errorBody?.errorCode as string | undefined;
+
+    // Get original message
+    const originalMessage =
+      errorBody?.message ||
+      (error instanceof Error ? error.message : String(error));
+
+    // Look up user-friendly message
+    const userMessage = errorCode
+      ? DOCUSIGN_ERROR_MESSAGES[errorCode] || originalMessage
+      : originalMessage;
+
+    return {
+      userMessage,
+      errorCode,
+      originalMessage,
+    };
   }
 
   private getPrivateKey(): string {
@@ -231,21 +293,28 @@ export class DocusignService {
         expiresAt: new Date(Date.now() + 5 * 60 * 1000),
       };
     } catch (error: unknown) {
-      // Log the full DocuSign error response for debugging
+      const { userMessage, errorCode, originalMessage } =
+        this.getDocuSignErrorMessage(error);
+      const status = (error as any)?.response?.status || (error as any)?.status;
       const errorBody =
         (error as any)?.response?.body ||
         (error as any)?.response?.data ||
         (error as any)?.body;
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      const status = (error as any)?.response?.status || (error as any)?.status;
+
+      // Log with error code if present
+      const logMessage = errorCode
+        ? `DocuSign API Error [${errorCode}]: ${originalMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`
+        : `DocuSign API Error: ${originalMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`;
+
       this.logger.error(
-        `DocuSign API Error: ${errorMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`,
+        logMessage,
         error instanceof Error ? error.stack : undefined,
         DocusignService.name,
       );
+
+      // Throw with user-friendly message
       throw new Error(
-        `Failed to create DocuSign signing session: ${errorMessage}`,
+        `Failed to create DocuSign signing session: ${userMessage}`,
       );
     }
   }
@@ -738,21 +807,27 @@ export class DocusignService {
         expiresAt: new Date(Date.now() + 5 * 60 * 1000), // 5 min placeholder
       };
     } catch (error: unknown) {
+      const { userMessage, errorCode, originalMessage } =
+        this.getDocuSignErrorMessage(error);
+      const status = (error as any)?.response?.status || (error as any)?.status;
       const errorBody =
         (error as any)?.response?.body ||
         (error as any)?.response?.data ||
         (error as any)?.body;
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      const status = (error as any)?.response?.status || (error as any)?.status;
+
+      // Log with error code if present
+      const logMessage = errorCode
+        ? `DocuSign createSigningSessionForEnvelope Error [${errorCode}]: ${originalMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`
+        : `DocuSign createSigningSessionForEnvelope Error: ${originalMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`;
+
       this.logger.error(
-        `DocuSign createSigningSessionForEnvelope Error: ${errorMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`,
+        logMessage,
         error instanceof Error ? error.stack : undefined,
         DocusignService.name,
       );
-      throw new Error(
-        `Failed to create signing session for envelope: ${errorMessage}`,
-      );
+
+      // Throw with user-friendly message
+      throw new Error(`${userMessage}`);
     }
   }
 
