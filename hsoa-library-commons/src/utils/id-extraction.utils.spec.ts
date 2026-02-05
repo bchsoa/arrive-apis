@@ -1,6 +1,6 @@
 import {
   extractKeyValuePairs,
-  extractBuyerAndTransaction,
+  extractBuyerUserIdAndTransaction,
   formatBuyerAndTransaction,
 } from './id-extraction.utils';
 
@@ -44,7 +44,7 @@ describe('ID Extraction Utils', () => {
   describe('extractBuyerAndTransaction()', () => {
     it('should extract buyerId and transactionId from formatted string', () => {
       const data = 'buyerId:user-123-abc+transactionId:txn-456-def';
-      const [buyerId, transactionId] = extractBuyerAndTransaction(data);
+      const [buyerId, transactionId] = extractBuyerUserIdAndTransaction(data);
 
       expect(buyerId).toBe('user-123-abc');
       expect(transactionId).toBe('txn-456-def');
@@ -55,7 +55,7 @@ describe('ID Extraction Utils', () => {
       const txnId = '5b3f4a01-2a9f-4635-9ac6-f79c62b68b93';
       const data = `buyerId:${userId}+transactionId:${txnId}`;
 
-      const [buyerId, transactionId] = extractBuyerAndTransaction(data);
+      const [buyerId, transactionId] = extractBuyerUserIdAndTransaction(data);
 
       expect(buyerId).toBe(userId);
       expect(transactionId).toBe(txnId);
@@ -63,12 +63,14 @@ describe('ID Extraction Utils', () => {
 
     it('should throw error when buyerId is missing', () => {
       const data = 'transactionId:txn-123';
-      expect(() => extractBuyerAndTransaction(data)).toThrow('Missing buyerId');
+      expect(() => extractBuyerUserIdAndTransaction(data)).toThrow(
+        'Missing buyerId',
+      );
     });
 
     it('should throw error when transactionId is missing', () => {
       const data = 'buyerId:user-123';
-      expect(() => extractBuyerAndTransaction(data)).toThrow(
+      expect(() => extractBuyerUserIdAndTransaction(data)).toThrow(
         'Missing transactionId',
       );
     });
@@ -81,7 +83,7 @@ describe('ID Extraction Utils', () => {
       const transactionId = 'brokerage-txn-uuid-67890';
       const data = `buyerId:${userId}+transactionId:${transactionId}`;
 
-      const [extractedBuyerId] = extractBuyerAndTransaction(data);
+      const [extractedBuyerId] = extractBuyerUserIdAndTransaction(data);
 
       // buyerId should be the userId, enabling lookup of the buyer's auth record
       expect(extractedBuyerId).toBe(userId);
@@ -113,7 +115,7 @@ describe('ID Extraction Utils', () => {
 
       const formatted = formatBuyerAndTransaction(buyerId, transactionId);
       const [extractedBuyer, extractedTxn] =
-        extractBuyerAndTransaction(formatted);
+        extractBuyerUserIdAndTransaction(formatted);
 
       expect(extractedBuyer).toBe(buyerId);
       expect(extractedTxn).toBe(transactionId);
@@ -140,7 +142,7 @@ describe('ID Extraction Utils', () => {
         'buyerId:019af7a7-c234-7ad1-bec6-5796c8f86e3e+transactionId:019af7a7-c22e-718e-8ca4-7b268b2311d2';
 
       const [buyerId, transactionId] =
-        extractBuyerAndTransaction(existingFormat);
+        extractBuyerUserIdAndTransaction(existingFormat);
 
       expect(buyerId).toBe('019af7a7-c234-7ad1-bec6-5796c8f86e3e');
       expect(transactionId).toBe('019af7a7-c22e-718e-8ca4-7b268b2311d2');

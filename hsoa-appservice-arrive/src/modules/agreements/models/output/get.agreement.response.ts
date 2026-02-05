@@ -19,6 +19,11 @@ export class GetAgreementResponse {
   buyer: Buyer;
 
   @ApiProperty({
+    description: 'Current buyer user id',
+  })
+  currentBuyerUserId: string;
+
+  @ApiProperty({
     description: 'Agent information',
     type: () => Agent,
   })

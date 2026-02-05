@@ -36,13 +36,15 @@ export function extractKeyValuePairs(data: string): Record<string, string> {
  * const data = "buyerId:927c23d5-f6ea-4e99-b116-9352b93aeb24+transactionId:5b3f4a01-2a9f-4635-9ac6-f79c62b68b93";
  * const [buyerId, transactionId] = extractBuyerAndTransaction(data);
  */
-export function extractBuyerAndTransaction(data: string): [string, string] {
+export function extractBuyerUserIdAndTransaction(
+  data: string,
+): [string, string] {
   const pairs = extractKeyValuePairs(data);
 
-  const buyerId = pairs['buyerId'];
+  const buyerUserId = pairs['buyerId']; // this is actually the buyers user id
   const transactionId = pairs['transactionId'];
 
-  if (!buyerId) {
+  if (!buyerUserId) {
     throw new Error('Missing buyerId in data');
   }
 
@@ -50,7 +52,7 @@ export function extractBuyerAndTransaction(data: string): [string, string] {
     throw new Error('Missing transactionId in data');
   }
 
-  return [buyerId, transactionId];
+  return [buyerUserId, transactionId];
 }
 
 /**

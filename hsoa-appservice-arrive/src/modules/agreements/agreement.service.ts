@@ -36,7 +36,7 @@ import { GetAgreementsResponse } from './models/output/get.agreements.response';
 import { GetAgreementResponse } from './models/output/get.agreement.response';
 import {
   unhash,
-  extractBuyerAndTransaction,
+  extractBuyerUserIdAndTransaction,
   withMicroserviceErrorHandling,
   hash,
 } from '@hsoa/hsoa-library-commons';
@@ -307,14 +307,14 @@ export class AgreementService {
     );
 
     // Decode the hash to get buyer and transaction IDs
-    let buyerId: string;
+    let buyerUserId: string;
     let transactionId: string;
 
     try {
       const decoded = unhash(id);
-      [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
+      [buyerUserId, transactionId] = extractBuyerUserIdAndTransaction(decoded);
       this.logger.info(
-        `[FindOne] Decoded - buyerId: ${buyerId}, transactionId: ${transactionId}`,
+        `[FindOne] Decoded - buyerId: ${buyerUserId}, transactionId: ${transactionId}`,
         AgreementService.name,
       );
     } catch (error) {
@@ -350,7 +350,7 @@ export class AgreementService {
     // Find the party whose userId matches the buyerId from the hash
     // This works for both primary buyers (BUYER) and co-buyers (COBUYER)
     const buyerParty: Party | undefined = partiesResponse.parties.find(
-      (p) => p.userId === buyerId,
+      (p) => p.userId === buyerUserId,
     );
 
     const agentParty: Party | undefined = partiesResponse.parties.find(
@@ -359,7 +359,7 @@ export class AgreementService {
 
     if (!buyerParty) {
       this.logger.error(
-        `[FindOne] No party found with userId ${buyerId}. Available: ${JSON.stringify(
+        `[FindOne] No party found with userId ${buyerUserId}. Available: ${JSON.stringify(
           partiesResponse.parties.map((p) => ({
             id: p.id,
             oderId: p.userId,
@@ -408,6 +408,7 @@ export class AgreementService {
     const response: GetAgreementResponse =
       await this.buildAgreementFromTransaction(
         brokerageTransactionResponse.transaction,
+        buyerUserId,
       );
 
     const envelopeId = brokerageTransactionResponse.transaction.envelopeId;
@@ -426,7 +427,7 @@ export class AgreementService {
       AgreementService.name,
     );
 
-    const expandedId = extractBuyerAndTransaction(unhash(hashedId));
+    const expandedId = extractBuyerUserIdAndTransaction(unhash(hashedId));
     this.logger.info(
       `[SendLink] Expanded ID - buyerId: ${expandedId[0]}, transactionId: ${expandedId[1]}`,
 
@@ -764,14 +765,14 @@ export class AgreementService {
     origin?: string,
   ): Promise<DocusignSessionResponse> {
     // Decode the hash to get buyer and transaction IDs (same as findOne)
-    let buyerId: string;
+    let buyerUserId: string;
     let transactionId: string;
 
     try {
       const decoded = unhash(hash);
-      [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
+      [buyerUserId, transactionId] = extractBuyerUserIdAndTransaction(decoded);
       this.logger.info(
-        `[InitiateBuyerSigning] Decoded hash - buyerId: ${buyerId}, transactionId: ${transactionId}`,
+        `[InitiateBuyerSigning] Decoded hash - buyerId: ${buyerUserId}, transactionId: ${transactionId}`,
         AgreementService.name,
       );
     } catch {
@@ -785,15 +786,15 @@ export class AgreementService {
 
     // Look up buyer info from the database
     const buyerResponse = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findOne(buyerId),
-      `Buyer with ID ${buyerId} not found`,
+      () => this.userClient.findOne(buyerUserId),
+      `Buyer with ID ${buyerUserId} not found`,
       this.logger,
       AgreementService.name,
     );
     const buyer = buyerResponse.user;
 
     this.logger.info(
-      `[InitiateBuyerSigning] Initiating buyer signing for transaction ${transactionId} by ${buyer.email} (buyerId: ${buyerId})`,
+      `[InitiateBuyerSigning] Initiating buyer signing for transaction ${transactionId} by ${buyer.email} (buyerUserId: ${buyerUserId})`,
       AgreementService.name,
     );
 
@@ -826,7 +827,7 @@ export class AgreementService {
         envelopeId,
         signerEmail: buyer.email,
         signerName: `${buyer.firstName} ${buyer.lastName}`,
-        signerClientUserId: `buyer-${buyerId}`,
+        signerClientUserId: `buyer-${buyerUserId}`,
         returnUrl,
         origin,
       });
@@ -1479,6 +1480,7 @@ export class AgreementService {
 
   private async buildAgreementFromTransaction(
     transaction: BrokerageTransaction,
+    currentBuyerUserId?: string,
   ): Promise<GetAgreementResponse> {
     // Get parties for this transaction
     const partiesResponse =
@@ -1570,6 +1572,7 @@ export class AgreementService {
       documentsResponse.documents,
       buyerSignedAt,
       consentGiven,
+      currentBuyerUserId,
     );
   }
 
@@ -1826,10 +1829,11 @@ export class AgreementService {
     this.logger.info(
       `[SubmitMortgageQuestionnaire] Decoded hash: "${decoded}" (length: ${decoded.length})`,
     );
-    const [buyerId, transactionId] = extractBuyerAndTransaction(decoded);
+    const [buyerUserId, transactionId] =
+      extractBuyerUserIdAndTransaction(decoded);
 
     this.logger.info(
-      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerId}, transactionId: ${transactionId}`,
+      `[SubmitMortgageQuestionnaire] Extracted buyerId: ${buyerUserId}, transactionId: ${transactionId}`,
       AgreementService.name,
     );
     const transactionResponse =
@@ -1865,7 +1869,7 @@ export class AgreementService {
 
     // Store PHM survey data in phmSurvey column
     const phmSurveyData = {
-      buyerId,
+      buyerId: buyerUserId,
       hasExistingMortgageCompany: request.hasExistingMortgageCompany,
       interestedInLowerPayment: request.interestedInLowerPayment,
       willFinance: request.willFinance,
@@ -1895,7 +1899,7 @@ export class AgreementService {
     const existingPhmSurvey = transaction.phmSurvey || {};
     const updatedPhmSurvey = {
       ...existingPhmSurvey,
-      [buyerId]: phmSurveyData,
+      [buyerUserId]: phmSurveyData,
     };
 
     const anyBuyerSubmitted = Object.entries(updatedPhmSurvey).length >= 1;

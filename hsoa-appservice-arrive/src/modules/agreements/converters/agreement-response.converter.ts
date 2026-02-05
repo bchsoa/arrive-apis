@@ -35,6 +35,7 @@ export function convertTransactionToAgreementResponse(
   documents: Document[],
   buyerSignedAt?: Date,
   buyerTcpaConsentGiven: boolean = false,
+  currentBuyerUserId?: string,
 ): GetAgreementResponse {
   const response = new GetAgreementResponse();
   response.transactionId = transaction.id;
@@ -92,6 +93,9 @@ export function convertTransactionToAgreementResponse(
 
     buyer.coBuyers.push(coBuyer);
   }
+
+  response.currentBuyerUserId = currentBuyerUserId ?? buyer.userId;
+
   response.buyer = buyer;
   response.agreements = transaction.brokerageTransactionAgreements;
   response.documents = transaction.brokerageTransactionDocuments.map(
