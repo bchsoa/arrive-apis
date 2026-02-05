@@ -18,6 +18,7 @@ import {
   TransactionType,
   TransactionStatus,
   CreatePartyRequest,
+  UpdatePartyRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import {
@@ -447,8 +448,8 @@ export class TransactionsService {
       await this.dataSource.transaction(async (entityManager) => {
         // Update existing buyer (party)
         await this.partiesService.update(
-          existingBuyerParty.id,
           {
+            id: existingBuyerParty.id,
             email: buyer.email,
             firstName: buyer.firstName,
             lastName: buyer.lastName,
@@ -463,21 +464,23 @@ export class TransactionsService {
         );
 
         // Update co-buyers in parallel
+        const matchedPartyIds = new Set<string>();
         const coBuyerUpdatePromises = coBuyers
           .map((coBuyer) => {
-            const existingCoBuyerParty = existingCoBuyerParties.find(
-              (p) => p.email === coBuyer.email,
-            );
+            const existingCoBuyerParty = coBuyer.id
+              ? existingCoBuyerParties.find((p) => p.id === coBuyer.id)
+              : undefined;
 
             if (!existingCoBuyerParty) {
               return null;
             }
 
+            matchedPartyIds.add(existingCoBuyerParty.id);
+
             return this.partiesService.update(
-              existingCoBuyerParty.id,
               {
-                // TODO uncomment once FE is updated
-                // email: coBuyer.email,
+                id: existingCoBuyerParty.id,
+                email: coBuyer.email,
                 firstName: coBuyer.firstName,
                 lastName: coBuyer.lastName,
                 address1: coBuyer.address1,
@@ -495,20 +498,9 @@ export class TransactionsService {
         await Promise.all(coBuyerUpdatePromises);
 
         // Identify and delete parties that are no longer in the request
-        const existingCoBuyerMap: Map<string, PartyEntity> =
-          this.buildExistingCoBuyerEmailMap(existingCoBuyerParties);
-        const requestedEmails = new Set(
-          coBuyers.map((cb: CreatePartyRequest): string => cb.email),
+        const partiesToDelete = existingCoBuyerParties.filter(
+          (p) => !matchedPartyIds.has(p.id),
         );
-
-        const partiesToDelete: PartyEntity[] = Array.from(
-          existingCoBuyerMap.entries(),
-        )
-          .filter(
-            ([email]: [string, PartyEntity]): boolean =>
-              !requestedEmails.has(email),
-          )
-          .map(([, party]: [string, PartyEntity]): PartyEntity => party);
 
         const idsToDelete: string[] = partiesToDelete.map(
           (p: PartyEntity): string => p.id,
@@ -531,11 +523,11 @@ export class TransactionsService {
 
   private extractAndValidateBuyerParties(
     request: UpdateDraftBrokerageTransactionRequest,
-  ): { buyer: CreatePartyRequest; coBuyers: CreatePartyRequest[] } {
-    const buyers: CreatePartyRequest[] = request.parties.filter(
+  ): { buyer: UpdatePartyRequest; coBuyers: UpdatePartyRequest[] } {
+    const buyers: UpdatePartyRequest[] = request.parties.filter(
       (p) => p.partyType === PartyType.BUYER,
     );
-    const coBuyers: CreatePartyRequest[] = request.parties.filter(
+    const coBuyers: UpdatePartyRequest[] = request.parties.filter(
       (p) => p.partyType === PartyType.COBUYER,
     );
 
@@ -562,45 +554,6 @@ export class TransactionsService {
         (p) => p.partyType === PartyType.COBUYER,
       ),
     };
-  }
-
-  /**
-   * Builds a map of email addresses to PartyEntity for co-buyers.
-   * Since PartyEntity already has email as a field, no external API calls are needed.
-   * @param existingCoBuyerParties - Array of co-buyer party entities
-   * @returns Map of email addresses to PartyEntity objects
-   */
-  private buildExistingCoBuyerEmailMap(
-    existingCoBuyerParties: PartyEntity[],
-  ): Map<string, PartyEntity> {
-    const emailMap = new Map<string, PartyEntity>();
-
-    for (const party of existingCoBuyerParties) {
-      if (!party.email) {
-        this.logger.warn(
-          `Party ${party.id} has no email address, skipping from email map`,
-          TransactionsService.name,
-        );
-        continue;
-      }
-
-      // Check for duplicate emails
-      if (emailMap.has(party.email)) {
-        this.logger.warn(
-          `Duplicate email ${party.email} found for parties ${emailMap.get(party.email)?.id} and ${party.id}. Using latest party.`,
-          TransactionsService.name,
-        );
-      }
-
-      emailMap.set(party.email, party);
-    }
-
-    this.logger.debug(
-      `Built co-buyer email map with ${emailMap.size} entries from ${existingCoBuyerParties.length} parties`,
-      TransactionsService.name,
-    );
-
-    return emailMap;
   }
 
   private async updatePrimaryBuyerUser(

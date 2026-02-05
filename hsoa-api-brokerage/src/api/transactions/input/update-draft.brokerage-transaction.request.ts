@@ -12,7 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CreatePartyRequest } from '../../parties/input/create.party.request';
+import { UpdatePartyRequest } from '../../parties/input/update.party.request';
 import { CommissionBasedOn } from '../commission-based-on-enum';
 
 /**
@@ -23,12 +23,12 @@ import { CommissionBasedOn } from '../commission-based-on-enum';
 export class UpdateDraftBrokerageTransactionRequest {
   @ApiProperty({
     description: 'Array of parties (buyers and co-buyers) for this transaction',
-    type: [CreatePartyRequest],
+    type: [UpdatePartyRequest],
   })
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => CreatePartyRequest)
-  parties: CreatePartyRequest[];
+  @Type(() => UpdatePartyRequest)
+  parties: UpdatePartyRequest[];
 
   @ApiProperty({
     description: 'Agent ID associated with this transaction',

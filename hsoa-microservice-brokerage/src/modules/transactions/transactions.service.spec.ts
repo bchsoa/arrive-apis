@@ -1,6 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { TransactionsService } from './transactions.service';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
@@ -201,7 +206,7 @@ describe('TransactionsService', () => {
     };
 
     let mockDataSource: any;
-    let mockEntityManager: any;
+    let mockEntityManager: Partial<EntityManager>;
 
     beforeEach(() => {
       transactionRepository.findOne.mockResolvedValue(
@@ -320,6 +325,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',
@@ -327,6 +333,7 @@ describe('TransactionsService', () => {
             partyType: PartyType.BUYER,
           },
           {
+            id: 'party-cobuyer-1',
             email: 'cobuyer@example.com',
             firstName: 'Jane',
             lastName: 'Doe',
@@ -368,6 +375,7 @@ describe('TransactionsService', () => {
         agentId: 'non-existent-agent',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',
@@ -396,6 +404,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',
@@ -455,6 +464,8 @@ describe('TransactionsService', () => {
     };
 
     beforeEach(() => {
+      mockTransaction.status = TransactionStatus.DRAFT;
+
       transactionRepository.findOne.mockResolvedValue(
         mockTransaction as BrokerageTransactionEntity,
       );
@@ -463,7 +474,9 @@ describe('TransactionsService', () => {
         mockExistingCoBuyerParty as PartyEntity,
       ]);
 
+      partiesService.update.mockClear();
       partiesService.update.mockResolvedValue(undefined);
+      partiesService.delete.mockClear();
       partiesService.delete.mockResolvedValue(1);
 
       dataSource.transaction = jest
@@ -478,6 +491,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Smith',
@@ -488,6 +502,7 @@ describe('TransactionsService', () => {
             firstName: 'Jane',
             lastName: 'Smith',
             partyType: PartyType.COBUYER,
+            id: 'party-cobuyer-1',
           },
         ],
         state: 'CA',
@@ -505,8 +520,8 @@ describe('TransactionsService', () => {
         relations: ['transactionAgreements', 'parties'],
       });
       expect(partiesService.update).toHaveBeenCalledWith(
-        'party-buyer-1',
         expect.objectContaining({
+          id: 'party-buyer-1',
           email: 'buyer@example.com',
           firstName: 'John',
           lastName: 'Smith',
@@ -514,8 +529,8 @@ describe('TransactionsService', () => {
         mockEntityManager,
       );
       expect(partiesService.update).toHaveBeenCalledWith(
-        'party-cobuyer-1',
         expect.objectContaining({
+          id: 'party-cobuyer-1',
           firstName: 'Jane',
           lastName: 'Smith',
         }),
@@ -541,6 +556,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',
@@ -551,6 +567,7 @@ describe('TransactionsService', () => {
             firstName: 'Jane',
             lastName: 'Doe',
             partyType: PartyType.COBUYER,
+            id: 'party-cobuyer-1',
           },
         ],
         state: 'CA',
@@ -574,6 +591,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',
@@ -604,6 +622,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',
@@ -623,6 +642,102 @@ describe('TransactionsService', () => {
       );
     });
 
+    it('should not update co-buyer when partyId is not provided', async () => {
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            id: 'party-buyer-1',
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Smith',
+            partyType: PartyType.BUYER,
+          },
+          {
+            id: 'party-buyer-2',
+            email: 'cobuyer@example.com',
+            firstName: 'Jane',
+            lastName: 'Smith',
+            partyType: PartyType.COBUYER,
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.updateDraft(transactionId, request);
+
+      expect(partiesService.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'party-buyer-1',
+          email: 'buyer@example.com',
+          firstName: 'John',
+        }),
+        mockEntityManager,
+      );
+
+      expect(partiesService.update).toHaveBeenCalledTimes(1);
+
+      expect(partiesService.delete).toHaveBeenCalledWith(
+        { ids: ['party-cobuyer-1'] },
+        mockEntityManager,
+      );
+    });
+
+    it('should delete all existing co-buyers when none match by partyId', async () => {
+      const mockSecondCoBuyer: Partial<PartyEntity> = {
+        id: 'party-cobuyer-2',
+        userId: 'user-cobuyer-2',
+        email: 'cobuyer2@example.com',
+        partyType: PartyType.COBUYER,
+      };
+
+      partyRepository.find.mockResolvedValue([
+        mockExistingBuyerParty as PartyEntity,
+        mockExistingCoBuyerParty as PartyEntity,
+        mockSecondCoBuyer as PartyEntity,
+      ]);
+
+      const request = {
+        agentId: 'user-agent-1',
+        parties: [
+          {
+            id: 'party-buyer-1',
+            email: 'buyer@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            partyType: PartyType.BUYER,
+          },
+          {
+            email: 'newcobuyer@example.com',
+            firstName: 'New',
+            lastName: 'CoBuyer',
+            partyType: PartyType.COBUYER,
+            id: 'non-existent-party-id',
+          },
+        ],
+        state: 'CA',
+        isDraft: true,
+        startDate: new Date('2024-01-01'),
+        endDate: new Date('2024-12-31'),
+        commission: 3.0,
+        commissionBasedOn: CommissionBasedOn.PURCHASE_PRICE,
+      };
+
+      await service.updateDraft(transactionId, request);
+
+      expect(partiesService.update).toHaveBeenCalledTimes(1);
+
+      expect(partiesService.delete).toHaveBeenCalledWith(
+        { ids: expect.arrayContaining(['party-cobuyer-1', 'party-cobuyer-2']) },
+        mockEntityManager,
+      );
+    });
+
     it('should not update if transaction status is not DRAFT', async () => {
       transactionRepository.findOne.mockResolvedValue({
         ...mockTransaction,
@@ -633,6 +748,7 @@ describe('TransactionsService', () => {
         agentId: 'user-agent-1',
         parties: [
           {
+            id: 'party-buyer-1',
             email: 'buyer@example.com',
             firstName: 'John',
             lastName: 'Doe',

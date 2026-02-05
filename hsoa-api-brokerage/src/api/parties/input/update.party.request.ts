@@ -9,6 +9,12 @@ import {
 import { PartyType } from '../party-type.enum';
 
 export class UpdatePartyRequest {
+  @ApiProperty({
+    description: 'ID of the party being updated',
+  })
+  @IsString()
+  id: string;
+
   @ApiProperty({ description: 'The brokerage transaction id' })
   @IsOptional()
   @IsString()

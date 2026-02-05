@@ -90,7 +90,6 @@ export class PartiesService {
   }
 
   async update(
-    id: string,
     request: UpdatePartyRequest,
     entityManager?: EntityManager,
   ): Promise<void> {
@@ -99,12 +98,12 @@ export class PartiesService {
       : this.partyRepository;
 
     const party = await repo.findOne({
-      where: { id },
+      where: { id: request.id },
       relations: ['transaction'],
     });
 
     if (!party) {
-      throw new NotFoundException(`Party with ID ${id} not found`);
+      throw new NotFoundException(`Party with ID ${request.id} not found`);
     }
 
     // check if party person details can be updated based on transaction state

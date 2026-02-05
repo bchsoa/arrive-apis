@@ -14,6 +14,7 @@ import { AgreementService } from './agreement.service';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { UpdateAgreementRequest } from './models/input/update-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
+import { UpdateBuyerRequest } from './models/input/update-buyer.request';
 import {
   BrokerageTransactionClient,
   PartyClient,
@@ -469,7 +470,7 @@ describe('AgreementService Integration Tests', () => {
       postalCode: '67202',
       coBuyers: [],
       ...overrides?.buyer,
-    } as CreateBuyerRequest;
+    } as UpdateBuyerRequest;
     request.startDate = overrides?.startDate || new Date('2025-01-01');
     request.endDate = overrides?.endDate || new Date('2026-01-01');
     request.state = overrides?.state || 'Kansas';
@@ -842,6 +843,77 @@ describe('AgreementService Integration Tests', () => {
           parties: expect.arrayContaining([
             expect.objectContaining({ partyType: PartyType.BUYER }),
             expect.objectContaining({ partyType: PartyType.COBUYER }),
+          ]),
+        }),
+      );
+    });
+
+    it('should pass partyId through to transaction updateDraft request when provided', async () => {
+      const authenticatedUser = createTestUser({ id: 'agent-user-123' });
+      const existingTransaction = createTestTransaction({
+        id: 'existing-draft-123',
+      });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+
+      mockAuthContextService.getUser.mockReturnValue(authenticatedUser);
+      mockTransactionClient.updateDraft.mockResolvedValue(undefined);
+      mockTransactionClient.findOne.mockResolvedValue({
+        transaction: existingTransaction,
+      });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty],
+      });
+
+      const request = createTestUpdateAgreementRequest({
+        buyer: {
+          firstName: 'John',
+          lastName: 'Doe',
+          email: 'john.doe@example.com',
+          phone: '+15035551234',
+          addressOne: '123 Main St',
+          city: 'Wichita',
+          state: 'Kansas',
+          postalCode: '67202',
+          partyId: 'existing-buyer-party-id',
+          coBuyers: [
+            {
+              firstName: 'Jane',
+              lastName: 'Smith',
+              email: 'jane.smith@example.com',
+              phone: '+15035551235',
+              addressOne: '456 Oak Ave',
+              city: 'Wichita',
+              state: 'Kansas',
+              postalCode: '67202',
+              partyId: 'existing-cobuyer-party-id',
+            } as any,
+          ],
+        } as any,
+      });
+      request.isDraft = true;
+
+      await agreementService.update('existing-draft-123', request);
+
+      expect(mockTransactionClient.updateDraft).toHaveBeenCalledWith(
+        'existing-draft-123',
+        expect.objectContaining({
+          parties: expect.arrayContaining([
+            expect.objectContaining({
+              partyType: PartyType.BUYER,
+              id: 'existing-buyer-party-id',
+            }),
+            expect.objectContaining({
+              partyType: PartyType.COBUYER,
+              id: 'existing-cobuyer-party-id',
+            }),
           ]),
         }),
       );
@@ -1703,6 +1775,49 @@ describe('AgreementService Integration Tests', () => {
       await expect(agreementService.findOne(hashedId)).rejects.toThrow(
         'Buyer agent not found',
       );
+    });
+
+    it('should return agreement for draft transaction without fetching consent, documents, or signers', async () => {
+      const transaction = createTestTransaction({
+        status: TransactionStatus.DRAFT,
+        brokerageTransactionDocuments: [],
+      });
+      const buyerUser = createTestUser({ id: 'buyer-user-123' });
+      const agentUser = createTestUser({ id: 'agent-user-123' });
+      const buyerParty = createTestParty({
+        userId: 'buyer-user-123',
+        partyType: PartyType.BUYER,
+      });
+      const agentParty = createTestParty({
+        userId: 'agent-user-123',
+        partyType: PartyType.BUYER_AGENT,
+        id: 'agent-party-123',
+      });
+      const coBuyerParty = createTestParty({
+        userId: 'cobuyer-user-456',
+        partyType: PartyType.COBUYER,
+        id: 'cobuyer-party-456',
+      });
+
+      mockTransactionClient.findOne.mockResolvedValue({ transaction });
+      mockPartyClient.findByTransactionId.mockResolvedValue({
+        parties: [buyerParty, agentParty, coBuyerParty],
+      });
+      mockUserClient.findOne
+        .mockResolvedValueOnce({ user: buyerUser })
+        .mockResolvedValueOnce({ user: agentUser });
+
+      const hashedId = Buffer.from(
+        'buyerId:buyer-user-123+transactionId:transaction-123',
+      ).toString('base64');
+
+      const response = await agreementService.findOne(hashedId);
+
+      expect(response).toBeDefined();
+      expect(response.buyer).toBeDefined();
+      expect(response.agent).toBeDefined();
+      expect(mockDocumentClient.findByIds).not.toHaveBeenCalled();
+      expect(mockDocumentSignerClient.findByPartyId).not.toHaveBeenCalled();
     });
 
     it('should return agreement for co-buyer using COBUYER party type', async () => {

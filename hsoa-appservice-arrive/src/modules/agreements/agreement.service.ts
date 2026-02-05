@@ -46,6 +46,7 @@ import {
   BrokerageTransactionClient,
   Agent,
   CreatePartyRequest,
+  UpdatePartyRequest,
   GetBrokerageTransactionResponse,
   GetBrokerageTransactionsResponse,
   GetPartiesResponse,
@@ -123,7 +124,8 @@ export class AgreementService {
   ): Promise<CreateAgreementResponse> {
     const user = this.validateAgentProfile(this.authContextService.getUser());
 
-    const { buyerRequest, coBuyerRequests } = this.buildPartyRequests(request);
+    const { buyerRequest, coBuyerRequests } =
+      this.buildCreatePartyRequests(request);
 
     const transactionId = await this.createBrokerageTransaction(
       user,
@@ -191,7 +193,8 @@ export class AgreementService {
   ): Promise<UpdateAgreementResponse> {
     const user = this.validateAgentProfile(this.authContextService.getUser());
 
-    const { buyerRequest, coBuyerRequests } = this.buildPartyRequests(request);
+    const { buyerRequest, coBuyerRequests } =
+      this.buildUpdatePartyRequests(request);
 
     this.logger.info(
       `[UpdateAgreement] Updating draft transaction ${transactionId}`,
@@ -953,9 +956,9 @@ export class AgreementService {
   }
 
   /**
-   * Builds party requests for buyer and co-buyers
+   * Builds create party requests for buyer and co-buyers
    */
-  private buildPartyRequests(request: AgreementRequestData): {
+  private buildCreatePartyRequests(request: CreateAgreementRequest): {
     buyerRequest: CreatePartyRequest;
     coBuyerRequests: CreatePartyRequest[];
   } {
@@ -985,6 +988,46 @@ export class AgreementService {
       state: coBuyer.state,
       postalCode: coBuyer.postalCode,
       partyType: PartyType.COBUYER,
+    }));
+
+    return { buyerRequest, coBuyerRequests };
+  }
+
+  /**
+   * Builds update party requests for buyer and co-buyers
+   */
+  private buildUpdatePartyRequests(request: UpdateAgreementRequest): {
+    buyerRequest: UpdatePartyRequest;
+    coBuyerRequests: UpdatePartyRequest[];
+  } {
+    const buyerRequest: UpdatePartyRequest = {
+      firstName: request.buyer.firstName,
+      lastName: request.buyer.lastName,
+      email: request.buyer.email,
+      phone: request.buyer.phone,
+      address1: request.buyer.addressOne,
+      address2: request.buyer.addressTwo,
+      city: request.buyer.city,
+      state: request.buyer.state,
+      postalCode: request.buyer.postalCode,
+      partyType: PartyType.BUYER,
+      id: request.buyer.partyId,
+    };
+
+    const coBuyerRequests: UpdatePartyRequest[] = (
+      request.buyer.coBuyers || []
+    ).map((coBuyer) => ({
+      firstName: coBuyer.firstName,
+      lastName: coBuyer.lastName,
+      email: coBuyer.email,
+      phone: coBuyer.phone,
+      address1: coBuyer.addressOne,
+      address2: coBuyer.addressTwo,
+      city: coBuyer.city,
+      state: coBuyer.state,
+      postalCode: coBuyer.postalCode,
+      partyType: PartyType.COBUYER,
+      id: coBuyer.partyId,
     }));
 
     return { buyerRequest, coBuyerRequests };
@@ -1042,8 +1085,8 @@ export class AgreementService {
   private async updateBrokerageTransaction(
     user: User,
     transactionId: string,
-    buyerRequest: CreatePartyRequest,
-    coBuyerRequests: CreatePartyRequest[],
+    buyerRequest: UpdatePartyRequest,
+    coBuyerRequests: UpdatePartyRequest[],
     request: AgreementRequestData,
   ): Promise<void> {
     await withMicroserviceErrorHandling<void>(
@@ -1513,6 +1556,23 @@ export class AgreementService {
     if (!agentParty) {
       throw new BadRequestException(
         `Buyer agent not found for transaction ${transaction.id}`,
+      );
+    }
+
+    // Draft transactions don't have consent records, documents, or signers yet
+    if (transaction.status === TransactionStatus.DRAFT) {
+      return convertTransactionToAgreementResponse(
+        transaction,
+        agentParty,
+        buyerParty,
+        coBuyerParties.map((coBuyerParty) => ({
+          coBuyer: coBuyerParty,
+          signedAt: undefined,
+          tcpaConsentGiven: false,
+        })),
+        [],
+        undefined,
+        false,
       );
     }
 

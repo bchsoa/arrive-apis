@@ -57,7 +57,7 @@ export class PartiesController implements PartyOperations {
     @Param('id') id: string,
     @Body() request: UpdatePartyRequest,
   ): Promise<void> {
-    await this.partiesService.update(id, request);
+    await this.partiesService.update({ ...request, id });
   }
 
   @Delete(':id')

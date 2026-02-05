@@ -9,7 +9,7 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
-import { CreateBuyerRequest } from './create-buyer.request';
+import { UpdateBuyerRequest } from './update-buyer.request';
 import { Transform, Type } from 'class-transformer';
 import { CommissionBasedOn } from '@hsoa/hsoa-api-brokerage';
 
@@ -20,8 +20,8 @@ export class UpdateAgreementRequest {
   })
   @IsNotEmpty()
   @ValidateNested()
-  @Type(() => CreateBuyerRequest)
-  buyer: CreateBuyerRequest;
+  @Type(() => UpdateBuyerRequest)
+  buyer: UpdateBuyerRequest;
 
   @ApiProperty({
     description: 'Contract Start Date',
