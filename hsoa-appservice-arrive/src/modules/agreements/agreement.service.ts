@@ -1652,11 +1652,11 @@ export class AgreementService {
       }, // user.agentLicense
       {
         label: AgentFieldLabels.agentStreetAddressLine,
-        value: `${agent.offices?.[0].address1} ${agent.offices?.[0].address2}`,
+        value: `${agent.offices?.[0]?.address1 ?? ''} ${agent.offices?.[0]?.address2 ?? ''}`,
       },
       {
         label: AgentFieldLabels.agentCityStateZipLine,
-        value: `${agent.offices?.[0].city} ${agent.offices?.[0].state} ${agent.offices?.[0].postalCode}`,
+        value: `${agent.offices?.[0]?.city ?? ''} ${agent.offices?.[0]?.state ?? ''} ${agent.offices?.[0]?.postalCode ?? ''}`,
       },
       {
         label: AgentFieldLabels.agentEmail,
