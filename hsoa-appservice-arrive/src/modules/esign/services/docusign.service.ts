@@ -593,6 +593,48 @@ export class DocusignService {
     }
   }
 
+  async listRecipients(envelopeId: string): Promise<any> {
+    try {
+      const accessToken = await this.getAccessToken();
+      const userInfo = await this.getUserInfo(accessToken);
+      const accountId = userInfo.accounts[0].accountId;
+      const baseUri = userInfo.accounts[0].baseUri;
+
+      this.apiClient.setBasePath(`${baseUri}/restapi`);
+      this.apiClient.addDefaultHeader('Authorization', `Bearer ${accessToken}`);
+
+      const envelopesApi = new docusign.EnvelopesApi(this.apiClient);
+      const recipients = await envelopesApi.listRecipients(
+        accountId,
+        envelopeId,
+      );
+
+      return recipients;
+    } catch (error: unknown) {
+      const { userMessage, errorCode, originalMessage } =
+        this.getDocuSignErrorMessage(error);
+      const status = (error as any)?.response?.status || (error as any)?.status;
+      const errorBody =
+        (error as any)?.response?.body ||
+        (error as any)?.response?.data ||
+        (error as any)?.body;
+
+      // Log with error code if present
+      const logMessage = errorCode
+        ? `DocuSign listRecipients Error [${errorCode}]: ${originalMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`
+        : `DocuSign listRecipients Error: ${originalMessage}, status: ${status}, body: ${JSON.stringify(errorBody)}`;
+
+      this.logger.error(
+        logMessage,
+        error instanceof Error ? error.stack : undefined,
+        DocusignService.name,
+      );
+
+      // Throw with user-friendly message
+      throw new Error(`${userMessage}`);
+    }
+  }
+
   /**
    * Debug method to list all tabs for a recipient in an envelope
    * This helps verify what DocuSign actually received after envelope creation

@@ -3,8 +3,16 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { PhmPayloadData } from '../modules/agreements/types/phm-payload.types';
-import { User, UserClient } from '@hsoa/hsoa-api-auth';
+import {
+  PhmPayloadData,
+  PhmFinalPayload,
+  PhmPayloadSurveyData,
+} from '../modules/agreements/types/phm-payload.types';
+import {
+  User,
+  UserClient,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 import {
   BrokerageTransaction,
@@ -29,6 +37,7 @@ export class PhmLambdaClient {
     private readonly userClient: UserClient,
     private readonly transactionClient: BrokerageTransactionClient,
     private readonly partyClient: PartyClient,
+    private readonly consentClient: CommunicationConsentClient,
   ) {
     const docusignConfig = this.config.getDocuSignConfig('arrive');
     this.lambdaUrl = docusignConfig.phmLambdaUrl;
@@ -62,7 +71,7 @@ export class PhmLambdaClient {
         PhmLambdaClient.name,
       );
       this.logger.info(
-        `[SendToPhmLambda] Built payload - agent_email: "${payload.agent_email}", buyer_email: "${payload.buyer_email}"`,
+        `[SendToPhmLambda] Built payload - agent_email: "${payload.agent.agent_email}", buyer_email: "${payload.buyers[0]?.buyer_email}"`,
       );
       this.logger.info(
         `[SendToPhmLambda] Full Payload: ${JSON.stringify(payload)}`,
@@ -115,74 +124,76 @@ export class PhmLambdaClient {
   }
 
   /**
-   * Build PHM payload matching the Lambda's expected flat structure
+   * Build PHM payload matching the Lambda's expected structure
    */
-  private buildPhmPayload(data: PhmPayloadData): Record<string, any> {
-    const abadExecutionDate =
-      data.buyers.length > 0
-        ? data.buyers[data.buyers.length - 1].phmSurvey.submittedAt
-        : null;
+  private buildPhmPayload(data: PhmPayloadData): PhmFinalPayload {
+    let firstBuyerPhmSurvey: PhmPayloadSurveyData | null = null;
 
-    const primaryBuyerSurvey =
-      data.buyers.length > 0 ? data.buyers[0].phmSurvey : null;
+    // get the PHM Survery for the first buyer that has it
+    for (const buyer of data.buyers) {
+      if (buyer.phmSurvey) {
+        firstBuyerPhmSurvey = buyer.phmSurvey;
+        break;
+      }
+    }
 
-    const primaryBuyer = data.buyers.length > 0 ? data.buyers[0] : null;
-
-    const payload: Record<string, unknown> = {
+    const payload: PhmFinalPayload = {
       arrive_id: data.transactionId,
-      agent_id: data.agentId,
-      agent_first: data.agentFirstName,
-      agent_last: data.agentLastName,
-      agent_email: data.agentEmail,
-      agent_phone: data.agentPhone,
-      buyer_first: primaryBuyer?.firstName || null,
-      buyer_last: primaryBuyer?.lastName || null,
-      buyer_email: primaryBuyer?.email || null,
-      buyer_number: '1',
-      buyer_phone: primaryBuyer?.phone || null,
-      buyer_address1: primaryBuyer?.address1 || null,
-      buyer_address2: primaryBuyer?.address2 || null,
-      buyer_city: primaryBuyer?.city || null,
-      buyer_stateOrProvince: primaryBuyer?.state || null,
-      buyer_postalCode: primaryBuyer?.postalCode || null,
-      buyer_country: 'USA',
-      document_id: data.envelopeId,
-      buyer1_name:
-        data.buyers.length > 0
-          ? `${data.buyers[0].firstName || ''} ${data.buyers[0].lastName || ''}`.trim() ||
-            null
-          : null,
-      buyer2_name:
-        data.buyers.length > 1
-          ? `${data.buyers[1].firstName || ''} ${data.buyers[1].lastName || ''}`.trim() ||
-            null
-          : null,
-      buyer1_execution_date:
-        data.buyers.length > 0 ? data.buyers[0].executionDate : null,
-      buyer2_execution_date:
-        data.buyers.length > 1 ? data.buyers[1].executionDate : null,
-      baa_execution_date: data.contractSignedDate
-        ? typeof data.contractSignedDate === 'string'
-          ? data.contractSignedDate
-          : data.contractSignedDate.toISOString()
-        : null,
-      contract_start_date: data.contractStartDate
-        ? typeof data.contractStartDate === 'string'
-          ? data.contractStartDate
-          : data.contractStartDate.toISOString()
-        : null,
-      contract_end_date: data.contractEndDate
-        ? typeof data.contractEndDate === 'string'
-          ? data.contractEndDate
-          : data.contractEndDate.toISOString()
-        : null,
-      commission_percentage: data.agentCommissionPercentage,
-      willFinance: primaryBuyerSurvey?.willFinance ?? null,
-      hasExistingMortgageCompany:
-        primaryBuyerSurvey?.hasExistingMortgageCompany ?? null,
-      interestedInLowerPayment:
-        primaryBuyerSurvey?.interestedInLowerPayment ?? null,
-      abad_execution_date: abadExecutionDate,
+      agent: {
+        agent_id: data.agentId,
+        agent_first: data.agentFirstName,
+        agent_last: data.agentLastName,
+        agent_email: data.agentEmail,
+        agent_phone: data.agentPhone,
+      },
+      buyers: data.buyers.map((buyer, index) => ({
+        buyer_number: (index + 1).toString(),
+        buyer_first: buyer.firstName || null,
+        buyer_last: buyer.lastName || null,
+        buyer_email: buyer.email || null,
+        buyer_phone: buyer.phone || null,
+        buyer_address1: buyer.address1 || null,
+        buyer_address2: buyer.address2 || null,
+        buyer_city: buyer.city || null,
+        buyer_stateOrProvince: buyer.state || null,
+        buyer_postalCode: buyer.postalCode || null,
+        buyer_country: 'USA',
+        buyer_tcpa: buyer.tcpaConsentGiven,
+      })),
+      buyer_agreements: {
+        baa: {
+          buyers_baa: data.buyers.map((buyer, index) => ({
+            buyer_number: (index + 1).toString(),
+            full_name:
+              `${buyer.firstName || ''} ${buyer.lastName || ''}`.trim() || null,
+            execution_date: buyer.executionDate || null,
+          })),
+          document_id: data.envelopeId,
+          baa_execution_date: data.contractSignedDate
+            ? typeof data.contractSignedDate === 'string'
+              ? data.contractSignedDate
+              : data.contractSignedDate.toISOString()
+            : null,
+          contract_start_date: data.contractStartDate
+            ? typeof data.contractStartDate === 'string'
+              ? data.contractStartDate
+              : data.contractStartDate.toISOString()
+            : null,
+          contract_end_date: data.contractEndDate
+            ? typeof data.contractEndDate === 'string'
+              ? data.contractEndDate
+              : data.contractEndDate.toISOString()
+            : null,
+          commission_percentage: data.agentCommissionPercentage,
+          commission_based_upon: data.agentCommissionBasedUpon,
+          commission_fee: data.agentCommissionFee,
+        },
+        has_existing_mortgage_company:
+          firstBuyerPhmSurvey?.hasExistingMortgageCompany ?? null,
+        interested_in_lower_payment:
+          firstBuyerPhmSurvey?.interestedInLowerPayment ?? null,
+        abad_execution_date: firstBuyerPhmSurvey?.submittedAt || null,
+      },
     };
 
     return payload;
@@ -262,7 +273,7 @@ export class PhmLambdaClient {
         buyers,
       );
 
-      const payloadData = this.buildPhmPayloadData(
+      const payloadData = await this.buildPhmPayloadData(
         transaction,
         { agentEmail, agentUser },
         buyers,
@@ -284,7 +295,7 @@ export class PhmLambdaClient {
     }
   }
 
-  private buildPhmPayloadData(
+  private async buildPhmPayloadData(
     transaction: BrokerageTransaction,
     agentInfo: { agentEmail: string; agentUser: User },
     buyers: Party[],
@@ -292,7 +303,7 @@ export class PhmLambdaClient {
     executionDates: Map<string, string | null>,
     agreements: any[],
     phmSurveyData: Record<string, any>,
-  ): PhmPayloadData {
+  ): Promise<PhmPayloadData> {
     const primaryAgreement = agreements.length > 0 ? agreements[0] : null;
 
     this.logger.info(
@@ -309,23 +320,12 @@ export class PhmLambdaClient {
       );
     });
 
-    return {
-      transactionId: transaction.id,
-      envelopeId: transaction.envelopeId || '',
-      agentId: transaction.buyerAgentId || '',
-      agentEmail: agentInfo.agentEmail,
-      agentFirstName: agentInfo.agentUser.firstName || null,
-      agentLastName: agentInfo.agentUser.lastName || null,
-      agentPhone: agentInfo.agentUser.phone || null,
-      agentCommissionPercentage: null,
-      contractStartDate: primaryAgreement?.startDate || null,
-      contractEndDate: primaryAgreement?.endDate || null,
-      contractSignedDate:
-        primaryAgreement?.signedAt || transaction.contractDate || null,
-      buyers: buyers.map((buyer, index) => {
+    const resolvedBuyers = await Promise.all(
+      buyers.map(async (buyer, index) => {
         const buyerUser = buyerUsers[index];
         const buyerSurvey = phmSurveyData[buyer.userId || ''];
         const buyerUserId = buyer.userId || '';
+        const tcpaConsentGiven = await this.getConsentForBuyer(buyer.userId);
         return {
           buyerId: buyer.id,
           firstName: buyerUser.firstName || null,
@@ -338,10 +338,55 @@ export class PhmLambdaClient {
           state: buyerUser.profile?.state || null,
           postalCode: buyerUser.profile?.postalCode || null,
           executionDate: executionDates.get(buyerUserId) || null,
+          tcpaConsentGiven,
+          partyType: buyer.partyType,
           phmSurvey: buyerSurvey,
         };
       }),
+    );
+
+    // order the buyers so that the primary buyer is always first
+    const buyer = resolvedBuyers.find((b) => b.partyType === PartyType.BUYER);
+    const coBuyers = resolvedBuyers.filter(
+      (b) => b.partyType === PartyType.COBUYER,
+    );
+
+    const orderedBuyers = buyer ? [buyer, ...coBuyers] : coBuyers;
+
+    const agreementData = primaryAgreement?.data
+      ? JSON.parse(primaryAgreement.data)
+      : null;
+
+    return {
+      transactionId: transaction.id,
+      envelopeId: transaction.envelopeId || '',
+      agentId: transaction.buyerAgentId || '',
+      agentEmail: agentInfo.agentEmail,
+      agentFirstName: agentInfo.agentUser.firstName || null,
+      agentLastName: agentInfo.agentUser.lastName || null,
+      agentPhone: agentInfo.agentUser.phone || null,
+      agentCommissionPercentage: agreementData?.commission ?? null,
+      agentCommissionBasedUpon: agreementData?.commissionBasedOn ?? null,
+      agentCommissionFee: agreementData?.commissionFee ?? null,
+      contractStartDate: primaryAgreement?.startDate || null,
+      contractEndDate: primaryAgreement?.endDate || null,
+      contractSignedDate:
+        primaryAgreement?.signedAt || transaction.contractDate || null,
+      buyers: orderedBuyers,
     };
+  }
+
+  private async getConsentForBuyer(id: string): Promise<boolean> {
+    // no need to throw an error here. It's okay if the consent doesn't exist
+    try {
+      const { consent } = await this.consentClient.findByUserId(id);
+      return consent.tcpaConsentGiven;
+    } catch (error) {
+      this.logger.warn(
+        `Could not find consent record for co-buyer party with user ID ${id}, that's okay. Returned error ${error?.message || error}`,
+      );
+      return false;
+    }
   }
 
   private async fetchAgentInfo(transaction: BrokerageTransaction): Promise<{
@@ -483,9 +528,8 @@ export class PhmLambdaClient {
       `[SendToPhmLambda] Fetching DocuSign recipients for envelope ${envelopeId}`,
     );
 
-    const envelopeStatus =
-      await this.docusignService.getEnvelopeStatus(envelopeId);
-    const recipients = envelopeStatus.recipients?.signers || [];
+    const recipientList = await this.docusignService.listRecipients(envelopeId);
+    const recipients = recipientList?.signers || [];
 
     buyers.forEach((buyer) => {
       if (buyer.userId) {
