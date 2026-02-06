@@ -11,9 +11,9 @@ import {
 import { AgentCommunicationPreference } from '@hsoa/hsoa-api-brokerage';
 
 export class CompleteProfileRequest {
-  @ApiProperty({ description: 'User ID from Cognito (sub)' })
+  @ApiProperty({ description: 'User Sub from Cognito' })
   @IsNotEmpty()
-  userId: string;
+  sub: string;
 
   @ApiProperty({ description: 'First name' })
   @IsNotEmpty()

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 import {
@@ -25,11 +29,11 @@ export class ProfileService {
     private readonly logger: LoggerService,
   ) {}
 
-  async getProfile(userId: string): Promise<GetProfileResponse | null> {
+  async getProfileBySub(sub: string): Promise<GetProfileResponse | null> {
     // Fetch user - will throw NotFoundException if not found (404)
     const userResponse = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findBySub(userId),
-      `Failed to retrieve user profile for ${userId}`,
+      () => this.userClient.findBySub(sub),
+      `[getProfileBySub] - Failed to retrieve user profile with sub: ${sub}`,
       this.logger,
       ProfileService.name,
     );
@@ -59,8 +63,14 @@ export class ProfileService {
     // Check TCPA consent status using database user ID
     const tcpaConsentGiven = await this.getTcpaConsentStatus(user.id);
 
+    if (!user.sub) {
+      throw new InternalServerErrorException(
+        'Agent profile does not have associated sub',
+      );
+    }
+
     return {
-      userId: user.sub || userId,
+      userId: user.id,
       firstName: user.firstName ?? '',
       lastName: user.lastName ?? '',
       email: user.email,
@@ -85,7 +95,7 @@ export class ProfileService {
   async completeUserProfile(
     request: CompleteProfileRequest,
   ): Promise<CompleteProfileResponse> {
-    const existingUser = await this.findAndValidateUser(request.userId);
+    const existingUser = await this.findAndValidateUser(request.sub);
     await this.updateUserInformation(existingUser.user, request);
     const agentId = await this.createOrUpdateAgentProfile(
       existingUser.user.id,
@@ -93,16 +103,16 @@ export class ProfileService {
     );
 
     return {
-      userId: request.userId,
+      userId: request.sub,
       agentId,
       message: 'Profile completed successfully',
     };
   }
 
-  private async findAndValidateUser(userId: string): Promise<GetUserResponse> {
+  private async findAndValidateUser(sub: string): Promise<GetUserResponse> {
     const user = await withMicroserviceErrorHandling<GetUserResponse>(
-      () => this.userClient.findBySub(userId),
-      `Failed to retrieve user information for ${userId}`,
+      () => this.userClient.findBySub(sub),
+      `[findAndValidateUser] - Failed to retrieve user information for user with sub: ${sub}`,
       this.logger,
       ProfileService.name,
     );

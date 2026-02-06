@@ -112,7 +112,7 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
 
       // Step 1: Complete profile
       await service.completeUserProfile({
-        userId: COGNITO_SUB,
+        sub: COGNITO_SUB,
         firstName: 'John',
         lastName: 'Doe',
         phone: '+15035551234',
@@ -135,7 +135,7 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
         return Promise.resolve(null);
       });
 
-      const profile = await service.getProfile(COGNITO_SUB);
+      const profile = await service.getProfileBySub(COGNITO_SUB);
 
       // BUG: This fails because getProfile looks up with COGNITO_SUB
       // but agent was created with INTERNAL_USER_ID

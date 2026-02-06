@@ -29,10 +29,10 @@ import { UpdateTcpaConsentRequest } from './dto/update-tcpa-consent.request';
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
 
-  @Get(':userId')
+  @Get(':sub')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get user profile by Cognito user ID (sub)' })
+  @ApiOperation({ summary: 'Get user profile by Cognito (sub)' })
   @ApiResponse({
     status: 200,
     description: 'User profile found',
@@ -42,10 +42,10 @@ export class ProfileController {
     status: 404,
     description: 'User profile not found',
   })
-  async getProfile(
-    @Param('userId') userId: string,
+  async getProfileBySub(
+    @Param('sub') sub: string,
   ): Promise<GetProfileResponse | null> {
-    return this.profileService.getProfile(userId);
+    return this.profileService.getProfileBySub(sub);
   }
 
   @Post('complete')
@@ -94,7 +94,7 @@ export class ProfileController {
     return this.profileService.updateBuyerTcpaConsent(userId, request);
   }
 
-  @Post('agents/:userId/tcpa-consent')
+  @Post('agents/:sub/tcpa-consent')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
@@ -102,7 +102,7 @@ export class ProfileController {
     description: 'Allows an agent to provide TCPA consent for communications',
   })
   @ApiParam({
-    name: 'userId',
+    name: 'sub',
     description: 'Agent user ID',
     example: '548874b8-d021-707b-d0c6-5a844aba6d98',
   })
@@ -115,9 +115,9 @@ export class ProfileController {
     description: 'User not found',
   })
   async updateAgentTcpaConsent(
-    @Param('userId') userId: string,
+    @Param('sub') sub: string,
     @Body() request: UpdateTcpaConsentRequest,
   ): Promise<void> {
-    return this.profileService.updateAgentTcpaConsent(userId, request);
+    return this.profileService.updateAgentTcpaConsent(sub, request);
   }
 }

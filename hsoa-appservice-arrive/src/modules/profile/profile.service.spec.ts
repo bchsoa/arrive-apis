@@ -148,7 +148,7 @@ describe('ProfileService', () => {
       } as any);
 
       // Act: Call getProfile with Cognito sub (what Flutter sends)
-      const result = await service.getProfile(COGNITO_SUB);
+      const result = await service.getProfileBySub(COGNITO_SUB);
 
       // Assert: Agent should be found and profile should be complete
       // This test FAILS with the current buggy implementation because:
@@ -198,7 +198,7 @@ describe('ProfileService', () => {
         new NotFoundException('Consent not found'),
       );
 
-      const result = await service.getProfile(COGNITO_SUB);
+      const result = await service.getProfileBySub(COGNITO_SUB);
 
       // User data IS returned (this works)
       expect(result?.firstName).toBe('John');
@@ -216,7 +216,7 @@ describe('ProfileService', () => {
         new NotFoundException('User not found'),
       );
 
-      await expect(service.getProfile(COGNITO_SUB)).rejects.toThrow(
+      await expect(service.getProfileBySub(COGNITO_SUB)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -252,7 +252,7 @@ describe('ProfileService', () => {
 
       // Act
       const result = await service.completeUserProfile({
-        userId: COGNITO_SUB, // Flutter sends Cognito sub
+        sub: COGNITO_SUB, // Flutter sends Cognito sub
         firstName: 'John',
         lastName: 'Doe',
         phone: '+15035551234',
