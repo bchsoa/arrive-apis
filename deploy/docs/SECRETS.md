@@ -43,19 +43,55 @@ This document explains how secrets are managed across environments for the Arriv
 | Environment Variable | AWS Secret Path | Property | Description |
 |---------------------|-----------------|----------|-------------|
 | `COGNITO_USER_POOL_ID` | `arrive/{env}/cognito` | `userPoolId` | Cognito User Pool ID |
-| `COGNITO_CLIENT_ID` | `arrive/{env}/cognito` | `clientId` | Cognito App Client ID |
+| `COGNITO_APP_CLIENT_ID` | `arrive/{env}/cognito` | `clientId` | Cognito App Client ID |
 | `DOCUSIGN_INTEGRATION_KEY` | `arrive/{env}/docusign` | `integrationKey` | DocuSign Integration Key |
-| `DOCUSIGN_USER_ID` | `arrive/{env}/docusign` | `userId` | DocuSign User ID |
 | `DOCUSIGN_PRIVATE_KEY_BASE64` | `arrive/{env}/docusign` | `privateKeyBase64` | DocuSign Private Key (base64) |
-| `DOCUSIGN_BAA_TEMPLATE_ID` | `arrive/{env}/docusign` | `baaTemplateId` | DocuSign BAA Template ID |
+| `ESIGN_WEBHOOK_SECRET` | `arrive/{env}/docusign` | `webhookSecret` | DocuSign webhook HMAC secret |
+| `LOKI_HOST` | `arrive/{env}/loki-push` | `host` | Loki push gateway host |
+| `LOKI_PASSWORD` | `arrive/{env}/loki-push` | `password` | Loki push gateway password |
+| `PHM_LAMBDA_API_KEY` | `arrive/{env}/phm` | `phmLambdaApiKey` | PHM Lambda API key |
 
-**Non-secret configuration (set in values.yaml configMapValues section):**
+**Non-secret configuration (ConfigMap — from values.yaml defaults or workflow `--set` overrides):**
 - `COGNITO_REGION` - AWS region for Cognito
-- `DOCUSIGN_AUTH_SERVER` - DocuSign auth server URL
-- `DOCUSIGN_API_HOST` - DocuSign API host URL
+- `DOCUSIGN_AUTH_SERVER` - DocuSign auth server URL (values.yaml default: demo; prod workflow overrides to production)
+- `DOCUSIGN_API_HOST` - DocuSign API host URL (same pattern)
 - `DOCUSIGN_API_VERSION` - DocuSign API version
 - `DOCUSIGN_REDIRECT_URI` - OAuth redirect URI
 - `DOCUSIGN_SCOPES` - OAuth scopes
+- `DOCUSIGN_USER_ID` - DocuSign User ID (**from GitHub Environment variable** `${{ vars.DOCUSIGN_USER_ID }}`)
+- `DOCUSIGN_BAA_TEMPLATE_ID` - BAA Template ID (**from GitHub Environment variable** `${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}`)
+- `DOCUSIGN_NUM_COBUYERS_ALLOWED` - Max co-buyers allowed
+- Service URLs (`AUTH_SERVICE_URL`, `BROKERAGE_SERVICE_URL`, etc.)
+- `BUYER_APP_URL`, `AGENT_APP_URL`, `PHM_LAMBDA_URL`
+
+### hsoa-microservice-documents
+
+| Environment Variable | AWS Secret Path | Property | Description |
+|---------------------|-----------------|----------|-------------|
+| `DATABASE_HOST` | `arrive/{env}/rds` | `host` | RDS host |
+| `DATABASE_PORT` | `arrive/{env}/rds` | `port` | RDS port |
+| `DATABASE_NAME` | `arrive/{env}/rds` | `dbname` | Database name |
+| `DATABASE_USER` | `arrive/{env}/rds` | `username` | Database username |
+| `DATABASE_PASSWORD` | `arrive/{env}/rds` | `password` | Database password |
+| `DOCUSIGN_INTEGRATION_KEY` | `arrive/{env}/docusign` | `integrationKey` | DocuSign Integration Key |
+| `DOCUSIGN_PRIVATE_KEY_BASE64` | `arrive/{env}/docusign` | `privateKeyBase64` | DocuSign Private Key (base64) |
+| `AWS_S3_BUCKET` | `arrive/{env}/docusign` | `AWS_S3_BUCKET` | S3 bucket for document storage |
+| `AWS_ACCESS_KEY_ID` | `arrive/{env}/docusign` | `AWS_ACCESS_KEY_ID` | S3 access key |
+| `AWS_SECRET_ACCESS_KEY` | `arrive/{env}/docusign` | `AWS_SECRET_ACCESS_KEY` | S3 secret key |
+| `STORAGE_SIGNING_SECRET` | `arrive/{env}/docusign` | `STORAGE_SIGNING_SECRET` | JWT signing secret for secure document URLs |
+| `LOKI_HOST` | `arrive/{env}/loki-push` | `host` | Loki push gateway host |
+| `LOKI_PASSWORD` | `arrive/{env}/loki-push` | `password` | Loki push gateway password |
+
+**Non-secret configuration (ConfigMap — from values.yaml defaults or workflow `--set` overrides):**
+- `DATABASE_SCHEMA` - PostgreSQL schema (`documents`)
+- `DATABASE_SSL` - SSL mode (true for RDS, false for ephemeral)
+- `DOCUSIGN_AUTH_SERVER` - DocuSign auth server URL
+- `DOCUSIGN_API_HOST` - DocuSign API host URL
+- `DOCUSIGN_USER_ID` - DocuSign User ID (**from GitHub Environment variable**)
+- `DOCUSIGN_BAA_TEMPLATE_ID` - BAA Template ID (**from GitHub Environment variable**)
+- `STORAGE_PROVIDER` - Storage backend (`s3`)
+- `AWS_REGION` - AWS region for S3
+- Service URLs, `AGENT_APP_URL`, `BUYER_APP_URL`
 
 ### hsoa-appservice-auth, hsoa-microservice-brokerage, hsoa-microservice-consumer
 
@@ -109,11 +145,17 @@ This document explains how secrets are managed across environments for the Arriv
 ```json
 {
   "integrationKey": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-  "userId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
   "privateKeyBase64": "base64-encoded-private-key",
-  "baaTemplateId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+  "webhookSecret": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "AWS_S3_BUCKET": "your-s3-bucket-name",
+  "AWS_ACCESS_KEY_ID": "AKIAxxxxxxxxxxxxxxxxxx",
+  "AWS_SECRET_ACCESS_KEY": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "STORAGE_SIGNING_SECRET": "your-signing-secret"
 }
 ```
+
+> **Note:** `userId` and `baaTemplateId` were moved out of this secret into ConfigMaps
+> (populated from GitHub Environment variables). See [DOCUSIGN_CONFIG_GUIDE.md](DOCUSIGN_CONFIG_GUIDE.md).
 
 ### arrive/sandbox/sendgrid
 ```json
@@ -160,10 +202,10 @@ This document explains how secrets are managed across environments for the Arriv
 |------------|-------------|-------------|---------------------|
 | PR Builds (ephemeral) | sandbox | sscawse1bae-eks-1 | `arrive/sandbox/` |
 | Sandbox | sandbox | sscawse1bae-eks-1 | `arrive/sandbox/` |
-| Dev | dev | TBD | `arrive/dev/` |
-| UAT | uat | TBD | `arrive/uat/` |
-| Staging | staging | TBD | `arrive/staging/` |
-| Production | prod | TBD | `arrive/prod/` |
+| Dev | dev | sscawse1VAE-eks-1 | `arrive/dev/` |
+| Test | test | sscawse1tae-eks-1 | `arrive/test/` |
+| Staging | staging | sscawse1gae-eks-1 | `arrive/stage/` |
+| Production | prod | sscawse1pae-eks-1 | `arrive/prod/` |
 
 ## How It Works
 
@@ -171,13 +213,22 @@ This document explains how secrets are managed across environments for the Arriv
 All non-secret configuration is stored in **ConfigMaps** (visible in Rancher UI):
 - Service URLs, ports, database schemas
 - Environment metadata (sandbox/dev/prod, ephemeral flag)
-- Non-sensitive DocuSign/Cognito settings
+- Non-sensitive DocuSign settings (`AUTH_SERVER`, `API_HOST`, `USER_ID`, `BAA_TEMPLATE_ID`)
+- Non-sensitive Cognito settings (`COGNITO_REGION`)
+
+**Source of truth for ConfigMap values:**
+- **values.yaml defaults** — base values (demo DocuSign URLs, service ports, etc.)
+- **Workflow `--set` overrides** — environment-specific values that differ from defaults
+- **GitHub Environment variables** — `DOCUSIGN_USER_ID` and `DOCUSIGN_BAA_TEMPLATE_ID` are sourced from GitHub Environment settings (repo → Settings → Environments → `<env>`). This pattern will expand to cover more configMapValues over time.
+
+> **Future direction:** Move all workflow-hardcoded configMapValues (service URLs, app URLs, etc.) into GitHub Environment variables so environment-specific config is managed in one place.
 
 ### Secret Management
 Sensitive data is stored in AWS Secrets Manager and synced via External Secrets Operator:
 - Database credentials (host, user, password)
-- API keys (SendGrid, Twilio, DocuSign)
-- Cognito credentials
+- API keys (SendGrid, Twilio)
+- DocuSign secrets (integration key, private key, webhook secret, S3 credentials)
+- Cognito credentials (pool ID, client ID)
 
 ### For PR Builds (Ephemeral)
 1. **Database services** (auth, brokerage, consumer): Use ephemeral PostgreSQL pod with credentials in ConfigMap
@@ -185,13 +236,14 @@ Sensitive data is stored in AWS Secrets Manager and synced via External Secrets 
 3. This allows real integration testing without exposing production DB
 4. ConfigMap shows: `EPHEMERAL=true`, for DB services includes `DATABASE_HOST=postgres.<namespace>.svc.cluster.local`
 
-### For Sandbox/Dev/UAT/Prod
+### For Sandbox/Dev/Test/Stage/Prod
 1. All services use **External Secrets** from AWS Secrets Manager
 2. Workflow sets `--set externalSecrets.enabled=true`
 3. ESO pulls secrets and creates K8s Secrets
 4. **Database services:** ConfigMap has only `DATABASE_SCHEMA` and `DATABASE_SSL`; Secret has all DB credentials (RDS)
-5. **Non-database services:** ConfigMap has service URLs and non-secret config; Secret has API credentials
+5. **Non-database services:** ConfigMap has service URLs, DocuSign non-secrets (USER_ID, BAA_TEMPLATE_ID, AUTH_SERVER, API_HOST), and other non-secret config; Secret has API credentials (integration key, private key, etc.)
 6. Pods read both ConfigMap (non-secret) and Secrets (sensitive) as environment variables
+7. `DOCUSIGN_USER_ID` and `DOCUSIGN_BAA_TEMPLATE_ID` come from **GitHub Environment variables** via workflow `--set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}"`
 
 ## Adding a New Secret
 
@@ -297,4 +349,24 @@ kubectl annotate externalsecret <name> -n <namespace> force-sync=$(date +%s)
 - See service discovery URLs
 - Track environment differences (sandbox vs dev vs prod)
 - Audit configuration changes via Rancher UI
+- Promote/swap DocuSign config (USER_ID, BAA_TEMPLATE_ID) via Rancher kubectl shell without AWS access
 
+## GitHub Environment Variables
+
+Some ConfigMap values are **sourced from GitHub Environment variables** rather than hardcoded in workflows. This allows updating config without code changes.
+
+| GitHub Variable | Used In | Workflow Reference | Scope |
+|---|---|---|---|
+| `DOCUSIGN_USER_ID` | arrive-api, documents | `${{ vars.DOCUSIGN_USER_ID }}` | Environment (dev, test, stage, prod, sandbox) |
+| `DOCUSIGN_BAA_TEMPLATE_ID` | arrive-api, documents | `${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}` | Environment |
+| `SANDBOX_DOCUSIGN_USER_ID` | arrive-api, documents | `${{ vars.SANDBOX_DOCUSIGN_USER_ID }}` | Repo-level (PR branches only) |
+| `SANDBOX_DOCUSIGN_BAA_TEMPLATE_ID` | arrive-api, documents | `${{ vars.SANDBOX_DOCUSIGN_BAA_TEMPLATE_ID }}` | Repo-level (PR branches only) |
+
+**To update:** Repo → Settings → Environments → select environment → Variables
+
+> **Future:** More configMapValues (service URLs, app URLs, PHM_LAMBDA_URL, etc.) will be migrated to GitHub Environment variables to centralize environment-specific config management.
+
+## See Also
+
+- [DOCUSIGN_CONFIG_GUIDE.md](DOCUSIGN_CONFIG_GUIDE.md) — DocuSign configuration inspection, updates, and testing
+- [DOCUSIGN_SECRET_SWAP_PROCEDURE.md](DOCUSIGN_SECRET_SWAP_PROCEDURE.md) — DocuSign secret rotation (integration key, private key)

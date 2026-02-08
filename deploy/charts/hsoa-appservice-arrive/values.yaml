@@ -70,15 +70,9 @@ externalSecrets:
     DOCUSIGN_INTEGRATION_KEY:
       key: arrive/sandbox/docusign
       property: integrationKey
-    DOCUSIGN_USER_ID:
-      key: arrive/sandbox/docusign
-      property: userId
     DOCUSIGN_PRIVATE_KEY_BASE64:
       key: arrive/sandbox/docusign
       property: privateKeyBase64
-    DOCUSIGN_BAA_TEMPLATE_ID:
-      key: arrive/sandbox/docusign
-      property: baaTemplateId
     ESIGN_WEBHOOK_SECRET:
       key: arrive/sandbox/docusign
       property: webhookSecret
@@ -112,11 +106,16 @@ configMapValues:
   # Cognito region (not a secret)
   COGNITO_REGION: "us-east-1"
   # DocuSign non-secret configuration
+  # NOTE: DOCUSIGN_USER_ID and DOCUSIGN_BAA_TEMPLATE_ID are in ConfigMap (not secrets)
+  # so developers can promote/swap template IDs via Rancher kubectl without AWS access.
+  # Only integration key, private key, and webhook secret remain as ExternalSecrets.
   DOCUSIGN_AUTH_SERVER: "https://account-d.docusign.com"
   DOCUSIGN_API_HOST: "https://demo.docusign.net/restapi"
   DOCUSIGN_API_VERSION: "v2/"
   DOCUSIGN_REDIRECT_URI: "http://localhost:3000"
   DOCUSIGN_SCOPES: "signature impersonation"
+  DOCUSIGN_USER_ID: "REPLACE_VIA_WORKFLOW_OR_CONFIGMAP"
+  DOCUSIGN_BAA_TEMPLATE_ID: "REPLACE_VIA_WORKFLOW_OR_CONFIGMAP"
   DOCUSIGN_NUM_COBUYERS_ALLOWED: 3
   BUYER_APP_URL: "https://app.sandbox.arrivehome.net"
   AGENT_APP_URL: "https://agent.sandbox.arrivehome.net"
@@ -144,11 +143,11 @@ configMapValues:
 
 resources:
   requests:
-    memory: "256Mi"
-    cpu: "100m"
+    memory: "384Mi"
+    cpu: "200m"
   limits:
-    memory: "512Mi"
-    cpu: "500m"
+    memory: "768Mi"
+    cpu: "1000m"
 
 # Health checks
 livenessProbe:
@@ -194,6 +193,6 @@ autoscaling:
           value: 100
           periodSeconds: 15
         - type: Pods
-          value: 4
+          value: 10
           periodSeconds: 15
       selectPolicy: Max

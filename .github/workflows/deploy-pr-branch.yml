@@ -505,6 +505,7 @@ jobs:
             --set ingress.enabled=true \
             --set ingress.hostname=$API_HOSTNAME \
             --set ingress.groupName="arrive-sandbox" \
+            --set ingress.groupOrder=50 \
             --set ingress.enableCatchAll=false \
             --set configMapValues.EPHEMERAL="true" \
             --set configMapValues.NAMESPACE="${NAMESPACE}" \
@@ -517,6 +518,8 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.${NAMESPACE}.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.sandbox.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.SANDBOX_DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.SANDBOX_DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/sandbox/phm" \
@@ -821,6 +824,8 @@ jobs:
             --set configMapValues.DATABASE_SSL="false" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.SANDBOX_DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.SANDBOX_DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
             --set configMapValues.AGENT_APP_URL="https://agent.sandbox.arrivehome.net" \
@@ -839,12 +844,8 @@ jobs:
             --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/sandbox/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/sandbox/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/sandbox/docusign" \
             --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.property="STORAGE_SIGNING_SECRET" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.${NAMESPACE}.svc.cluster.local:3001" \

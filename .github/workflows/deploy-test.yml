@@ -367,9 +367,7 @@ jobs:
             --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/test/cognito" \
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/test/cognito" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/test/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/test/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/test/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/test/docusign" \
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/test/docusign" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
@@ -381,13 +379,21 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.test.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.test.arrivehome.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/test/phm" \
             --set configMapValues.PHM_LAMBDA_URL="https://gq23vkcgu2.execute-api.us-east-1.amazonaws.com/Test/" \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=384Mi \
+            --set resources.limits.cpu=1000m \
+            --set resources.limits.memory=768Mi \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=2 \
+            --set autoscaling.minReplicas=6 \
             --set autoscaling.maxReplicas=200 \
+            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
+            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -531,9 +537,15 @@ jobs:
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=384Mi \
+            --set resources.limits.cpu=1000m \
+            --set resources.limits.memory=768Mi \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=2 \
+            --set autoscaling.minReplicas=3 \
             --set autoscaling.maxReplicas=200 \
+            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
+            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -675,9 +687,15 @@ jobs:
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=384Mi \
+            --set resources.limits.cpu=1000m \
+            --set resources.limits.memory=768Mi \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=2 \
+            --set autoscaling.minReplicas=4 \
             --set autoscaling.maxReplicas=200 \
+            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
+            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -821,9 +839,15 @@ jobs:
             --set configMapValues.MESSAGING_SERVICE_URL="http://messaging.messaging.svc.cluster.local:3004" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=384Mi \
+            --set resources.limits.cpu=1000m \
+            --set resources.limits.memory=768Mi \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=200 \
+            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
+            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -971,9 +995,15 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=384Mi \
+            --set resources.limits.cpu=1000m \
+            --set resources.limits.memory=768Mi \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=200 \
+            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
+            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -1119,18 +1149,16 @@ jobs:
             --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/test/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/test/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/test/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/test/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/test/docusign" \
             --set configMapValues.ENV="test" \
             --set configMapValues.NODE_ENV="development" \
             --set configMapValues.NAMESPACE="documents" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
@@ -1142,9 +1170,15 @@ jobs:
             --set configMapValues.BUYER_APP_URL="https://app.test.arrivehome.net" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
+            --set resources.requests.cpu=200m \
+            --set resources.requests.memory=512Mi \
+            --set resources.limits.cpu=1000m \
+            --set resources.limits.memory=1Gi \
             --set autoscaling.enabled=true \
-            --set autoscaling.minReplicas=2 \
+            --set autoscaling.minReplicas=10 \
             --set autoscaling.maxReplicas=200 \
+            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
+            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s

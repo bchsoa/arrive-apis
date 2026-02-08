@@ -205,26 +205,17 @@ jobs:
       - name: Determine final outputs
         id: final
         run: |
-          # For release: use file-based detection
+          # For release: deploy ALL services (release = validated RC, deploy everything)
           # For manual: respect service selection
           if [[ "${{ github.event_name }}" == "release" ]]; then
-            echo "appservice-arrive=${{ steps.changes.outputs.appservice-arrive }}" >> $GITHUB_OUTPUT
-            echo "appservice-auth=${{ steps.changes.outputs.appservice-auth }}" >> $GITHUB_OUTPUT
-            echo "microservice-brokerage=${{ steps.changes.outputs.microservice-brokerage }}" >> $GITHUB_OUTPUT
-            echo "microservice-consumer=${{ steps.changes.outputs.microservice-consumer }}" >> $GITHUB_OUTPUT
-            echo "microservice-messaging=${{ steps.changes.outputs.microservice-messaging }}" >> $GITHUB_OUTPUT
-            echo "microservice-documents=${{ steps.changes.outputs.microservice-documents }}" >> $GITHUB_OUTPUT
-            
-            if [[ "${{ steps.changes.outputs.appservice-arrive }}" == "true" ]] || \
-               [[ "${{ steps.changes.outputs.appservice-auth }}" == "true" ]] || \
-               [[ "${{ steps.changes.outputs.microservice-brokerage }}" == "true" ]] || \
-               [[ "${{ steps.changes.outputs.microservice-consumer }}" == "true" ]] || \
-               [[ "${{ steps.changes.outputs.microservice-messaging }}" == "true" ]] || \
-               [[ "${{ steps.changes.outputs.microservice-documents }}" == "true" ]]; then
-              echo "any-changed=true" >> $GITHUB_OUTPUT
-            else
-              echo "any-changed=false" >> $GITHUB_OUTPUT
-            fi
+            echo "🚀 Release deployment: deploying all services"
+            echo "appservice-arrive=true" >> $GITHUB_OUTPUT
+            echo "appservice-auth=true" >> $GITHUB_OUTPUT
+            echo "microservice-brokerage=true" >> $GITHUB_OUTPUT
+            echo "microservice-consumer=true" >> $GITHUB_OUTPUT
+            echo "microservice-messaging=true" >> $GITHUB_OUTPUT
+            echo "microservice-documents=true" >> $GITHUB_OUTPUT
+            echo "any-changed=true" >> $GITHUB_OUTPUT
           else
             # Manual dispatch
             SERVICE="${{ github.event.inputs.service }}"
@@ -410,6 +401,7 @@ jobs:
       contents: read
     environment:
       name: prod
+      url: https://api.arrivehome.net/health
     steps:
       - uses: actions/checkout@v4
         with:
@@ -460,9 +452,7 @@ jobs:
             --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/prod/cognito" \
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/prod/cognito" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/prod/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/prod/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/prod/docusign" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
@@ -476,6 +466,8 @@ jobs:
             --set configMapValues.AGENT_APP_URL="https://agent.arrivehome.net" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net/restapi" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/prod/phm" \
@@ -1185,18 +1177,16 @@ jobs:
             --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/prod/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/prod/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/prod/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/prod/docusign" \
             --set configMapValues.ENV="prod" \
             --set configMapValues.NODE_ENV="production" \
             --set configMapValues.NAMESPACE="documents" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://na4.docusign.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
@@ -1247,9 +1237,9 @@ jobs:
   summary:
     name: Deployment Summary
     runs-on: arrive-apps-linux-large
-    environment:
-      name: prod
-      url: https://api.arrivehome.net/health
+    # environment:
+    #   name: prod
+    #   url: https://api.arrivehome.net/health
     needs:
       - deploy-appservice-arrive
       - deploy-appservice-auth

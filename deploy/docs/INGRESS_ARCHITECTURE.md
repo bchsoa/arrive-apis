@@ -14,9 +14,17 @@ Traffic flow varies by environment based on security requirements:
 | Environment | Path | Reason |
 |-------------|------|--------|
 | **Prod** | Barracuda WAF → Ingress VPC → Palo Alto → TGW → Spoke NLB → K8s ALB → Pods | No IGW in prod VPC, highest security |
-| **Test/Stage** | Barracuda WAF → Ingress VPC → Palo Alto → TGW → Spoke NLB → K8s ALB → Pods | WAF/IDS protection |
+| **Stage** | Barracuda WAF → Ingress VPC → Palo Alto → TGW → Spoke NLB → K8s ALB → Pods | WAF/IDS protection |
+| **Test** | CloudFront (+ AWS WAF) → K8s ALB → Pods | Switched Feb 2026 from Barracuda for testing |
 | **Dev** | CloudFront → K8s ALB → Pods | Direct (no Barracuda), for rapid iteration |
 | **Sandbox** | Direct ALB (*.sandbox.arrivehome.net) → Pods | Direct public ALB for PR testing |
+
+> **Note (Feb 2026):** Test environment was switched from Barracuda WAF to CloudFront with AWS WAF v2. The CloudFront distributions are:
+> - `api.test.arrivehome.net` → `deyg84wgzkyb4.cloudfront.net` (E1VO3NV898GUZS)
+> - `agent.test.arrivehome.net` → `d3lylzjrphr7l.cloudfront.net` (EZXBQFX3S9M3I)
+> - `app.test.arrivehome.net` → `d1tjtdhr0u398d.cloudfront.net` (ERGRO5F7C7TK1)
+>
+> AWS WAF is configured with "Barracuda" web ACL containing AWS managed rules in Count mode.
 
 ---
 

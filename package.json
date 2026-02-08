@@ -1,6 +1,6 @@
 {
   "name": "hsoa-arrive-apis",
-  "version": "0.0.1",
+  "version": "1.2.0",
   "private": true,
   "packageManager": "pnpm@10.21.0",
   "scripts": {

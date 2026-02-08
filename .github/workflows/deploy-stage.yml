@@ -365,6 +365,7 @@ jobs:
       contents: read
     environment:
       name: stage
+      url: https://api.stage.arrivehome.net/health
     steps:
       - uses: actions/checkout@v4
         with:
@@ -417,9 +418,7 @@ jobs:
             --set externalSecrets.secrets.COGNITO_USER_POOL_ID.key="arrive/stage/cognito" \
             --set externalSecrets.secrets.COGNITO_APP_CLIENT_ID.key="arrive/stage/cognito" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/stage/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/stage/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.ESIGN_WEBHOOK_SECRET.key="arrive/stage/docusign" \
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
@@ -431,6 +430,8 @@ jobs:
             --set configMapValues.DOCUMENTS_SERVICE_URL="http://documents.documents.svc.cluster.local:3005" \
             --set configMapValues.BUYER_APP_URL="https://app.stage.arrivehome.net" \
             --set configMapValues.AGENT_APP_URL="https://agent.stage.arrivehome.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/stage/phm" \
@@ -1176,18 +1177,16 @@ jobs:
             --set externalSecrets.secrets.AWS_SECRET_ACCESS_KEY.property="AWS_SECRET_ACCESS_KEY" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_INTEGRATION_KEY.property="integrationKey" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.key="arrive/stage/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_USER_ID.property="userId" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.key="arrive/stage/docusign" \
             --set externalSecrets.secrets.DOCUSIGN_PRIVATE_KEY_BASE64.property="privateKeyBase64" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.key="arrive/stage/docusign" \
-            --set externalSecrets.secrets.DOCUSIGN_BAA_TEMPLATE_ID.property="baaTemplateId" \
             --set externalSecrets.secrets.STORAGE_SIGNING_SECRET.key="arrive/stage/docusign" \
             --set configMapValues.ENV="stage" \
             --set configMapValues.NODE_ENV="staging" \
             --set configMapValues.NAMESPACE="documents" \
             --set configMapValues.DOCUSIGN_AUTH_SERVER="https://account-d.docusign.com" \
             --set configMapValues.DOCUSIGN_API_HOST="https://demo.docusign.net" \
+            --set configMapValues.DOCUSIGN_USER_ID="${{ vars.DOCUSIGN_USER_ID }}" \
+            --set configMapValues.DOCUSIGN_BAA_TEMPLATE_ID="${{ vars.DOCUSIGN_BAA_TEMPLATE_ID }}" \
             --set configMapValues.STORAGE_PROVIDER="s3" \
             --set configMapValues.AWS_REGION="us-east-1" \
             --set configMapValues.AUTH_SERVICE_URL="http://auth.authservice.svc.cluster.local:3001" \
@@ -1238,9 +1237,9 @@ jobs:
   summary:
     name: Deployment Summary
     runs-on: arrive-apps-linux-large
-    environment:
-      name: stage
-      url: https://api.stage.arrivehome.net/health
+    # environment:
+    #   name: stage
+    #   url: https://api.stage.arrivehome.net/health
     if: always()
     needs:
       - deploy-appservice-arrive
