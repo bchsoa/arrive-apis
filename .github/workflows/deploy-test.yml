@@ -392,8 +392,6 @@ jobs:
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=6 \
             --set autoscaling.maxReplicas=200 \
-            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
-            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/arrive-api -n arrive-apis --timeout=600s
@@ -544,8 +542,6 @@ jobs:
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=3 \
             --set autoscaling.maxReplicas=200 \
-            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
-            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/auth -n authservice --timeout=600s
@@ -694,8 +690,6 @@ jobs:
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=4 \
             --set autoscaling.maxReplicas=200 \
-            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
-            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/brokerage -n brokerage --timeout=600s
@@ -846,8 +840,6 @@ jobs:
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=200 \
-            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
-            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/consumer -n consumer --timeout=600s
@@ -1002,8 +994,6 @@ jobs:
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=200 \
-            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
-            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/messaging -n messaging --timeout=600s
@@ -1177,8 +1167,6 @@ jobs:
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=10 \
             --set autoscaling.maxReplicas=200 \
-            --set autoscaling.behavior.scaleUp.policies[0].value=100 \
-            --set autoscaling.behavior.scaleUp.policies[1].value=10 \
             --timeout 600s
 
           kubectl rollout status deployment/documents -n documents --timeout=600s
