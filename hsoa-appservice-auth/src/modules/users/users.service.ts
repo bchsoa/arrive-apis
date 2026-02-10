@@ -203,7 +203,7 @@ export class UsersService {
         );
       }
 
-      if (!user.sub) {
+      if (user.sub !== sub) {
         // Link Cognito identity to existing user record
         this.logger.info(
           `[${UsersService.name}] - Linking Cognito identity to existing user: ${user.id}`,
