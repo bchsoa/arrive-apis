@@ -384,7 +384,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/test/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/test/phm" \
-            --set configMapValues.PHM_LAMBDA_URL="https://gq23vkcgu2.execute-api.us-east-1.amazonaws.com/Test/" \
+            --set configMapValues.PHM_LAMBDA_URL="${{ vars.PHM_LAMBDA_URL }}" \
             --set resources.requests.cpu=200m \
             --set resources.requests.memory=384Mi \
             --set resources.limits.cpu=1000m \

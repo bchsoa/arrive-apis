@@ -471,7 +471,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/prod/phm" \
-            --set configMapValues.PHM_LAMBDA_URL="https://19y51jsrvj.execute-api.us-east-1.amazonaws.com/Prod/" \
+            --set configMapValues.PHM_LAMBDA_URL="${{ vars.PHM_LAMBDA_URL }}" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=200 \

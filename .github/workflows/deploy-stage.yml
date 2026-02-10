@@ -435,7 +435,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/stage/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/stage/phm" \
-            --set configMapValues.PHM_LAMBDA_URL="https://qxerb1jos6.execute-api.us-east-1.amazonaws.com/Stage/" \
+            --set configMapValues.PHM_LAMBDA_URL="${{ vars.PHM_LAMBDA_URL }}" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=50 \

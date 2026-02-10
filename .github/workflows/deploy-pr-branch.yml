@@ -523,7 +523,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/sandbox/phm" \
-            --set configMapValues.PHM_LAMBDA_URL="https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/" \
+            --set configMapValues.PHM_LAMBDA_URL="${{ vars.SANDBOX_PHM_LAMBDA_URL }}" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=3 \
