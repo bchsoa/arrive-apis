@@ -11,5 +11,6 @@ import { DocumentTemplatesService } from './document-templates.service';
   ],
   controllers: [DocumentTemplatesController],
   providers: [DocumentTemplatesService],
+  exports: [DocumentTemplatesService],
 })
 export class DocumentTemplatesModule {}

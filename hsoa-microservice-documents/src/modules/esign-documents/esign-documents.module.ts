@@ -9,5 +9,6 @@ import { DocumentEntity } from '../documents/entities/document.entity';
   imports: [TypeOrmModule.forFeature([EsignDocumentEntity, DocumentEntity])],
   controllers: [EsignDocumentsController],
   providers: [EsignDocumentsService],
+  exports: [EsignDocumentsService],
 })
 export class EsignDocumentsModule {}

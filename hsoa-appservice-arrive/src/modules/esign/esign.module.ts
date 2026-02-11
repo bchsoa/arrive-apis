@@ -9,6 +9,7 @@ import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 import { DocusignService } from '../esign/services/docusign.service';
 import { BrokerageApiModule } from '@hsoa/hsoa-api-brokerage';
 import { AuthApiModule } from '@hsoa/hsoa-api-auth';
+import { DocusignTemplateService } from './services/template.service';
 
 @Module({
   imports: [
@@ -20,7 +21,12 @@ import { AuthApiModule } from '@hsoa/hsoa-api-auth';
     BrokerageApiModule,
   ],
   controllers: [WebhookController],
-  providers: [WebhookValidatorService, DocusignService, PhmLambdaClient],
-  exports: [WebhookValidatorService, DocusignService],
+  providers: [
+    WebhookValidatorService,
+    DocusignTemplateService,
+    DocusignService,
+    PhmLambdaClient,
+  ],
+  exports: [WebhookValidatorService, DocusignTemplateService, DocusignService],
 })
 export class EsignModule {}

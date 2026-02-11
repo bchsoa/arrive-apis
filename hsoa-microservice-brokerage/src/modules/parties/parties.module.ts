@@ -8,5 +8,6 @@ import { PartyEntity } from './entities/party.entity';
   imports: [TypeOrmModule.forFeature([PartyEntity])],
   controllers: [PartiesController],
   providers: [PartiesService],
+  exports: [PartiesService],
 })
 export class PartiesModule {}

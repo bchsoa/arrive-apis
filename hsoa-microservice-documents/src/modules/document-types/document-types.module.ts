@@ -8,5 +8,6 @@ import { DocumentTypeEntity } from './entities/document-type.entity';
   imports: [TypeOrmModule.forFeature([DocumentTypeEntity])],
   controllers: [DocumentTypesController],
   providers: [DocumentTypesService],
+  exports: [DocumentTypesService],
 })
 export class DocumentTypesModule {}
