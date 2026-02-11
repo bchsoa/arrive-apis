@@ -9,7 +9,9 @@ export class CommunicationConsentEntity extends BaseEntity {
   @Column({ name: 'user_id' })
   userId: string;
 
-  @Column()
+  @Column({
+    nullable: true,
+  })
   phone: string;
 
   @Column({ name: 'tcpa_consent_given', default: false })

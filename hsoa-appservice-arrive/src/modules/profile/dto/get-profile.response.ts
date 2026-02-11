@@ -75,8 +75,13 @@ export class GetProfileResponse {
   profileCompleted: boolean;
 
   @ApiProperty({
-    description: 'Whether the user has given TCPA consent',
+    description: 'Whether or not the TCPA consent is given',
     default: false,
   })
   tcpaConsentGiven: boolean;
+
+  @ApiProperty({
+    description: 'Whether or not TCPA has been handled',
+  })
+  tcpaConsentExists: boolean;
 }

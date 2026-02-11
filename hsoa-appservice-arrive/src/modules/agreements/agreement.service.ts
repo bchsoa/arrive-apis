@@ -1576,9 +1576,7 @@ export class AgreementService {
       );
     }
 
-    const consentGiven: boolean = await this.getConsentForBuyer(
-      buyerParty.userId,
-    );
+    const consentGiven = await this.getConsentForBuyer(buyerParty.userId);
 
     // Fetch documents associated with the brokerage transaction documents
     const documentIds = transaction.brokerageTransactionDocuments.map(
@@ -1612,9 +1610,7 @@ export class AgreementService {
           (signer) => signer.isSigned,
         )?.signedAt;
 
-        const consentGiven: boolean = await this.getConsentForBuyer(
-          coBuyerParty.userId,
-        );
+        const consentGiven = await this.getConsentForBuyer(coBuyerParty.userId);
 
         return {
           coBuyer: coBuyerParty,
@@ -1636,7 +1632,7 @@ export class AgreementService {
     );
   }
 
-  private async getConsentForBuyer(id: string): Promise<boolean> {
+  private async getConsentForBuyer(id: string): Promise<boolean | null> {
     // no need to throw an error here. It's okay if the consent doesn't exist
     try {
       const { consent } = await this.consentClient.findByUserId(id);
@@ -1645,7 +1641,7 @@ export class AgreementService {
       this.logger.warn(
         `Could not find consent record for co-buyer party with user ID ${id}, that's okay`,
       );
-      return false;
+      return null;
     }
   }
 

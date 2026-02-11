@@ -30,11 +30,11 @@ export function convertTransactionToAgreementResponse(
   coBuyerParties: {
     coBuyer: Party;
     signedAt?: Date;
-    tcpaConsentGiven: boolean;
+    tcpaConsentGiven: boolean | null;
   }[] = [],
   documents: Document[],
   buyerSignedAt?: Date,
-  buyerTcpaConsentGiven: boolean = false,
+  buyerTcpaConsentGiven: boolean | null = null,
   currentBuyerUserId?: string,
 ): GetAgreementResponse {
   const response = new GetAgreementResponse();
@@ -69,7 +69,8 @@ export function convertTransactionToAgreementResponse(
     postalCode: buyerParty.postalCode,
     signedAt: buyerSignedAt,
     coBuyers: [],
-    tcpaConsentGiven: buyerTcpaConsentGiven,
+    tcpaConsentGiven: buyerTcpaConsentGiven ?? false,
+    tcpaConsentExists: buyerTcpaConsentGiven !== null,
   };
 
   for (const coBuyerParty of coBuyerParties) {
@@ -88,7 +89,8 @@ export function convertTransactionToAgreementResponse(
       postalCode: coBuyerParty.coBuyer.postalCode,
       signedAt: coBuyerParty.signedAt,
       coBuyers: [],
-      tcpaConsentGiven: coBuyerParty.tcpaConsentGiven,
+      tcpaConsentGiven: coBuyerParty.tcpaConsentGiven ?? false,
+      tcpaConsentExists: coBuyerParty.tcpaConsentGiven !== null,
     };
 
     buyer.coBuyers.push(coBuyer);
