@@ -10,7 +10,7 @@ describe('JwtStrategy', () => {
 
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
-    'getEnvironment' | 'getLoggingConfig' | 'getCognito'
+    'getEnvironment' | 'getLoggingConfig' | 'getCognitoConfig'
   >;
 
   const mockCognitoConfig = {
@@ -46,7 +46,7 @@ describe('JwtStrategy', () => {
         appName: 'test-jwt-strategy',
         logLevel: 'debug',
       }),
-      getCognito: jest.fn().mockReturnValue(mockCognitoConfig),
+      getCognitoConfig: jest.fn().mockReturnValue(mockCognitoConfig),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -179,7 +179,7 @@ describe('JwtStrategy', () => {
       });
     });
 
-    it('should call configService.getCognito when validating', async () => {
+    it('should call configService.getCognitoConfig when validating', async () => {
       const payload = {
         sub: 'user-123',
         aud: 'test-client-id-12345',
@@ -188,14 +188,14 @@ describe('JwtStrategy', () => {
 
       await strategy.validate(payload);
 
-      expect(mockConfigService.getCognito).toHaveBeenCalled();
+      expect(mockConfigService.getCognitoConfig).toHaveBeenCalled();
     });
   });
 
   describe('constructor', () => {
     it('should retrieve cognito configuration on initialization', () => {
       // Constructor calls getCognito() to get config
-      expect(mockConfigService.getCognito).toHaveBeenCalled();
+      expect(mockConfigService.getCognitoConfig).toHaveBeenCalled();
     });
 
     it('should construct correct JWKS URI from authority', () => {

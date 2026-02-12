@@ -66,14 +66,15 @@ Work with DevOps to ensure the values are added to the deployment files.
 }
 ```
 
-### Create schema for configuration domain
+### Create config for configuration domain
 
 In this case the configuration domain is SMS. If the configuration doesn’t need to extensible based on provider then you can skip the provider config and name the file something more specific.
 
 ```ts
-// hsoa-library-config/src/schemas/sms.schema.ts
-
-import { z } from 'zod';
+// hsoa-library-config/src/schemas/sms.config.ts
+import { IsEnum, IsString } from 'class-validator';
+import { ConfigSchema, EnvVar } from './config-schema';
+import { IsValue } from '@hsoa/hsoa-library-commons';
 
 /**
  * SMS provider types
@@ -83,32 +84,34 @@ export enum SMSProvider {
 }
 
 /**
- * Base sms configuration schema
+ * Base SMS configuration
  */
-export const SMSConfigSchema = z.object({
-  provider: z.nativeEnum(SMSProvider),
-});
+export class SMSConfig extends ConfigSchema {
+  @IsEnum(SMSProvider)
+  @EnvVar('SMS_PROVIDER', SMSProvider.TWILIO)
+  provider: SMSProvider;
+}
 
 /**
- * Twilio configuration schema
+ * Twilio configuration
  */
-export const TwilioConfigSchema = z.object({
-  provider: z.literal(SMSProvider.TWILIO),
-  accountSID: z.string().min(1, 'TWILIO_ACCOUNT_SID is required'),
-  authToken: z.string().min(1, 'TWILIO_AUTH_TOKEN is required'),
-  from: z.string().min(1, 'TWILIO_SMS_FROM is required'),
-});
+export class TwilioConfig extends SMSConfig {
+  @IsValue(SMSProvider.TWILIO)
+  @EnvVar('SMS_PROVIDER')
+  provider: SMSProvider = SMSProvider.TWILIO;
 
-/**
- * Type definitions
- */
-export type SMSConfig = z.infer<typeof SMSConfigSchema>;
-export type TwilioConfig = z.infer<typeof TwilioConfigSchema>;
+  @IsString()
+  @EnvVar('TWILIO_ACCOUNT_SID')
+  accountSID: string;
 
-/**
- * Union type for all provider configs
- */
-export type SMSProviderConfig = TwilioConfig; // | ClerkConfig | VonageConfig | PlivoConfig
+  @IsString()
+  @EnvVar('TWILIO_AUTH_TOKEN')
+  authToken: string;
+
+  @IsString()
+  @EnvVar('TWILIO_SMS_FROM')
+  from: string;
+}
 ```
 
 ### Add export to barrel file
@@ -117,7 +120,7 @@ export type SMSProviderConfig = TwilioConfig; // | ClerkConfig | VonageConfig | 
 // hsoa-library-config/src/schemas/index.ts
 
 // ...
-export * from './sms.schema';
+export * from './sms.config';
 ```
 
 ### Add method to `config.service.ts`
@@ -131,27 +134,25 @@ export class ConfigService {
   // ....
 
   /**
-   * Load and validate SMS Config
+   * Get SMS configuration
    */
-  getSMSConfig(serviceName: string): SMSProviderConfig {
-    const provider = EnvLoader.getString('SMS_PROVIDER', SMSProvider.TWILIO);
+  getSMSConfig(serviceName?: string): SMSConfig {
+    if (!this.loadedConfigs['sms']) {
+      let smsConfig = new SMSConfig();
+      smsConfig.loadFromEnv(serviceName);
 
-    if (provider == SMSProvider.TWILIO.valueOf()) {
-      const rawConfig: TwilioConfig = {
-        provider: SMSProvider.TWILIO,
-        accountSID: EnvLoader.getString('TWILIO_ACCOUNT_SID'),
-        authToken: EnvLoader.getString('TWILIO_AUTH_TOKEN'),
-        from: EnvLoader.getString('TWILIO_SMS_FROM'),
-      };
+      switch (smsConfig.provider) {
+        case SMSProvider.TWILIO:
+          smsConfig = new TwilioConfig();
+          break;
+      }
 
-      return ConfigValidator.validateOrExit(
-        TwilioConfigSchema,
-        rawConfig,
-        serviceName,
-      );
+      smsConfig.loadFromEnv(serviceName);
+
+      this.loadedConfigs['sms'] = smsConfig;
     }
 
-    throw new Error(`Unsupported sms provider: ${provider}`);
+    return this.loadedConfigs['sms'] as SMSConfig;
   }
 
   // ...
@@ -166,7 +167,6 @@ export class ConfigService {
 // ...
 jest.mock('./loaders/env-loader', () => {
   // ...
-
   describe('getSMSConfig', () => {
     beforeEach(() => {
       process.env.SMS_PROVIDER = 'twilio';
@@ -177,7 +177,7 @@ jest.mock('./loaders/env-loader', () => {
 
     it('should return sms configuration from environment variables', () => {
       const service = new ConfigService();
-      const smsConfig = service.getSMSConfig('messaging');
+      const smsConfig = service.getSMSConfig('messaging') as TwilioConfig;
 
       expect(smsConfig.provider).toBe('twilio');
       expect(smsConfig.accountSID).toBe('test-twilio-account-sid');
@@ -187,11 +187,20 @@ jest.mock('./loaders/env-loader', () => {
 
     it('should throw error when required field is missing', () => {
       delete process.env.TWILIO_ACCOUNT_SID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getSMSConfig('messaging')).toThrow(
-        'Environment variable TWILIO_ACCOUNT_SID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should default to twilio provider when not specified', () => {
@@ -205,11 +214,20 @@ jest.mock('./loaders/env-loader', () => {
 
     it('should throw error for unsupported provider', () => {
       process.env.SMS_PROVIDER = 'clerk';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getSMSConfig('messaging')).toThrow(
-        'Unsupported sms provider: clerk',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
   });
 
@@ -242,7 +260,10 @@ export class AppModule implements NestModule {
 @Injectable()
 export class TwilioSmsService {
   // make sure config service is imported from hsoa-config-library
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly configService: ConfigService) {
+    // pre-load the config so that we know about config failures when the service bootstraps
+    this.configService.getSMSConfig('messaging');
+  }
 
   async sendSms(payload: SendSmsRequest): Promise<SendSmsResponse> {
     const twilioConfig: TwilioConfig =

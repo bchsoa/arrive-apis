@@ -16,7 +16,11 @@ import {
 import { checkFileExistence } from '@hsoa/hsoa-library-commons';
 import { SendGridAttachment } from 'src/models/send-grid-attachment.model';
 import { SendGridTemplateParameters } from 'src/models/send-grid-template-parameters.model';
-import { ConfigService, EmailProvider } from '@hsoa/hsoa-library-config';
+import {
+  ConfigService,
+  EmailProvider,
+  SendGridConfig,
+} from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailSenderService } from './email-sender.service';
 import { footerCopyright } from './email-template.service';
@@ -39,7 +43,9 @@ export class SendgridEmailSenderService implements EmailSenderService {
 
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const sendGridConfig = this.configService.getEmailConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig(
+      'arrive',
+    ) as SendGridConfig;
 
     if (sendGridConfig.provider !== EmailProvider.SENDGRID) {
       throw new ConflictException(
@@ -169,7 +175,9 @@ export class SendgridEmailSenderService implements EmailSenderService {
     payload: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const sendGridConfig = this.configService.getEmailConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig(
+      'arrive',
+    ) as SendGridConfig;
 
     if (sendGridConfig.provider !== EmailProvider.SENDGRID) {
       throw new ConflictException(
@@ -280,7 +288,9 @@ export class SendgridEmailSenderService implements EmailSenderService {
   getSendGridTemplateParameters(
     template: EmailTemplate,
   ): SendGridTemplateParameters {
-    const sendGridConfig = this.configService.getEmailConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig(
+      'arrive',
+    ) as SendGridConfig;
 
     if (sendGridConfig.provider !== EmailProvider.SENDGRID) {
       throw new ConflictException(

@@ -9,10 +9,10 @@ COPY . ./
 
 RUN pnpm install --no-frozen-lockfile
 
-# Build in correct dependency order (config before commons!)
-RUN pnpm --filter hsoa-library-config build && \
+# Build in correct dependency order (commons before config!)
+RUN pnpm --filter hsoa-library-commons build && \
+    pnpm --filter hsoa-library-config build && \
     pnpm --filter hsoa-library-logging build && \
-    pnpm --filter hsoa-library-commons build && \
     pnpm --filter hsoa-library-health build && \
     pnpm --filter hsoa-api-auth build
 

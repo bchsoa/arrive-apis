@@ -4,7 +4,11 @@ import {
   SendEmailResponse,
   SendTemplatedEmailRequest,
 } from '@hsoa/hsoa-api-messaging';
-import { ConfigService } from '@hsoa/hsoa-library-config';
+import {
+  ConfigService,
+  SendGridConfig,
+  SmtpConfig,
+} from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import type { EmailSenderService } from './email-sender.service';
 import { EMAIL_SENDER_SERVICE_INJECTION_TOKEN } from './email-sender.provider';
@@ -18,7 +22,10 @@ export class EmailService {
     @Inject(EMAIL_SENDER_SERVICE_INJECTION_TOKEN)
     private readonly emailSenderService: EmailSenderService,
     private readonly emailTemplateService: EmailTemplateService,
-  ) {}
+  ) {
+    // pre-load config
+    configService.getEmailConfig('microservice-messaging');
+  }
 
   async sendEmail(request: SendEmailRequest): Promise<SendEmailResponse> {
     return await this.emailSenderService.sendEmail(request);
@@ -31,7 +38,9 @@ export class EmailService {
       request.template,
       request.data,
     );
-    const sendGridConfig = this.configService.getEmailConfig('arrive');
+    const sendGridConfig = this.configService.getEmailConfig('arrive') as
+      | SendGridConfig
+      | SmtpConfig;
     let senderFirstName = sendGridConfig.senderFirstName ?? 'Arrive';
     let senderLastName = sendGridConfig.senderLastName ?? 'App';
 

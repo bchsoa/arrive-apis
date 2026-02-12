@@ -35,7 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly userClient: UserClient,
     private readonly logger: LoggerService,
   ) {
-    const cognito = configService.getCognito();
+    const cognito = configService.getCognitoConfig();
     const authority = cognito.authority;
     const jwksUri = `${authority}/.well-known/jwks.json`;
 
@@ -55,7 +55,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: CognitoIdTokenPayload): Promise<ValidationResponse> {
-    const cognito = this.configService.getCognito();
+    const cognito = this.configService.getCognitoConfig();
     const expectedClientId = cognito.clientId;
 
     this.logger.debug(

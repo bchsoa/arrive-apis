@@ -10,11 +10,14 @@ import { SmsSenderService } from './sms-sender.service';
 
 @Injectable()
 export class TwilioSenderService implements SmsSenderService {
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly configService: ConfigService) {
+    this.configService.getSMSConfig('messaging');
+  }
 
   async sendSms(payload: SendSmsRequest): Promise<SendSmsResponse> {
-    const twilioConfig: TwilioConfig =
-      this.configService.getSMSConfig('messaging');
+    const twilioConfig = this.configService.getSMSConfig(
+      'messaging',
+    ) as TwilioConfig;
 
     const accountSid = twilioConfig.accountSID;
     const authToken = twilioConfig.authToken;

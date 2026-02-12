@@ -5,7 +5,7 @@
   "packageManager": "pnpm@10.21.0",
   "scripts": {
     "build:all": "turbo run build",
-    "build:all:force": "turbo run build",
+    "build:all:force": "turbo run build --force",
     "test:all": "turbo run test",
     "lint:all": "turbo run lint",
     "lint:all:quiet": "turbo run lint:quiet",

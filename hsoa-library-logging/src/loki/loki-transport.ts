@@ -15,7 +15,7 @@ export const createLokiTransport = (
   if (config.env) labels.env = config.env;
 
   return new LokiTransport({
-    host: config.host!,
+    host: config.host,
     basicAuth: basicAuth,
     labels,
     json: true,
