@@ -249,10 +249,10 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
 
       - name: Build and Push Docker Image
         env:
@@ -420,10 +420,10 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
 
       - name: Build and Push Docker Image
         env:
@@ -565,10 +565,10 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
 
       - name: Build and Push Docker Image
         env:
@@ -709,10 +709,10 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
 
       - name: Build and Push Docker Image
         env:
@@ -855,10 +855,10 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
 
       - name: Build and Push Docker Image
         env:
@@ -1005,10 +1005,10 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
 
       - name: Build and Push Docker Image
         env:

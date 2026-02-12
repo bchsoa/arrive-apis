@@ -74,33 +74,38 @@ jobs:
   validate:
     name: Validate Production Deployment
     runs-on: arrive-apps-linux-large
-    if: github.event_name == 'workflow_dispatch'
+    # Runs for ALL triggers (release + workflow_dispatch) so downstream jobs
+    # never see a "skipped" dependency. Step-level conditions handle the logic.
     steps:
-      - name: Validate confirmation
-        if: github.event.inputs.confirm_prod != 'DEPLOY-TO-PROD'
+      - name: Validate confirmation (manual only)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_prod != 'DEPLOY-TO-PROD'
         run: |
           echo "::error::Production deployment not confirmed. Please type 'DEPLOY-TO-PROD' to confirm."
           exit 1
 
       - name: Log deployment info
         run: |
-          echo "## Production Deployment (Manual)" >> $GITHUB_STEP_SUMMARY
-          echo "- **Ref:** ${{ github.event.inputs.ref }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Service:** ${{ github.event.inputs.service }}" >> $GITHUB_STEP_SUMMARY
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "## Production Deployment (Manual)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Ref:** ${{ github.event.inputs.ref }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Service:** ${{ github.event.inputs.service }}" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "## Production Deployment (Release)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Tag:** ${{ github.event.release.tag_name }}" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "- **Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Time:** $(date -u)" >> $GITHUB_STEP_SUMMARY
 
   # ============================================================================
   # DETECT CHANGES
-  # For releases: compares release tag against target_commitish (the branch it was created from).
-  # For manual workflow_dispatch: compares selected ref against origin/develop.
-  # Only runs change detection when service='auto' or on release trigger.
+  # For releases: deploys ALL services (no file-based detection needed).
+  # For manual workflow_dispatch with 'auto': compares selected ref against origin/develop.
+  # For manual with 'all' or specific service: deploys without detection.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
     runs-on: arrive-apps-linux-large
     needs: [validate]
-    if: always() && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
     outputs:
       appservice-arrive: ${{ steps.final.outputs.appservice-arrive }}
       appservice-auth: ${{ steps.final.outputs.appservice-auth }}
@@ -130,10 +135,10 @@ jobs:
 
       - name: Check for file changes
         id: changes
-        if: github.event_name == 'release' || github.event.inputs.service == 'auto'
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.service == 'auto'
         uses: dorny/paths-filter@v3
         with:
-          base: ${{ github.event_name == 'release' && github.event.release.target_commitish || 'origin/develop' }}
+          base: 'origin/develop'
           filters: |
             appservice-arrive:
               - 'hsoa-appservice-arrive/**'
@@ -370,10 +375,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ github.ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -530,10 +536,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ github.ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -669,10 +676,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ github.ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -807,10 +815,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ github.ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -947,10 +956,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ github.ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -1092,10 +1102,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ github.ref }}
 
       - name: Build and Push Docker Image
         env:

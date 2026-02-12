@@ -1,0 +1,351 @@
+name: "Release: What's Where Report"
+
+# =============================================================================
+# Release Report Workflow
+# =============================================================================
+# Generates a report showing what's deployed in each environment and the diff
+# between them. Replaces the manual Slack/Teams messages that were written by hand.
+#
+# Runs:
+#   - On demand (workflow_dispatch)
+#   - Scheduled: weekdays at 9 AM ET (13:00 UTC)
+#
+# The report shows:
+#   - Version matrix (what tag/SHA is in each env)
+#   - Commit diff between environments
+#   - Ticket numbers in each diff
+#   - Migration warnings
+#   - "Ready to promote?" summary
+#
+# Output:
+#   - GitHub Actions step summary (always)
+#   - Teams notification (if TEAMS_WEBHOOK_URL is configured)
+# =============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      post_to_teams:
+        description: 'Post report to Teams channel'
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    # Weekdays at 9 AM ET (13:00 UTC, 14:00 UTC during DST)
+    - cron: '0 13 * * 1-5'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  report:
+    name: Generate Release Report
+    runs-on: arrive-apps-linux-large
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Gather tag information
+        id: tags
+        run: |
+          echo "=== Gathering release tags ==="
+
+          # Latest production release (no pre-release suffix)
+          PROD_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | grep -v '\-' | head -1 || true)
+          PROD_SHA=""
+          PROD_DATE=""
+          if [ -n "$PROD_TAG" ]; then
+            PROD_SHA=$(git rev-parse --short "$PROD_TAG")
+            PROD_DATE=$(git log -1 --format='%ci' "$PROD_TAG" 2>/dev/null | cut -d' ' -f1)
+          fi
+
+          # Latest RC tag (stage)
+          STAGE_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*-rc*' --sort=-version:refname | head -1 || true)
+          STAGE_SHA=""
+          STAGE_DATE=""
+          if [ -n "$STAGE_TAG" ]; then
+            STAGE_SHA=$(git rev-parse --short "$STAGE_TAG")
+            STAGE_DATE=$(git log -1 --format='%ci' "$STAGE_TAG" 2>/dev/null | cut -d' ' -f1)
+          fi
+
+          # Develop HEAD (dev/test)
+          git fetch origin develop 2>/dev/null || true
+          DEV_SHA=$(git rev-parse --short origin/develop 2>/dev/null || echo "unknown")
+          DEV_DATE=$(git log -1 --format='%ci' origin/develop 2>/dev/null | cut -d' ' -f1 || echo "unknown")
+
+          echo "prod_tag=${PROD_TAG:-none}" >> $GITHUB_OUTPUT
+          echo "prod_sha=${PROD_SHA:-none}" >> $GITHUB_OUTPUT
+          echo "prod_date=${PROD_DATE:-unknown}" >> $GITHUB_OUTPUT
+          echo "stage_tag=${STAGE_TAG:-none}" >> $GITHUB_OUTPUT
+          echo "stage_sha=${STAGE_SHA:-none}" >> $GITHUB_OUTPUT
+          echo "stage_date=${STAGE_DATE:-unknown}" >> $GITHUB_OUTPUT
+          echo "dev_sha=$DEV_SHA" >> $GITHUB_OUTPUT
+          echo "dev_date=$DEV_DATE" >> $GITHUB_OUTPUT
+
+          echo "Prod:  ${PROD_TAG:-none} ($PROD_SHA)"
+          echo "Stage: ${STAGE_TAG:-none} ($STAGE_SHA)"
+          echo "Dev:   develop ($DEV_SHA)"
+
+      - name: Generate report
+        id: report
+        env:
+          PROD_TAG: ${{ steps.tags.outputs.prod_tag }}
+          PROD_SHA: ${{ steps.tags.outputs.prod_sha }}
+          PROD_DATE: ${{ steps.tags.outputs.prod_date }}
+          STAGE_TAG: ${{ steps.tags.outputs.stage_tag }}
+          STAGE_SHA: ${{ steps.tags.outputs.stage_sha }}
+          STAGE_DATE: ${{ steps.tags.outputs.stage_date }}
+          DEV_SHA: ${{ steps.tags.outputs.dev_sha }}
+          DEV_DATE: ${{ steps.tags.outputs.dev_date }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # ====== STEP SUMMARY ======
+          echo "# 📊 arrive-apis Release Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "_Generated: $(date -u '+%Y-%m-%d %H:%M UTC')_" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Environment matrix
+          echo "## Environment Matrix" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | Version/Tag | Commit | Date |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------------|-------------|--------|------|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Prod** | \`${PROD_TAG}\` | \`${PROD_SHA}\` | ${PROD_DATE} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Stage** | \`${STAGE_TAG}\` | \`${STAGE_SHA}\` | ${STAGE_DATE} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Dev/Test** | \`develop\` | \`${DEV_SHA}\` | ${DEV_DATE} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # ====== DIFF: Test → Stage ======
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "## 🔄 Test → Stage Diff" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          TEST_STAGE_COUNT=0
+          TEST_STAGE_COMMITS=""
+          TEST_STAGE_TICKETS=""
+          TEST_STAGE_MIGRATIONS=""
+
+          if [ "$STAGE_TAG" != "none" ] && [ -n "$STAGE_TAG" ]; then
+            TEST_STAGE_COUNT=$(git rev-list --count "$STAGE_TAG"..origin/develop 2>/dev/null || echo "0")
+
+            if [ "$TEST_STAGE_COUNT" -gt 0 ]; then
+              echo "**${TEST_STAGE_COUNT} commits** in Test not yet in Stage" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo "**Compare:** [$STAGE_TAG → develop]($REPO_URL/compare/$STAGE_TAG...develop)" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+
+              echo "| Commit | Description |" >> $GITHUB_STEP_SUMMARY
+              echo "|--------|-------------|" >> $GITHUB_STEP_SUMMARY
+
+              git log "$STAGE_TAG"..origin/develop --oneline --no-merges | while IFS= read -r line; do
+                HASH=$(echo "$line" | cut -d' ' -f1)
+                MSG=$(echo "$line" | cut -d' ' -f2-)
+                echo "| [\`$HASH\`]($REPO_URL/commit/$HASH) | $MSG |" >> $GITHUB_STEP_SUMMARY
+              done
+
+              # Extract tickets
+              TEST_STAGE_TICKETS=$(git log "$STAGE_TAG"..origin/develop --oneline --no-merges | grep -oE '(BLD|PLAT)-[0-9]+' | sort -u | tr '\n' ' ' || true)
+
+              # Check for migrations
+              TEST_STAGE_MIGRATIONS=$(git diff --name-only "$STAGE_TAG"..origin/develop -- '*/db/migrations/*' 2>/dev/null || true)
+
+              if [ -n "$TEST_STAGE_TICKETS" ]; then
+                echo "" >> $GITHUB_STEP_SUMMARY
+                echo "**Tickets:** $TEST_STAGE_TICKETS" >> $GITHUB_STEP_SUMMARY
+              fi
+
+              if [ -n "$TEST_STAGE_MIGRATIONS" ]; then
+                echo "" >> $GITHUB_STEP_SUMMARY
+                echo "⚠️ **Includes database migrations:**" >> $GITHUB_STEP_SUMMARY
+                echo "$TEST_STAGE_MIGRATIONS" | while IFS= read -r mf; do
+                  [ -z "$mf" ] && continue
+                  echo "- \`$(basename "$mf")\`" >> $GITHUB_STEP_SUMMARY
+                done
+              fi
+            else
+              echo "✅ Stage is up to date with Test" >> $GITHUB_STEP_SUMMARY
+            fi
+          elif [ "$PROD_TAG" != "none" ] && [ -n "$PROD_TAG" ]; then
+            TEST_STAGE_COUNT=$(git rev-list --count "$PROD_TAG"..origin/develop 2>/dev/null || echo "0")
+            echo "No RC tag found. **${TEST_STAGE_COUNT} commits** since last release ($PROD_TAG)" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Compare:** [$PROD_TAG → develop]($REPO_URL/compare/$PROD_TAG...develop)" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "No tags found — first release pending" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # ====== DIFF: Stage → Prod ======
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "## 🔄 Stage → Prod Diff" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          STAGE_PROD_COUNT=0
+
+          if [ "$STAGE_TAG" != "none" ] && [ "$PROD_TAG" != "none" ] && [ -n "$STAGE_TAG" ] && [ -n "$PROD_TAG" ]; then
+            STAGE_PROD_COUNT=$(git rev-list --count "$PROD_TAG".."$STAGE_TAG" 2>/dev/null || echo "0")
+
+            if [ "$STAGE_PROD_COUNT" -gt 0 ]; then
+              echo "**${STAGE_PROD_COUNT} commits** in Stage not yet in Prod" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo "**Compare:** [$PROD_TAG → $STAGE_TAG]($REPO_URL/compare/$PROD_TAG...$STAGE_TAG)" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+
+              echo "| Commit | Description |" >> $GITHUB_STEP_SUMMARY
+              echo "|--------|-------------|" >> $GITHUB_STEP_SUMMARY
+
+              git log "$PROD_TAG".."$STAGE_TAG" --oneline --no-merges | while IFS= read -r line; do
+                HASH=$(echo "$line" | cut -d' ' -f1)
+                MSG=$(echo "$line" | cut -d' ' -f2-)
+                echo "| [\`$HASH\`]($REPO_URL/commit/$HASH) | $MSG |" >> $GITHUB_STEP_SUMMARY
+              done
+            else
+              echo "✅ Prod is up to date with Stage" >> $GITHUB_STEP_SUMMARY
+            fi
+          elif [ "$STAGE_TAG" == "none" ]; then
+            echo "No Stage RC tag exists — nothing to promote" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "No production release exists yet" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # ====== PROMOTION READINESS ======
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "## 🎯 Promotion Readiness" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [ "$TEST_STAGE_COUNT" -gt 0 ]; then
+            echo "### Test → Stage" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Ready to promote.** $TEST_STAGE_COUNT commits pending." >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Action:** Run [Promote to Stage]($REPO_URL/actions/workflows/promote.yml) workflow" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ "$STAGE_PROD_COUNT" -gt 0 ]; then
+            echo "### Stage → Prod" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **Ready to promote.** $STAGE_PROD_COUNT commits in $STAGE_TAG pending." >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Action:** Run [Promote to Prod]($REPO_URL/actions/workflows/promote.yml) workflow" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ "$TEST_STAGE_COUNT" -eq 0 ] && [ "$STAGE_PROD_COUNT" -eq 0 ]; then
+            echo "✅ All environments are in sync. Nothing to promote." >> $GITHUB_STEP_SUMMARY
+          fi
+
+          # ====== Save for Teams notification ======
+          echo "test_stage_count=$TEST_STAGE_COUNT" >> $GITHUB_OUTPUT
+          echo "stage_prod_count=$STAGE_PROD_COUNT" >> $GITHUB_OUTPUT
+          echo "test_stage_tickets=$TEST_STAGE_TICKETS" >> $GITHUB_OUTPUT
+          echo "has_migrations=$( [ -n "$TEST_STAGE_MIGRATIONS" ] && echo true || echo false )" >> $GITHUB_OUTPUT
+
+      - name: Post to Teams
+        if: |
+          vars.TEAMS_WEBHOOK_URL != '' &&
+          (github.event_name == 'schedule' || inputs.post_to_teams == true)
+        env:
+          WEBHOOK_URL: ${{ vars.TEAMS_WEBHOOK_URL }}
+          PROD_TAG: ${{ steps.tags.outputs.prod_tag }}
+          PROD_SHA: ${{ steps.tags.outputs.prod_sha }}
+          STAGE_TAG: ${{ steps.tags.outputs.stage_tag }}
+          STAGE_SHA: ${{ steps.tags.outputs.stage_sha }}
+          DEV_SHA: ${{ steps.tags.outputs.dev_sha }}
+          TEST_STAGE_COUNT: ${{ steps.report.outputs.test_stage_count }}
+          STAGE_PROD_COUNT: ${{ steps.report.outputs.stage_prod_count }}
+          TEST_STAGE_TICKETS: ${{ steps.report.outputs.test_stage_tickets }}
+          HAS_MIGRATIONS: ${{ steps.report.outputs.has_migrations }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # Skip if nothing to report
+          if [ "$TEST_STAGE_COUNT" -eq 0 ] && [ "$STAGE_PROD_COUNT" -eq 0 ]; then
+            echo "All environments in sync — skipping Teams notification"
+            exit 0
+          fi
+
+          # Build summary text
+          SUMMARY=""
+          if [ "$TEST_STAGE_COUNT" -gt 0 ]; then
+            SUMMARY+="**Test → Stage:** $TEST_STAGE_COUNT commits pending"
+            if [ -n "$TEST_STAGE_TICKETS" ]; then
+              SUMMARY+=" ($TEST_STAGE_TICKETS)"
+            fi
+            SUMMARY+="\\n"
+          fi
+          if [ "$STAGE_PROD_COUNT" -gt 0 ]; then
+            SUMMARY+="**Stage → Prod:** $STAGE_PROD_COUNT commits pending ($STAGE_TAG)"
+          fi
+
+          MIGRATION_FACT=""
+          if [ "$HAS_MIGRATIONS" == "true" ]; then
+            MIGRATION_FACT=",{\"title\": \"⚠️ Migrations:\", \"value\": \"Pending DB migrations in Test\"}"
+          fi
+
+          PAYLOAD=$(cat <<CARD_EOF
+          {
+            "type": "message",
+            "attachments": [
+              {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "content": {
+                  "\$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                  "type": "AdaptiveCard",
+                  "version": "1.4",
+                  "body": [
+                    {
+                      "type": "TextBlock",
+                      "text": "📊 arrive-apis Release Report",
+                      "weight": "bolder",
+                      "size": "large"
+                    },
+                    {
+                      "type": "FactSet",
+                      "facts": [
+                        {"title": "Prod:", "value": "${PROD_TAG} (${PROD_SHA})"},
+                        {"title": "Stage:", "value": "${STAGE_TAG} (${STAGE_SHA})"},
+                        {"title": "Dev/Test:", "value": "develop (${DEV_SHA})"}
+                        ${MIGRATION_FACT}
+                      ]
+                    },
+                    {
+                      "type": "TextBlock",
+                      "text": "$SUMMARY",
+                      "wrap": true,
+                      "spacing": "medium"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "Action.OpenUrl",
+                      "title": "Full Report",
+                      "url": "$REPO_URL/actions/workflows/release-report.yml"
+                    },
+                    {
+                      "type": "Action.OpenUrl",
+                      "title": "Promote",
+                      "url": "$REPO_URL/actions/workflows/promote.yml"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+CARD_EOF
+          )
+
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$WEBHOOK_URL")
+
+          if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+            echo "✅ Teams report sent"
+          else
+            echo "⚠️ Teams notification failed (HTTP $HTTP_CODE)"
+          fi

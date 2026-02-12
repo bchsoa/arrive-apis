@@ -1,0 +1,100 @@
+name: "PR: Title & Conventional Commits"
+
+# =============================================================================
+# PR Title Validation
+# =============================================================================
+# Enforces conventional commit format on PR titles. Since we squash-merge,
+# the PR title becomes the commit message on develop. This enables automatic
+# version calculation at promotion time.
+#
+# Valid formats:
+#   feat(BLD-123): Add new buyer flow
+#   fix(BLD-456): Correct docusign error mapping
+#   feat!: Redesign auth flow (BREAKING CHANGE)
+#   chore: Update dependencies
+#   docs: Add migration guide
+#
+# Developers only need to format the PR title - individual commit messages
+# inside the PR don't matter (they get squashed away).
+# =============================================================================
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches: [develop]
+
+jobs:
+  validate-pr-title:
+    name: Validate PR Title
+    runs-on: arrive-apps-linux-large
+    steps:
+      - name: Check PR title format
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Checking PR title: '$PR_TITLE'"
+          echo ""
+
+          # Conventional commit regex:
+          #   type(optional-scope): description
+          #   type!: description (breaking change)
+          #
+          # Allowed types: feat, fix, chore, docs, style, refactor, perf, test, build, ci, revert
+          # Scope is optional, typically a ticket number like BLD-123
+          PATTERN='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\(.+\))?!?: .{3,}'
+
+          if echo "$PR_TITLE" | grep -qE "$PATTERN"; then
+            echo "✅ PR title follows conventional commit format"
+            echo ""
+
+            # Extract type for informational purposes
+            TYPE=$(echo "$PR_TITLE" | grep -oE '^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)')
+            BREAKING=$(echo "$PR_TITLE" | grep -oE '!' || true)
+
+            echo "### ✅ PR Title Valid" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "| Field | Value |" >> $GITHUB_STEP_SUMMARY
+            echo "|-------|-------|" >> $GITHUB_STEP_SUMMARY
+            echo "| Type | \`$TYPE\` |" >> $GITHUB_STEP_SUMMARY
+
+            if [ -n "$BREAKING" ]; then
+              echo "| Breaking | ⚠️ Yes |" >> $GITHUB_STEP_SUMMARY
+            fi
+
+            SCOPE=$(echo "$PR_TITLE" | grep -oP '(?<=\().+?(?=\))' || true)
+            if [ -n "$SCOPE" ]; then
+              echo "| Scope | \`$SCOPE\` |" >> $GITHUB_STEP_SUMMARY
+            fi
+
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Version impact:**" >> $GITHUB_STEP_SUMMARY
+            if [ -n "$BREAKING" ]; then
+              echo "- This PR will trigger a **MAJOR** version bump at promotion time" >> $GITHUB_STEP_SUMMARY
+            elif [ "$TYPE" == "feat" ]; then
+              echo "- This PR will trigger a **MINOR** version bump at promotion time" >> $GITHUB_STEP_SUMMARY
+            elif [ "$TYPE" == "fix" ]; then
+              echo "- This PR will trigger a **PATCH** version bump at promotion time" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "- This PR type (\`$TYPE\`) does not affect version bumps" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            echo "❌ PR title does not follow conventional commit format"
+            echo ""
+            echo "### ❌ PR Title Invalid" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Your title:** \`$PR_TITLE\`" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Required format:** \`type(optional-scope): description\`" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Examples:**" >> $GITHUB_STEP_SUMMARY
+            echo "- \`feat(BLD-123): Add new buyer agreement flow\`" >> $GITHUB_STEP_SUMMARY
+            echo "- \`fix(BLD-456): Correct docusign error mapping\`" >> $GITHUB_STEP_SUMMARY
+            echo "- \`chore: Update dependencies\`" >> $GITHUB_STEP_SUMMARY
+            echo "- \`refactor: Simplify auth middleware\`" >> $GITHUB_STEP_SUMMARY
+            echo "- \`feat!: Redesign auth flow\` _(breaking change)_" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Allowed types:** \`feat\`, \`fix\`, \`chore\`, \`docs\`, \`style\`, \`refactor\`, \`perf\`, \`test\`, \`build\`, \`ci\`, \`revert\`" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Why?** PR titles become commit messages on \`develop\` (squash merge). Conventional format enables automatic version calculation and changelog generation." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi

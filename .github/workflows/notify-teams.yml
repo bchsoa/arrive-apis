@@ -1,0 +1,405 @@
+name: "Notify: Deployment Status"
+
+# =============================================================================
+# Deployment Notification Workflow
+# =============================================================================
+# Watches all deploy workflows and sends notifications via:
+#   1. Teams Adaptive Card (if TEAMS_WEBHOOK_URL variable is set)
+#   2. Email (if NOTIFICATION_EMAIL variable + SMTP secrets are set)
+#
+# Email notifications are the fallback path when Teams webhooks aren't
+# available. The email can trigger a Power Automate flow to post to Teams.
+#
+# Variables (Settings → Secrets and variables → Actions → Variables):
+#   TEAMS_WEBHOOK_URL   - Teams Incoming Webhook or Power Automate URL
+#   NOTIFICATION_EMAIL  - Recipient email for deployment notifications
+#
+# Secrets (Settings → Secrets and variables → Actions → Secrets):
+#   SMTP_SERVER         - e.g. smtp.office365.com
+#   SMTP_PORT           - e.g. 587
+#   SMTP_USERNAME       - Sender email address
+#   SMTP_PASSWORD       - Sender email password or app password
+# =============================================================================
+
+on:
+  workflow_run:
+    workflows:
+      - "CI/CD: Deploy to Dev"
+      - "CI/CD: Deploy to Test"
+      - "CI/CD: Deploy to Stage"
+      - "CI/CD: Deploy to Prod"
+    types: [completed]
+
+jobs:
+  notify:
+    name: Send Teams Notification
+    runs-on: arrive-apps-linux-large
+    if: vars.TEAMS_WEBHOOK_URL != ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Determine environment and build context
+        id: context
+        env:
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+        run: |
+          # Map workflow name to environment
+          case "$WORKFLOW_NAME" in
+            *"Dev"*)   ENV="dev";   EMOJI_OK="🟢"; EMOJI_FAIL="🔴" ;;
+            *"Test"*)  ENV="test";  EMOJI_OK="🟢"; EMOJI_FAIL="🔴" ;;
+            *"Stage"*) ENV="stage"; EMOJI_OK="🟡"; EMOJI_FAIL="🔴" ;;
+            *"Prod"*)  ENV="prod";  EMOJI_OK="🟢"; EMOJI_FAIL="🔴" ;;
+            *)         ENV="unknown"; EMOJI_OK="⚪"; EMOJI_FAIL="🔴" ;;
+          esac
+
+          ENV_UPPER=$(echo "$ENV" | tr '[:lower:]' '[:upper:]')
+          SHORT_SHA=$(echo "$HEAD_SHA" | cut -c1-7)
+
+          if [ "$CONCLUSION" == "success" ]; then
+            STATUS_EMOJI="$EMOJI_OK"
+            STATUS_TEXT="Deployed successfully"
+            THEME_COLOR="good"
+          elif [ "$CONCLUSION" == "failure" ]; then
+            STATUS_EMOJI="$EMOJI_FAIL"
+            STATUS_TEXT="Deployment failed"
+            THEME_COLOR="attention"
+          else
+            STATUS_EMOJI="⚪"
+            STATUS_TEXT="Deployment $CONCLUSION"
+            THEME_COLOR="default"
+          fi
+
+          echo "env=$ENV" >> $GITHUB_OUTPUT
+          echo "env_upper=$ENV_UPPER" >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+          echo "status_emoji=$STATUS_EMOJI" >> $GITHUB_OUTPUT
+          echo "status_text=$STATUS_TEXT" >> $GITHUB_OUTPUT
+          echo "theme_color=$THEME_COLOR" >> $GITHUB_OUTPUT
+          echo "conclusion=$CONCLUSION" >> $GITHUB_OUTPUT
+          echo "run_url=$RUN_URL" >> $GITHUB_OUTPUT
+          echo "actor=$ACTOR" >> $GITHUB_OUTPUT
+          echo "head_branch=$HEAD_BRANCH" >> $GITHUB_OUTPUT
+
+      - name: Generate changelog context
+        id: changelog
+        env:
+          ENV: ${{ steps.context.outputs.env }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # Find what tag is currently deployed to higher environments
+          # This gives QA context on what's new
+          LATEST_PROD_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | grep -v '\-' | head -1 || true)
+          LATEST_RC_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*-rc*' --sort=-version:refname | head -1 || true)
+
+          echo "latest_prod_tag=${LATEST_PROD_TAG:-none}" >> $GITHUB_OUTPUT
+          echo "latest_rc_tag=${LATEST_RC_TAG:-none}" >> $GITHUB_OUTPUT
+
+          # For dev/test deployments, show what's new since last prod release
+          if [ "$ENV" == "dev" ] || [ "$ENV" == "test" ]; then
+            if [ -n "$LATEST_PROD_TAG" ]; then
+              # Count commits since last release
+              COMMIT_COUNT=$(git rev-list --count "$LATEST_PROD_TAG".."$HEAD_SHA" 2>/dev/null || echo "?")
+
+              # Get recent commit messages (last 5)
+              RECENT=$(git log "$LATEST_PROD_TAG".."$HEAD_SHA" --oneline --no-merges -5 2>/dev/null || true)
+
+              CHANGES=""
+              while IFS= read -r line; do
+                [ -z "$line" ] && continue
+                MSG=$(echo "$line" | cut -d' ' -f2-)
+                CHANGES+="- $MSG\\n"
+              done <<< "$RECENT"
+
+              if [ "$COMMIT_COUNT" -gt 5 ]; then
+                CHANGES+="- _...and $((COMMIT_COUNT - 5)) more commits_\\n"
+              fi
+
+              DIFF_URL="$REPO_URL/compare/$LATEST_PROD_TAG...$HEAD_SHA"
+
+              echo "commit_count=$COMMIT_COUNT" >> $GITHUB_OUTPUT
+              echo "diff_url=$DIFF_URL" >> $GITHUB_OUTPUT
+              {
+                echo "changes<<CHANGES_EOF"
+                echo -e "$CHANGES"
+                echo "CHANGES_EOF"
+              } >> $GITHUB_OUTPUT
+            fi
+          fi
+
+          # Check for migration files in recent commits
+          HAS_MIGRATIONS="false"
+          if [ -n "$LATEST_PROD_TAG" ]; then
+            MIGRATION_FILES=$(git diff --name-only "$LATEST_PROD_TAG".."$HEAD_SHA" -- '*/db/migrations/*' 2>/dev/null || true)
+            if [ -n "$MIGRATION_FILES" ]; then
+              HAS_MIGRATIONS="true"
+            fi
+          fi
+          echo "has_migrations=$HAS_MIGRATIONS" >> $GITHUB_OUTPUT
+
+      - name: Send Teams notification
+        env:
+          WEBHOOK_URL: ${{ vars.TEAMS_WEBHOOK_URL }}
+          ENV: ${{ steps.context.outputs.env }}
+          ENV_UPPER: ${{ steps.context.outputs.env_upper }}
+          SHORT_SHA: ${{ steps.context.outputs.short_sha }}
+          STATUS_EMOJI: ${{ steps.context.outputs.status_emoji }}
+          STATUS_TEXT: ${{ steps.context.outputs.status_text }}
+          THEME_COLOR: ${{ steps.context.outputs.theme_color }}
+          CONCLUSION: ${{ steps.context.outputs.conclusion }}
+          RUN_URL: ${{ steps.context.outputs.run_url }}
+          ACTOR: ${{ steps.context.outputs.actor }}
+          HEAD_BRANCH: ${{ steps.context.outputs.head_branch }}
+          COMMIT_COUNT: ${{ steps.changelog.outputs.commit_count }}
+          DIFF_URL: ${{ steps.changelog.outputs.diff_url }}
+          CHANGES: ${{ steps.changelog.outputs.changes }}
+          HAS_MIGRATIONS: ${{ steps.changelog.outputs.has_migrations }}
+          LATEST_PROD_TAG: ${{ steps.changelog.outputs.latest_prod_tag }}
+          LATEST_RC_TAG: ${{ steps.changelog.outputs.latest_rc_tag }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # Build facts array
+          FACTS="[
+            {\"title\": \"Environment:\", \"value\": \"$ENV_UPPER\"},
+            {\"title\": \"Status:\", \"value\": \"$STATUS_EMOJI $STATUS_TEXT\"},
+            {\"title\": \"Commit:\", \"value\": \"$SHORT_SHA\"},
+            {\"title\": \"Branch:\", \"value\": \"$HEAD_BRANCH\"},
+            {\"title\": \"Triggered by:\", \"value\": \"$ACTOR\"}"
+
+          if [ "$LATEST_PROD_TAG" != "none" ] && [ -n "$LATEST_PROD_TAG" ]; then
+            FACTS+=",{\"title\": \"Prod version:\", \"value\": \"$LATEST_PROD_TAG\"}"
+          fi
+
+          if [ "$HAS_MIGRATIONS" == "true" ]; then
+            FACTS+=",{\"title\": \"⚠️ Migrations:\", \"value\": \"This deploy includes DB migrations\"}"
+          fi
+
+          FACTS+="]"
+
+          # Build body sections
+          BODY="[
+            {
+              \"type\": \"TextBlock\",
+              \"text\": \"$STATUS_EMOJI arrive-apis → $ENV_UPPER\",
+              \"weight\": \"bolder\",
+              \"size\": \"large\"
+            },
+            {
+              \"type\": \"FactSet\",
+              \"facts\": $FACTS
+            }"
+
+          # Add recent changes for dev/test
+          if [ -n "$CHANGES" ] && [ "$CONCLUSION" == "success" ]; then
+            # Escape the changes for JSON
+            ESCAPED_CHANGES=$(echo -e "$CHANGES" | sed 's/"/\\"/g' | sed ':a;N;$!ba;s/\n/\\n/g')
+            BODY+=",{
+              \"type\": \"TextBlock\",
+              \"text\": \"**Changes since $LATEST_PROD_TAG** ($COMMIT_COUNT commits):\",
+              \"weight\": \"bolder\",
+              \"spacing\": \"medium\"
+            },
+            {
+              \"type\": \"TextBlock\",
+              \"text\": \"$ESCAPED_CHANGES\",
+              \"wrap\": true,
+              \"size\": \"small\"
+            }"
+          fi
+
+          BODY+="]"
+
+          # Build actions
+          ACTIONS="[
+            {
+              \"type\": \"Action.OpenUrl\",
+              \"title\": \"View Run\",
+              \"url\": \"$RUN_URL\"
+            }"
+
+          if [ -n "$DIFF_URL" ]; then
+            ACTIONS+=",{
+              \"type\": \"Action.OpenUrl\",
+              \"title\": \"View Full Diff\",
+              \"url\": \"$DIFF_URL\"
+            }"
+          fi
+
+          ACTIONS+="]"
+
+          # Assemble the Adaptive Card
+          PAYLOAD="{
+            \"type\": \"message\",
+            \"attachments\": [
+              {
+                \"contentType\": \"application/vnd.microsoft.card.adaptive\",
+                \"content\": {
+                  \"\$schema\": \"http://adaptivecards.io/schemas/adaptive-card.json\",
+                  \"type\": \"AdaptiveCard\",
+                  \"version\": \"1.4\",
+                  \"body\": $BODY,
+                  \"actions\": $ACTIONS
+                }
+              }
+            ]
+          }"
+
+          # Send to Teams
+          HTTP_CODE=$(curl -s -o /tmp/teams_response.txt -w "%{http_code}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$WEBHOOK_URL")
+
+          if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+            echo "✅ Teams notification sent (HTTP $HTTP_CODE)"
+          else
+            echo "⚠️ Teams notification failed (HTTP $HTTP_CODE)"
+            cat /tmp/teams_response.txt
+            # Non-blocking — don't fail the workflow
+          fi
+
+  # ===========================================================================
+  # Email Notification (fallback when Teams webhook is not available)
+  # ===========================================================================
+  # Sends an HTML email with deployment status. Can be used with Power Automate
+  # to forward to Teams: GHA → email → Power Automate rule → Teams channel.
+  # ===========================================================================
+  notify-email:
+    name: Send Email Notification
+    runs-on: arrive-apps-linux-large
+    if: vars.NOTIFICATION_EMAIL != '' && (vars.TEAMS_WEBHOOK_URL == '' || vars.TEAMS_WEBHOOK_URL == null)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Determine environment and build context
+        id: context
+        env:
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+        run: |
+          case "$WORKFLOW_NAME" in
+            *"Dev"*)   ENV="dev" ;;
+            *"Test"*)  ENV="test" ;;
+            *"Stage"*) ENV="stage" ;;
+            *"Prod"*)  ENV="prod" ;;
+            *)         ENV="unknown" ;;
+          esac
+
+          ENV_UPPER=$(echo "$ENV" | tr '[:lower:]' '[:upper:]')
+          SHORT_SHA=$(echo "$HEAD_SHA" | cut -c1-7)
+
+          if [ "$CONCLUSION" == "success" ]; then
+            STATUS="✅ Deployed successfully"
+          elif [ "$CONCLUSION" == "failure" ]; then
+            STATUS="❌ Deployment failed"
+          else
+            STATUS="⚪ Deployment $CONCLUSION"
+          fi
+
+          echo "env=$ENV" >> $GITHUB_OUTPUT
+          echo "env_upper=$ENV_UPPER" >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+          echo "status=$STATUS" >> $GITHUB_OUTPUT
+          echo "conclusion=$CONCLUSION" >> $GITHUB_OUTPUT
+          echo "run_url=$RUN_URL" >> $GITHUB_OUTPUT
+          echo "actor=$ACTOR" >> $GITHUB_OUTPUT
+          echo "head_branch=$HEAD_BRANCH" >> $GITHUB_OUTPUT
+
+      - name: Generate changelog
+        id: changelog
+        env:
+          ENV: ${{ steps.context.outputs.env }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+          LATEST_PROD_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | grep -v '\-' | head -1 || true)
+
+          CHANGES_HTML=""
+          DIFF_URL=""
+
+          if [ -n "$LATEST_PROD_TAG" ] && { [ "$ENV" == "dev" ] || [ "$ENV" == "test" ]; }; then
+            COMMIT_COUNT=$(git rev-list --count "$LATEST_PROD_TAG".."$HEAD_SHA" 2>/dev/null || echo "0")
+            DIFF_URL="$REPO_URL/compare/$LATEST_PROD_TAG...$HEAD_SHA"
+
+            RECENT=$(git log "$LATEST_PROD_TAG".."$HEAD_SHA" --oneline --no-merges -10 2>/dev/null || true)
+            if [ -n "$RECENT" ]; then
+              CHANGES_HTML="<h3>Changes since $LATEST_PROD_TAG ($COMMIT_COUNT commits)</h3><ul>"
+              while IFS= read -r line; do
+                [ -z "$line" ] && continue
+                MSG=$(echo "$line" | cut -d' ' -f2-)
+                CHANGES_HTML+="<li>$MSG</li>"
+              done <<< "$RECENT"
+              CHANGES_HTML+="</ul>"
+            fi
+          fi
+
+          # Check for migrations
+          HAS_MIGRATIONS="false"
+          if [ -n "$LATEST_PROD_TAG" ]; then
+            MIGRATION_FILES=$(git diff --name-only "$LATEST_PROD_TAG".."$HEAD_SHA" -- '*/db/migrations/*' 2>/dev/null || true)
+            if [ -n "$MIGRATION_FILES" ]; then
+              HAS_MIGRATIONS="true"
+            fi
+          fi
+
+          echo "latest_prod_tag=${LATEST_PROD_TAG:-none}" >> $GITHUB_OUTPUT
+          echo "diff_url=$DIFF_URL" >> $GITHUB_OUTPUT
+          echo "has_migrations=$HAS_MIGRATIONS" >> $GITHUB_OUTPUT
+          {
+            echo "changes_html<<CHANGES_EOF"
+            echo "$CHANGES_HTML"
+            echo "CHANGES_EOF"
+          } >> $GITHUB_OUTPUT
+
+      - name: Send email notification
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.SMTP_SERVER }}
+          server_port: ${{ secrets.SMTP_PORT }}
+          username: ${{ secrets.SMTP_USERNAME }}
+          password: ${{ secrets.SMTP_PASSWORD }}
+          subject: "${{ steps.context.outputs.status }} arrive-apis → ${{ steps.context.outputs.env_upper }}"
+          to: ${{ vars.NOTIFICATION_EMAIL }}
+          from: "GitHub Actions <${{ secrets.SMTP_USERNAME }}>"
+          html_body: |
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px;">
+              <h2 style="margin: 0;">${{ steps.context.outputs.status }}</h2>
+              <h3 style="color: #666; margin: 4px 0 16px;">arrive-apis → ${{ steps.context.outputs.env_upper }}</h3>
+
+              <table style="border-collapse: collapse; width: 100%;">
+                <tr><td style="padding: 4px 8px; font-weight: bold;">Environment</td><td style="padding: 4px 8px;">${{ steps.context.outputs.env_upper }}</td></tr>
+                <tr><td style="padding: 4px 8px; font-weight: bold;">Commit</td><td style="padding: 4px 8px;"><code>${{ steps.context.outputs.short_sha }}</code></td></tr>
+                <tr><td style="padding: 4px 8px; font-weight: bold;">Branch</td><td style="padding: 4px 8px;">${{ steps.context.outputs.head_branch }}</td></tr>
+                <tr><td style="padding: 4px 8px; font-weight: bold;">Triggered by</td><td style="padding: 4px 8px;">${{ steps.context.outputs.actor }}</td></tr>
+                <tr><td style="padding: 4px 8px; font-weight: bold;">Prod version</td><td style="padding: 4px 8px;">${{ steps.changelog.outputs.latest_prod_tag }}</td></tr>
+              </table>
+
+              ${{ steps.changelog.outputs.has_migrations == 'true' && '<p style="color: #d97706; font-weight: bold;">⚠️ This deploy includes database migrations</p>' || '' }}
+
+              ${{ steps.changelog.outputs.changes_html }}
+
+              <p style="margin-top: 16px;">
+                <a href="${{ steps.context.outputs.run_url }}">View Workflow Run</a>
+                ${{ steps.changelog.outputs.diff_url != '' && format(' · <a href="{0}">View Full Diff</a>', steps.changelog.outputs.diff_url) || '' }}
+              </p>
+
+              <hr style="border: none; border-top: 1px solid #eee; margin-top: 16px;">
+              <p style="color: #999; font-size: 12px;">arrive-apis automated deployment notification</p>
+            </div>
