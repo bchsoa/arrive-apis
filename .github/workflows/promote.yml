@@ -477,56 +477,53 @@ jobs:
           fi
 
           # Build Adaptive Card payload
-          PAYLOAD=$(cat <<CARD_EOF
-          {
-            "type": "message",
-            "attachments": [
+          PAYLOAD="{
+            \"type\": \"message\",
+            \"attachments\": [
               {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "content": {
-                  "\$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                  "type": "AdaptiveCard",
-                  "version": "1.4",
-                  "body": [
+                \"contentType\": \"application/vnd.microsoft.card.adaptive\",
+                \"content\": {
+                  \"\$schema\": \"http://adaptivecards.io/schemas/adaptive-card.json\",
+                  \"type\": \"AdaptiveCard\",
+                  \"version\": \"1.4\",
+                  \"body\": [
                     {
-                      "type": "TextBlock",
-                      "text": "$EMOJI arrive-apis → $ENV_UPPER",
-                      "weight": "bolder",
-                      "size": "large"
+                      \"type\": \"TextBlock\",
+                      \"text\": \"$EMOJI arrive-apis → $ENV_UPPER\",
+                      \"weight\": \"bolder\",
+                      \"size\": \"large\"
                     },
                     {
-                      "type": "FactSet",
-                      "facts": [
-                        { "title": "Tag:", "value": "$TAG" },
-                        { "title": "From:", "value": "$PREVIOUS_TAG" },
-                        { "title": "Commit:", "value": "$SHORT_SHA" },
-                        { "title": "Triggered by:", "value": "$ACTOR" }
+                      \"type\": \"FactSet\",
+                      \"facts\": [
+                        { \"title\": \"Tag:\", \"value\": \"$TAG\" },
+                        { \"title\": \"From:\", \"value\": \"$PREVIOUS_TAG\" },
+                        { \"title\": \"Commit:\", \"value\": \"$SHORT_SHA\" },
+                        { \"title\": \"Triggered by:\", \"value\": \"$ACTOR\" }
                       ]
                     },
                     {
-                      "type": "TextBlock",
-                      "text": "$ACTION_TEXT",
-                      "wrap": true
+                      \"type\": \"TextBlock\",
+                      \"text\": \"$ACTION_TEXT\",
+                      \"wrap\": true
                     }
                   ],
-                  "actions": [
+                  \"actions\": [
                     {
-                      "type": "Action.OpenUrl",
-                      "title": "View Diff",
-                      "url": "$REPO_URL/compare/$PREVIOUS_TAG...$TAG"
+                      \"type\": \"Action.OpenUrl\",
+                      \"title\": \"View Diff\",
+                      \"url\": \"$REPO_URL/compare/$PREVIOUS_TAG...$TAG\"
                     },
                     {
-                      "type": "Action.OpenUrl",
-                      "title": "Approve Deploy",
-                      "url": "$ACTION_URL"
+                      \"type\": \"Action.OpenUrl\",
+                      \"title\": \"Approve Deploy\",
+                      \"url\": \"$ACTION_URL\"
                     }
                   ]
                 }
               }
             ]
-          }
-CARD_EOF
-          )
+          }"
 
           # Send to Teams
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \

@@ -287,57 +287,54 @@ jobs:
             MIGRATION_FACT=",{\"title\": \"⚠️ Migrations:\", \"value\": \"Pending DB migrations in Test\"}"
           fi
 
-          PAYLOAD=$(cat <<CARD_EOF
-          {
-            "type": "message",
-            "attachments": [
+          PAYLOAD="{
+            \"type\": \"message\",
+            \"attachments\": [
               {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "content": {
-                  "\$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                  "type": "AdaptiveCard",
-                  "version": "1.4",
-                  "body": [
+                \"contentType\": \"application/vnd.microsoft.card.adaptive\",
+                \"content\": {
+                  \"\$schema\": \"http://adaptivecards.io/schemas/adaptive-card.json\",
+                  \"type\": \"AdaptiveCard\",
+                  \"version\": \"1.4\",
+                  \"body\": [
                     {
-                      "type": "TextBlock",
-                      "text": "📊 arrive-apis Release Report",
-                      "weight": "bolder",
-                      "size": "large"
+                      \"type\": \"TextBlock\",
+                      \"text\": \"📊 arrive-apis Release Report\",
+                      \"weight\": \"bolder\",
+                      \"size\": \"large\"
                     },
                     {
-                      "type": "FactSet",
-                      "facts": [
-                        {"title": "Prod:", "value": "${PROD_TAG} (${PROD_SHA})"},
-                        {"title": "Stage:", "value": "${STAGE_TAG} (${STAGE_SHA})"},
-                        {"title": "Dev/Test:", "value": "develop (${DEV_SHA})"}
+                      \"type\": \"FactSet\",
+                      \"facts\": [
+                        {\"title\": \"Prod:\", \"value\": \"${PROD_TAG} (${PROD_SHA})\"},
+                        {\"title\": \"Stage:\", \"value\": \"${STAGE_TAG} (${STAGE_SHA})\"},
+                        {\"title\": \"Dev/Test:\", \"value\": \"develop (${DEV_SHA})\"}
                         ${MIGRATION_FACT}
                       ]
                     },
                     {
-                      "type": "TextBlock",
-                      "text": "$SUMMARY",
-                      "wrap": true,
-                      "spacing": "medium"
+                      \"type\": \"TextBlock\",
+                      \"text\": \"$SUMMARY\",
+                      \"wrap\": true,
+                      \"spacing\": \"medium\"
                     }
                   ],
-                  "actions": [
+                  \"actions\": [
                     {
-                      "type": "Action.OpenUrl",
-                      "title": "Full Report",
-                      "url": "$REPO_URL/actions/workflows/release-report.yml"
+                      \"type\": \"Action.OpenUrl\",
+                      \"title\": \"Full Report\",
+                      \"url\": \"$REPO_URL/actions/workflows/release-report.yml\"
                     },
                     {
-                      "type": "Action.OpenUrl",
-                      "title": "Promote",
-                      "url": "$REPO_URL/actions/workflows/promote.yml"
+                      \"type\": \"Action.OpenUrl\",
+                      \"title\": \"Promote\",
+                      \"url\": \"$REPO_URL/actions/workflows/promote.yml\"
                     }
                   ]
                 }
               }
             ]
-          }
-CARD_EOF
-          )
+          }"
 
           HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Content-Type: application/json" \
