@@ -1,21 +1,38 @@
 name: "PR: Title & Conventional Commits"
 
 # =============================================================================
-# PR Title Validation
+# PR Title Auto-Formatting & Validation
 # =============================================================================
-# Enforces conventional commit format on PR titles. Since we squash-merge,
-# the PR title becomes the commit message on develop. This enables automatic
-# version calculation at promotion time.
 #
-# Valid formats:
-#   feat(BLD-123): Add new buyer flow
-#   fix(BLD-456): Correct docusign error mapping
-#   feat!: Redesign auth flow (BREAKING CHANGE)
-#   chore: Update dependencies
-#   docs: Add migration guide
+# This workflow does two things:
 #
-# Developers only need to format the PR title - individual commit messages
-# inside the PR don't matter (they get squashed away).
+# 1. AUTO-TITLE: If the branch follows the naming convention, the PR title is
+#    automatically set (and enforced) from the branch name. Developers never
+#    need to think about PR titles — just name the branch correctly.
+#
+#    Branch naming convention:
+#      type/TICKET-123/description-in-kebab-case
+#      type/description-in-kebab-case
+#
+#    Examples:
+#      feat/BLD-123/add-buyer-flow    →  feat(BLD-123): Add buyer flow
+#      fix/BLD-456/docusign-error     →  fix(BLD-456): Docusign error
+#      chore/update-dependencies      →  chore: Update dependencies
+#      refactor/BLD-519/simplify-auth →  refactor(BLD-519): Simplify auth
+#
+#    If someone manually edits the PR title, it will be reset from the branch
+#    name on the next workflow run.
+#
+# 2. VALIDATE: The final PR title is validated against conventional commit
+#    format. Since we squash-merge, the PR title becomes the commit message
+#    on develop, enabling automatic version calculation at promotion time.
+#
+#    If the branch doesn't follow the convention, a comment is posted
+#    explaining how to fix the title manually.
+#
+# Note: Breaking changes (feat!:) cannot be expressed in branch names. For
+# those rare cases, use a non-conventional branch name (e.g. breaking/BLD-123)
+# so auto-titling is skipped, then set the PR title manually.
 # =============================================================================
 
 on:
@@ -23,15 +40,236 @@ on:
     types: [opened, edited, synchronize, reopened]
     branches: [develop]
 
+permissions:
+  pull-requests: write
+
 jobs:
   validate-pr-title:
     name: Validate PR Title
     runs-on: arrive-apps-linux-large
     steps:
-      - name: Check PR title format
+      # =====================================================================
+      # Step 1: Parse branch name and auto-set PR title if possible
+      # =====================================================================
+      - name: Auto-title from branch
+        id: auto-title
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.head_ref }}
+          CURRENT_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          VALID_TYPES='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)$'
+          TITLE_PATTERN='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\(.+\))?!?: .{3,}'
+          TICKET_PATTERN='^[A-Z]+-[0-9]+$'
+          COMMENT_MARKER='<!-- pr-auto-title-bot -->'
+
+          # -----------------------------------------------------------------
+          # Parse branch name
+          # -----------------------------------------------------------------
+          # Expected:  type/TICKET-123/description-in-kebab-case
+          #        or: type/description-in-kebab-case
+
+          BRANCH_TYPE="${BRANCH%%/*}"
+          AUTO_TITLE=""
+          PARSEABLE=false
+
+          if echo "$BRANCH_TYPE" | grep -qE "$VALID_TYPES"; then
+            REMAINDER="${BRANCH#*/}"
+
+            # Guard against bare type with no slash (e.g. just "feat")
+            if [ "$REMAINDER" != "$BRANCH" ] && [ -n "$REMAINDER" ]; then
+              FIRST_SEGMENT="${REMAINDER%%/*}"
+
+              if echo "$FIRST_SEGMENT" | grep -qE "$TICKET_PATTERN"; then
+                SCOPE="$FIRST_SEGMENT"
+                DESC="${REMAINDER#*/}"
+                # If nothing follows the ticket, DESC equals FIRST_SEGMENT
+                if [ "$DESC" = "$FIRST_SEGMENT" ]; then
+                  DESC=""
+                fi
+              else
+                SCOPE=""
+                DESC="$REMAINDER"
+              fi
+
+              if [ -n "$DESC" ]; then
+                # Convert kebab-case and extra slashes to spaces, capitalize first letter
+                DESC=$(echo "$DESC" | tr '/-' '  ' | sed 's/  */ /g; s/^ *//; s/ *$//' | sed 's/^\(.\)/\U\1/')
+
+                if [ -n "$SCOPE" ]; then
+                  AUTO_TITLE="${BRANCH_TYPE}(${SCOPE}): ${DESC}"
+                else
+                  AUTO_TITLE="${BRANCH_TYPE}: ${DESC}"
+                fi
+                PARSEABLE=true
+              fi
+            fi
+          fi
+
+          echo "Branch:        $BRANCH"
+          echo "Current title: $CURRENT_TITLE"
+          echo "Parseable:     $PARSEABLE"
+          echo "Auto title:    $AUTO_TITLE"
+          echo ""
+
+          # -----------------------------------------------------------------
+          # Update PR title if branch is parseable and title differs
+          # -----------------------------------------------------------------
+          TITLE_CHANGED=false
+          FINAL_TITLE="$CURRENT_TITLE"
+
+          if [ "$PARSEABLE" = true ]; then
+            FINAL_TITLE="$AUTO_TITLE"
+            if [ "$CURRENT_TITLE" != "$AUTO_TITLE" ]; then
+              gh pr edit "$PR_NUMBER" --repo "$REPO" --title "$AUTO_TITLE"
+              TITLE_CHANGED=true
+              echo "✅ PR title updated"
+            else
+              echo "✅ PR title already matches branch — no update needed"
+            fi
+          else
+            echo "ℹ️  Branch does not follow naming convention — skipping auto-title"
+          fi
+
+          # -----------------------------------------------------------------
+          # Find existing bot comment (if any)
+          # -----------------------------------------------------------------
+          EXISTING_COMMENT_ID=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --jq ".[] | select(.body | contains(\"${COMMENT_MARKER}\")) | .id" \
+            2>/dev/null | head -1 || true)
+
+          # -----------------------------------------------------------------
+          # Post / update / clean up PR comment
+          # -----------------------------------------------------------------
+          COMMENT_FILE=$(mktemp)
+
+          if [ "$TITLE_CHANGED" = true ]; then
+            # Title was auto-updated — tell the dev what happened
+            cat > "$COMMENT_FILE" <<COMMENT_EOF
+          ${COMMENT_MARKER}
+          🔄 **PR title set automatically from branch name**
+
+          | | |
+          |---|---|
+          | **Branch** | \`${BRANCH}\` |
+          | **Previous title** | ${CURRENT_TITLE} |
+          | **New title** | ${AUTO_TITLE} |
+
+          > The PR title is derived from your branch name and will be reset if edited.
+          > For breaking changes (\`feat!:\`), use a non-conventional branch name and set the title manually.
+          COMMENT_EOF
+
+            if [ -n "$EXISTING_COMMENT_ID" ]; then
+              gh api "repos/${REPO}/issues/comments/${EXISTING_COMMENT_ID}" \
+                -X PATCH -f body="$(cat "$COMMENT_FILE")" > /dev/null
+              echo "Updated existing bot comment"
+            else
+              gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file "$COMMENT_FILE"
+              echo "Posted auto-title comment"
+            fi
+
+          elif [ "$PARSEABLE" = false ] && ! echo "$CURRENT_TITLE" | grep -qE "$TITLE_PATTERN"; then
+            # Branch not parseable AND current title is invalid — help the dev
+            cat > "$COMMENT_FILE" <<COMMENT_EOF
+          ${COMMENT_MARKER}
+          ⚠️ **PR title doesn't follow conventional commit format**
+
+          Your branch \`${BRANCH}\` doesn't match the naming convention, so the title couldn't be set automatically.
+
+          **Please update your PR title** to match this format:
+
+          \`\`\`
+          type(optional-scope): description
+          \`\`\`
+
+          **Examples:**
+          - \`feat(BLD-123): Add new buyer agreement flow\`
+          - \`fix(BLD-456): Correct docusign error mapping\`
+          - \`chore: Update dependencies\`
+          - \`refactor(BLD-519): Simplify auth middleware\`
+          - \`feat!: Redesign auth flow\` _(breaking change)_
+
+          **Allowed types:** feat, fix, chore, docs, style, refactor, perf, test, build, ci, revert
+
+          > **Tip:** Name your branch \`type/TICKET-123/description-in-kebab-case\` and the title will be set automatically next time.
+          COMMENT_EOF
+
+            if [ -n "$EXISTING_COMMENT_ID" ]; then
+              gh api "repos/${REPO}/issues/comments/${EXISTING_COMMENT_ID}" \
+                -X PATCH -f body="$(cat "$COMMENT_FILE")" > /dev/null
+              echo "Updated existing failure comment"
+            else
+              gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file "$COMMENT_FILE"
+              echo "Posted failure comment"
+            fi
+
+          else
+            # Title is valid (auto-matched or manually set) — clean up old bot comment
+            if [ -n "$EXISTING_COMMENT_ID" ]; then
+              gh api "repos/${REPO}/issues/comments/${EXISTING_COMMENT_ID}" -X DELETE > /dev/null
+              echo "Cleaned up old bot comment (title is now valid)"
+            fi
+          fi
+
+          rm -f "$COMMENT_FILE"
+
+          # -----------------------------------------------------------------
+          # Check PR description (must be non-empty)
+          # -----------------------------------------------------------------
+          DESC_COMMENT_MARKER='<!-- pr-description-bot -->'
+          DESC_COMMENT_ID=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --jq ".[] | select(.body | contains(\"${DESC_COMMENT_MARKER}\")) | .id" \
+            2>/dev/null | head -1 || true)
+
+          TRIMMED_BODY=$(echo "$PR_BODY" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          DESCRIPTION_VALID=true
+
+          if [ -z "$TRIMMED_BODY" ]; then
+            DESCRIPTION_VALID=false
+            DESC_FILE=$(mktemp)
+            cat > "$DESC_FILE" <<COMMENT_EOF
+          ${DESC_COMMENT_MARKER}
+          ⚠️ **PR description is empty**
+
+          Please add a description to your pull request — it can be brief, just enough context for reviewers to understand the change.
+          COMMENT_EOF
+
+            if [ -n "$DESC_COMMENT_ID" ]; then
+              gh api "repos/${REPO}/issues/comments/${DESC_COMMENT_ID}" \
+                -X PATCH -f body="$(cat "$DESC_FILE")" > /dev/null
+              echo "Updated existing description comment"
+            else
+              gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file "$DESC_FILE"
+              echo "Posted description comment"
+            fi
+            rm -f "$DESC_FILE"
+          else
+            if [ -n "$DESC_COMMENT_ID" ]; then
+              gh api "repos/${REPO}/issues/comments/${DESC_COMMENT_ID}" -X DELETE > /dev/null
+              echo "Cleaned up description comment (description is now non-empty)"
+            fi
+          fi
+
+          # Pass results to the validation step
+          echo "final_title=${FINAL_TITLE}" >> "$GITHUB_OUTPUT"
+          echo "description_valid=${DESCRIPTION_VALID}" >> "$GITHUB_OUTPUT"
+
+      # =====================================================================
+      # Step 2: Validate the final PR title
+      # =====================================================================
+      - name: Check PR title and description
+        env:
+          PR_TITLE: ${{ steps.auto-title.outputs.final_title }}
+          DESCRIPTION_VALID: ${{ steps.auto-title.outputs.description_valid }}
+        run: |
+          FAILED=false
+
+          # -----------------------------------------------------------------
+          # Validate PR title
+          # -----------------------------------------------------------------
           echo "Checking PR title: '$PR_TITLE'"
           echo ""
 
@@ -80,6 +318,8 @@ jobs:
           else
             echo "❌ PR title does not follow conventional commit format"
             echo ""
+            FAILED=true
+
             echo "### ❌ PR Title Invalid" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Your title:** \`$PR_TITLE\`" >> $GITHUB_STEP_SUMMARY
@@ -96,5 +336,26 @@ jobs:
             echo "**Allowed types:** \`feat\`, \`fix\`, \`chore\`, \`docs\`, \`style\`, \`refactor\`, \`perf\`, \`test\`, \`build\`, \`ci\`, \`revert\`" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Why?** PR titles become commit messages on \`develop\` (squash merge). Conventional format enables automatic version calculation and changelog generation." >> $GITHUB_STEP_SUMMARY
+          fi
+
+          # -----------------------------------------------------------------
+          # Validate PR description
+          # -----------------------------------------------------------------
+          if [ "$DESCRIPTION_VALID" != "true" ]; then
+            echo "❌ PR description is empty"
+            FAILED=true
+
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### ❌ PR Description Empty" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "Please add a description to your pull request." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ PR description is present"
+          fi
+
+          # -----------------------------------------------------------------
+          # Final result
+          # -----------------------------------------------------------------
+          if [ "$FAILED" = true ]; then
             exit 1
           fi
