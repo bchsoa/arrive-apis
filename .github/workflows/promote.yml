@@ -381,6 +381,12 @@ jobs:
       # ======================================================================
       # CREATE TAG (Stage) or GITHUB RELEASE (Prod)
       # ======================================================================
+      - name: Configure git identity
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
       - name: Create RC tag for Stage
         if: inputs.target_env == 'stage' && inputs.dry_run != true
         env:
@@ -532,5 +538,5 @@ jobs:
           if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
             echo "Teams notification sent"
           else
-            echo "⚠️ Teams notification failed (HTTP $HTTP_CODE) — non-blocking"
+            echo "Teams notification failed (HTTP $HTTP_CODE) — non-blocking"
           fi
