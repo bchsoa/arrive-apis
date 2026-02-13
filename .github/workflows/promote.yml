@@ -45,6 +45,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   promote:
@@ -407,7 +408,7 @@ jobs:
 
           echo "Created tag: $TAG on $SHA"
 
-          # Push tag — this triggers deploy-stage.yml
+          # Push tag (for version tracking — does NOT trigger deploy-stage due to GITHUB_TOKEN limitation)
           git push origin "$TAG"
 
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -415,8 +416,19 @@ jobs:
           echo "### Stage Promotion Initiated" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Tag:** [\`$TAG\`]($REPO_URL/releases/tag/$TAG)" >> $GITHUB_STEP_SUMMARY
-          echo "- **Deploy workflow:** [deploy-stage.yml]($REPO_URL/actions/workflows/deploy-stage.yml) will trigger automatically" >> $GITHUB_STEP_SUMMARY
+          echo "- **Deploy workflow:** [deploy-stage.yml]($REPO_URL/actions/workflows/deploy-stage.yml) triggered via workflow_dispatch" >> $GITHUB_STEP_SUMMARY
           echo "- **Approval required:** quality-engineering team or yevglinsky must approve in the GitHub Environment gate" >> $GITHUB_STEP_SUMMARY
+
+      - name: Trigger deploy-stage
+        if: inputs.target_env == 'stage' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Triggering deploy-stage.yml with ref=${{ steps.version.outputs.tag }}..."
+          gh workflow run deploy-stage.yml \
+            -f ref=${{ steps.version.outputs.tag }} \
+            -f service=all
+          echo "deploy-stage.yml triggered successfully"
 
       - name: Create GitHub Release for Prod
         if: inputs.target_env == 'prod' && inputs.dry_run != true
@@ -432,8 +444,7 @@ jobs:
 
           echo "Creating GitHub Release $TAG targeting RC $RC_TAG ($RC_SHA)"
 
-          # Create the release using GitHub CLI
-          # This will create the tag and publish the release, triggering deploy-prod.yml
+          # Create the release using GitHub CLI (for changelog/release notes — does NOT trigger deploy-prod due to GITHUB_TOKEN limitation)
           gh release create "$TAG" \
             --target "$RC_SHA" \
             --title "$TAG" \
@@ -445,8 +456,20 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Release:** [\`$TAG\`]($REPO_URL/releases/tag/$TAG)" >> $GITHUB_STEP_SUMMARY
           echo "- **Based on RC:** $RC_TAG" >> $GITHUB_STEP_SUMMARY
-          echo "- **Deploy workflow:** [deploy-prod.yml]($REPO_URL/actions/workflows/deploy-prod.yml) will trigger automatically" >> $GITHUB_STEP_SUMMARY
+          echo "- **Deploy workflow:** [deploy-prod.yml]($REPO_URL/actions/workflows/deploy-prod.yml) triggered via workflow_dispatch" >> $GITHUB_STEP_SUMMARY
           echo "- **Approval required:** quality-engineering team or yevglinsky must approve in the GitHub Environment gate" >> $GITHUB_STEP_SUMMARY
+
+      - name: Trigger deploy-prod
+        if: inputs.target_env == 'prod' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Triggering deploy-prod.yml with ref=${{ steps.version.outputs.tag }}..."
+          gh workflow run deploy-prod.yml \
+            -f ref=${{ steps.version.outputs.tag }} \
+            -f service=all \
+            -f confirm_prod=DEPLOY-TO-PROD
+          echo "deploy-prod.yml triggered successfully"
 
   # ============================================================================
   # TEAMS NOTIFICATION (optional — only if webhook is configured)
