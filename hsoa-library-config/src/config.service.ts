@@ -3,31 +3,27 @@ import {
   LoggingConfig,
   LoggingProvider,
   LokiConfig,
-} from './schemas/logging.config';
-import {
   S3Config,
   StorageConfig,
   StorageProvider,
-} from './schemas/storage.config';
-import {
   EmailConfig,
   EmailProvider,
   SendGridConfig,
   SmtpConfig,
-} from './schemas/email.config';
-import { SMSConfig, SMSProvider, TwilioConfig } from './schemas/sms.config';
-import { DatabaseConfig } from './schemas/database.config';
-import { DocuSignConfig } from './schemas/docusign.config';
-import {
+  SMSConfig,
+  SMSProvider,
+  TwilioConfig,
+  DatabaseConfig,
+  DocuSignConfig,
   CorePostHogConfig,
   EnabledPostHogConfig,
-} from './schemas/posthog.config';
-import { CognitoConfig } from './schemas/cognito.config';
-import { GlobalConfig } from './schemas/global.config';
-import { ArriveServiceConfig } from './schemas/arrive.config';
-import { AuthServiceConfig } from './schemas/auth.config';
-import { ServiceConfigKey } from './schemas/services.config';
-import { AppsConfigKey } from './schemas/apps.config';
+  CognitoConfig,
+  GlobalConfig,
+  ArriveServiceConfig,
+  AuthServiceConfig,
+  AppsConfigKey,
+  ServiceConfigKey,
+} from './schemas';
 import path from 'path';
 import { existsSync } from 'fs';
 import { configDotenv } from 'dotenv';

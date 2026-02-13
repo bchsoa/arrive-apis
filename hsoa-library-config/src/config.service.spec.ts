@@ -708,9 +708,7 @@ describe('ConfigService', () => {
       );
     });
 
-    // Note: SMTP provider test skipped due to schema inheritance issue
-    // where SmtpConfig still validates SENDGRID fields from parent class
-    it.skip('should support SMTP provider', () => {
+    it('should support SMTP provider', () => {
       process.env.EMAIL_PROVIDER = EmailProvider.SMTP;
       process.env.SMTP_HOST = 'smtp.example.com';
       process.env.SMTP_PORT = '587';

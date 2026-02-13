@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import 'reflect-metadata';
 
 const ENV_VAR_METADATA_KEY = 'customEnvVarMappings';
 const NESTED_CONFIG_METADATA_KEY = 'customNestedConfigMetadataKey';
@@ -43,7 +44,13 @@ export const EnvVar = (
     const mappings = (Reflect.getMetadata(ENV_VAR_METADATA_KEY, target) ||
       []) as EnvVarMapping[];
 
-    if (!mappings.find((mapping) => mapping.propertyKey === propertyKey)) {
+    if (
+      !mappings.find(
+        (mapping) =>
+          mapping.propertyKey === propertyKey &&
+          mapping.constructorName == target.constructor.name,
+      )
+    ) {
       mappings.push({
         envVarName: name,
         propertyKey,
@@ -99,7 +106,7 @@ export class ConfigSchema {
       []) as EnvVarMapping[];
 
     // load mappings
-    this.loadMappings(mappings);
+    const filteredMappings = this.loadMappings(mappings);
 
     // load nested config
     this.loadNestedConfigs(serviceName);
@@ -107,7 +114,7 @@ export class ConfigSchema {
     if (mappings.length == 0) return;
 
     // transform & validate
-    this.transformAndValidate(mappings, serviceName);
+    this.transformAndValidate(filteredMappings, serviceName);
   }
 
   /**
@@ -116,12 +123,14 @@ export class ConfigSchema {
    * @param mappings - the env var mapping data loaded from reflect metadata
    */
   private loadMappings(mappings: EnvVarMapping[]) {
+    const filteredMappings: EnvVarMapping[] = [];
     const constructorTree = getConstructorTree(this);
 
     for (const mapping of mappings) {
       if (!constructorTree.includes(mapping.constructorName)) {
         continue;
       }
+      filteredMappings.push(mapping);
       const envValue = process.env[mapping.envVarName];
       if (envValue) {
         this[mapping.propertyKey] = envValue;
@@ -143,6 +152,8 @@ export class ConfigSchema {
         this[mapping.propertyKey] = mapping.defaultValue(this);
       }
     }
+
+    return filteredMappings;
   }
 
   /**

@@ -41,15 +41,15 @@ export class SendGridConfig extends EmailConfig {
 
   @IsEmail()
   @EnvVar('SENDGRID_SENDER_EMAIL') // these should be renamed to EMAIL_SENDER_EMAIL since all providers need them
-  declare senderEmail: string;
+  senderEmail: string;
 
   @IsString()
   @EnvVar('SENDGRID_SENDER_FIRSTNAME') // these should be renamed to EMAIL_SENDER_FIRSTNAME
-  declare senderFirstName: string;
+  senderFirstName: string;
 
   @IsString()
   @EnvVar('SENDGRID_SENDER_LASTNAME') // these should be renamed to EMAIL_SENDER_LASTNAME
-  declare senderLastName: string;
+  senderLastName: string;
 
   @IsInt()
   @Min(0)
@@ -95,15 +95,15 @@ export class SmtpConfig extends EmailConfig {
 
   @IsEmail()
   @EnvVar('SMTP_SENDER_EMAIL')
-  declare senderEmail: string;
+  senderEmail: string;
 
   @IsString()
   @EnvVar('SMTP_SENDER_FIRSTNAME')
-  declare senderFirstName: string;
+  senderFirstName: string;
 
   @IsString()
   @EnvVar('SMTP_SENDER_LASTNAME')
-  declare senderLastName: string;
+  senderLastName: string;
 
   // Optional authentication
   @IsString()
