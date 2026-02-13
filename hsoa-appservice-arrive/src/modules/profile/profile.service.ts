@@ -82,6 +82,7 @@ export class ProfileService {
       state: user.profile?.state,
       postalCode: user.profile?.postalCode,
       agentId: agent?.agent.id,
+      officeName: agent?.agent.offices?.[0].name,
       companyId: agent?.agent.company?.id,
       licenseNumber: agent?.agent.license?.licenseNumber,
       licenseState: agent?.agent.license?.licenseState,
