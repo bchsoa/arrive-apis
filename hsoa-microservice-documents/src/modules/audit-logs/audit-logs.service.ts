@@ -8,10 +8,7 @@ import {
   GetAuditLogResponse,
 } from '@hsoa/hsoa-api-documents';
 import { AuditLogEntity } from './entities/audit-log.entity';
-import {
-  convertAuditLogEntity,
-  convertAuditLogEntities,
-} from './converters/audit-log.converter';
+import { AuditLogConverter } from './converters/audit-log.converter';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
@@ -21,6 +18,7 @@ export class AuditLogsService {
   constructor(
     @InjectRepository(AuditLogEntity)
     auditLogRepository: Repository<AuditLogEntity>,
+    private readonly auditLogConverter: AuditLogConverter,
   ) {
     this.logsRepo = new BaseRepository(auditLogRepository);
   }
@@ -40,7 +38,7 @@ export class AuditLogsService {
 
   async findAll(): Promise<GetAuditLogsResponse> {
     const auditLogs: AuditLogEntity[] = await this.logsRepo.find();
-    return { auditLogs: convertAuditLogEntities(auditLogs) };
+    return { auditLogs: this.auditLogConverter.convertManyToModels(auditLogs) };
   }
 
   async findOne(id: string): Promise<GetAuditLogResponse> {
@@ -52,7 +50,7 @@ export class AuditLogsService {
       throw new NotFoundException(`Audit log with ID ${id} not found`);
     }
 
-    return { auditLog: convertAuditLogEntity(auditLog) };
+    return { auditLog: this.auditLogConverter.convertToModel(auditLog) };
   }
 
   async remove(id: string): Promise<void> {

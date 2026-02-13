@@ -9,10 +9,7 @@ import {
   GetEsignDocumentResponse,
 } from '@hsoa/hsoa-api-documents';
 import { EsignDocumentEntity } from './entities/esign-document.entity';
-import {
-  convertEsignDocumentEntity,
-  convertEsignDocumentEntities,
-} from './converters/esign-document.converter';
+import { EsignDocumentConverter } from './converters/esign-document.converter';
 import { DocumentEntity } from '../documents/entities/document.entity';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
@@ -26,6 +23,7 @@ export class EsignDocumentsService {
     esignDocumentRepository: Repository<EsignDocumentEntity>,
     @InjectRepository(DocumentEntity)
     documentRepository: Repository<DocumentEntity>,
+    private readonly esignDocumentConverter: EsignDocumentConverter,
   ) {
     this.esignRepo = new BaseRepository(esignDocumentRepository);
     this.documentsRepo = new BaseRepository(documentRepository);
@@ -57,7 +55,10 @@ export class EsignDocumentsService {
 
   async findAll(): Promise<GetEsignDocumentsResponse> {
     const esignDocuments = await this.esignRepo.find();
-    return { esignDocuments: convertEsignDocumentEntities(esignDocuments) };
+    return {
+      esignDocuments:
+        this.esignDocumentConverter.convertManyToModels(esignDocuments),
+    };
   }
 
   async findOne(id: string): Promise<GetEsignDocumentResponse> {
@@ -69,7 +70,9 @@ export class EsignDocumentsService {
       throw new NotFoundException(`ESign document with ID ${id} not found`);
     }
 
-    return { esignDocument: convertEsignDocumentEntity(esignDocument) };
+    return {
+      esignDocument: this.esignDocumentConverter.convertToModel(esignDocument),
+    };
   }
 
   async update(id: string, request: UpdateEsignDocumentRequest): Promise<void> {

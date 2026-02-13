@@ -14,10 +14,7 @@ import {
 } from '@hsoa/hsoa-api-auth';
 import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
-import {
-  convertUserEntity,
-  convertUserEntities,
-} from './converters/user.converter';
+import { UserConverter } from './converters/user.converter';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
@@ -32,6 +29,7 @@ export class UsersService {
     private readonly logger: LoggerService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly userConverter: UserConverter,
   ) {}
 
   async create(request: CreateUserRequest): Promise<CreateUserResponse> {
@@ -74,7 +72,7 @@ export class UsersService {
   async findAll(): Promise<GetUsersResponse> {
     const users: AuthUserEntity[] = await this.userRepository.find();
     const response = new GetUsersResponse();
-    response.users = convertUserEntities(users);
+    response.users = this.userConverter.convertManyToModels(users);
     return response;
   }
 
@@ -93,7 +91,7 @@ export class UsersService {
     }
 
     const response = new GetUserResponse();
-    response.user = convertUserEntity(user);
+    response.user = this.userConverter.convertToModel(user);
     return response;
   }
 
@@ -112,7 +110,7 @@ export class UsersService {
     }
 
     const response = new GetUserResponse();
-    response.user = convertUserEntity(user);
+    response.user = this.userConverter.convertToModel(user);
     return response;
   }
 
@@ -140,7 +138,7 @@ export class UsersService {
       UsersService.name,
     );
     const response = new GetUserResponse();
-    response.user = convertUserEntity(user);
+    response.user = this.userConverter.convertToModel(user);
     return response;
   }
 
@@ -183,7 +181,7 @@ export class UsersService {
         UsersService.name,
       );
       const response = new GetUserResponse();
-      response.user = convertUserEntity(user);
+      response.user = this.userConverter.convertToModel(user);
       return response;
     }
 
@@ -215,7 +213,7 @@ export class UsersService {
         await this.userRepository.save(user);
 
         const response = new GetUserResponse();
-        response.user = convertUserEntity(user);
+        response.user = this.userConverter.convertToModel(user);
         return response;
       }
       // If sub exists and is different, fall through to create new user
@@ -267,7 +265,7 @@ export class UsersService {
       });
 
       const response = new GetUserResponse();
-      response.user = convertUserEntity(savedUser!);
+      response.user = this.userConverter.convertToModel(savedUser!);
       return response;
     });
   }

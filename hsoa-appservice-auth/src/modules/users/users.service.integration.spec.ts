@@ -13,6 +13,7 @@ import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { UsersService } from './users.service';
 import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
+import { UserConverter } from './converters/user.converter';
 import {
   CreateUserRequest,
   UpdateUserRequest,
@@ -103,6 +104,7 @@ describe('UsersService Integration Tests', () => {
       ],
       providers: [
         UsersService,
+        UserConverter,
         {
           provide: ConfigService,
           useValue: mockConfigService,

@@ -8,16 +8,14 @@ import {
   GetCompanyResponse,
 } from '@hsoa/hsoa-api-brokerage';
 import { CompanyEntity } from './entities/company.entity';
-import {
-  convertCompanyEntityToModel,
-  convertCompanyEntitiesToModels,
-} from './converters/company.converter';
+import { CompanyConverter } from './converters/company.converter';
 
 @Injectable()
 export class CompaniesService {
   constructor(
     @InjectRepository(CompanyEntity)
     private companyRepository: Repository<CompanyEntity>,
+    private readonly companyConverter: CompanyConverter,
   ) {}
 
   async findAll(): Promise<GetCompaniesResponse> {
@@ -32,7 +30,7 @@ export class CompaniesService {
       .getMany();
 
     const response = new GetCompaniesResponse();
-    response.companies = convertCompanyEntitiesToModels(companies);
+    response.companies = this.companyConverter.convertManyToModels(companies);
     return response;
   }
 
@@ -83,7 +81,7 @@ export class CompaniesService {
     }
 
     const response = new GetCompanyResponse();
-    response.company = convertCompanyEntityToModel(company);
+    response.company = this.companyConverter.convertToModel(company);
     return response;
   }
 

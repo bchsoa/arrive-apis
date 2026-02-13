@@ -20,10 +20,7 @@ import {
   UploadDocumentToS3Response,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentStorageEntity } from './entities/document-storage.entity';
-import {
-  convertDocumentStorageEntity,
-  convertDocumentStorageEntities,
-} from './converters/document-storage.converter';
+import { DocumentStorageConverter } from './converters/document-storage.converter';
 import {
   DocuSignApiError,
   DocumentValidationError,
@@ -49,6 +46,7 @@ export class DocumentStorageService {
     documentStorageRepository: Repository<DocumentStorageEntity>,
     private readonly configService: ConfigService,
     private readonly storageProvider: StorageProvider,
+    private readonly documentStorageConverter: DocumentStorageConverter,
   ) {
     this.storageRepo = new BaseRepository(documentStorageRepository);
     // Initialize DocuSign API client
@@ -76,7 +74,8 @@ export class DocumentStorageService {
   async findAll(): Promise<GetDocumentStoragesResponse> {
     const documentStorages = await this.storageRepo.find();
     return {
-      documentStorages: convertDocumentStorageEntities(documentStorages),
+      documentStorages:
+        this.documentStorageConverter.convertManyToModels(documentStorages),
     };
   }
 
@@ -94,7 +93,10 @@ export class DocumentStorageService {
       throw new NotFoundException(`Document storage with ID ${id} not found`);
     }
 
-    return { documentStorage: convertDocumentStorageEntity(documentStorage) };
+    return {
+      documentStorage:
+        this.documentStorageConverter.convertToModel(documentStorage),
+    };
   }
 
   async remove(id: string): Promise<void> {

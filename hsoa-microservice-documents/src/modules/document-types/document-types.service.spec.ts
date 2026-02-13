@@ -8,6 +8,7 @@ import {
   CreateDocumentTypeRequest,
   UpdateDocumentTypeRequest,
 } from '@hsoa/hsoa-api-documents';
+import { DocumentTypeConverter } from './converters/document-type.converter';
 
 describe('DocumentTypesService', () => {
   let service: DocumentTypesService;
@@ -45,6 +46,17 @@ describe('DocumentTypesService', () => {
         {
           provide: getRepositoryToken(DocumentTypeEntity),
           useValue: mockRepository,
+        },
+        {
+          provide: DocumentTypeConverter,
+          useValue: {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              .mockImplementation((entities) => entities),
+          },
         },
       ],
     }).compile();

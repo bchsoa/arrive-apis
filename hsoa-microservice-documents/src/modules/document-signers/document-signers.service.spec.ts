@@ -8,6 +8,7 @@ import {
   CreateDocumentSignerRequest,
   SignerRole,
 } from '@hsoa/hsoa-api-documents';
+import { DocumentSignerConverter } from './converters/document-signer.converter';
 
 describe('DocumentSignersService', () => {
   let service: DocumentSignersService;
@@ -67,6 +68,17 @@ describe('DocumentSignersService', () => {
         {
           provide: getRepositoryToken(DocumentEntity),
           useValue: mockDocumentRepository,
+        },
+        {
+          provide: DocumentSignerConverter,
+          useValue: {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              .mockImplementation((entities) => entities),
+          },
         },
       ],
     }).compile();

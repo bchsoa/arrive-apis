@@ -6,7 +6,7 @@ import {
   GetClientsResponse,
 } from '@hsoa/hsoa-api-consumer';
 import { ClientEntity } from './entities/client.entity';
-import { convertClientEntities } from './converter/clients.converter';
+import { ClientConverter } from './converter/clients.converter';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 
@@ -16,12 +16,13 @@ export class ClientsService {
     @InjectRepository(ClientEntity)
     private clientRepository: Repository<ClientEntity>,
     private readonly authContextService: AuthContextService,
+    private readonly clientConverter: ClientConverter,
   ) {}
 
   async findAll(): Promise<GetClientsResponse> {
     const clients: ClientEntity[] = await this.clientRepository.find();
     const response = new GetClientsResponse();
-    response.clients = convertClientEntities(clients);
+    response.clients = this.clientConverter.convertManyToModels(clients);
     return response;
   }
 

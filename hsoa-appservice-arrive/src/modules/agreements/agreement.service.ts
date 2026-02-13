@@ -84,7 +84,7 @@ import {
   DocusignService,
   SignerTabs,
 } from '../esign/services/docusign.service';
-import { convertTransactionToAgreementResponse } from './converters/agreement-response.converter';
+import { AgreementResponseConverter } from './converters/agreement-response.converter';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import { buildTextTabs } from './utils/tab-builder.util';
 
@@ -110,6 +110,7 @@ export class AgreementService {
     private readonly logger: LoggerService,
     private readonly phmLambdaClient: PhmLambdaClient,
     private readonly agentClient: AgentClient,
+    private readonly agreementResponseConverter: AgreementResponseConverter,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
@@ -443,7 +444,7 @@ export class AgreementService {
       this.logger,
       AgreementService.name,
     );
-    this.logger.info(
+    this.logger.debug(
       `[SendLink] Found transaction: ${transaction.transaction.id}`,
       AgreementService.name,
     );
@@ -451,11 +452,11 @@ export class AgreementService {
     const agreement = await this.buildAgreementFromTransaction(
       transaction.transaction,
     );
-    this.logger.info(
+    this.logger.debug(
       `[SendLink] Built agreement for buyer: ${agreement.buyer.firstName} ${agreement.buyer.lastName} (${agreement.buyer.email})`,
       AgreementService.name,
     );
-    this.logger.info(
+    this.logger.debug(
       `[SendLink] Agent: ${agreement.agent.firstName} ${agreement.agent.lastName} (${agreement.agent.email})`,
       AgreementService.name,
     );
@@ -494,6 +495,8 @@ export class AgreementService {
       `[SendLink] From: ${sender.emailAddress}`,
       AgreementService.name,
     );
+
+    // need to get agent
 
     const res: SendEmailResponse = await withMicroserviceErrorHandling(
       () =>
@@ -1561,7 +1564,7 @@ export class AgreementService {
 
     // Draft transactions don't have consent records, documents, or signers yet
     if (transaction.status === TransactionStatus.DRAFT) {
-      return convertTransactionToAgreementResponse(
+      return this.agreementResponseConverter.convertTransactionToAgreementResponse(
         transaction,
         agentParty,
         buyerParty,
@@ -1620,7 +1623,7 @@ export class AgreementService {
       }),
     );
 
-    return convertTransactionToAgreementResponse(
+    return this.agreementResponseConverter.convertTransactionToAgreementResponse(
       transaction,
       agentParty,
       buyerParty,

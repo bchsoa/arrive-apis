@@ -360,7 +360,7 @@ export class PhmLambdaClient {
     return {
       transactionId: transaction.id,
       envelopeId: transaction.envelopeId || '',
-      agentId: transaction.buyerAgentId || '',
+      agentId: transaction.buyerAgent.id || '',
       agentEmail: agentInfo.agentEmail,
       agentFirstName: agentInfo.agentUser.firstName || null,
       agentLastName: agentInfo.agentUser.lastName || null,
@@ -394,7 +394,7 @@ export class PhmLambdaClient {
     agentUser: User;
   }> {
     this.logger.info(
-      `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgentId}`,
+      `[SendToPhmLambda] Fetching agent data for agent ID: ${transaction.buyerAgent.id}`,
     );
 
     if (!transaction.envelopeId) {

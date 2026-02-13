@@ -7,6 +7,7 @@ import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { UserConverter } from './converters/user.converter';
 
 // Mock repository type - less strict than jest.Mocked<Repository<T>>
 type MockRepository = {
@@ -119,6 +120,17 @@ describe('UsersService', () => {
         {
           provide: DataSource,
           useValue: mockDataSource,
+        },
+        {
+          provide: UserConverter,
+          useValue: {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              .mockImplementation((entities) => entities),
+          },
         },
       ],
     }).compile();

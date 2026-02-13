@@ -3,7 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { OfficesController } from './offices.controller';
 import { OfficesService } from './offices.service';
 import { OfficeEntity } from './entities/office.entity';
-import { AgentEntity } from '../agents/entities/agent.entity';
+import { OfficeConverter } from './converters/office.converter';
 
 describe('OfficesController', () => {
   let controller: OfficesController;
@@ -11,6 +11,11 @@ describe('OfficesController', () => {
   const mockRepository = {
     find: jest.fn(),
     findAll: jest.fn(),
+  };
+
+  const mockOfficeConverter = {
+    convertToModel: jest.fn(),
+    convertManyToModels: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -23,8 +28,8 @@ describe('OfficesController', () => {
           useValue: mockRepository,
         },
         {
-          provide: getRepositoryToken(AgentEntity),
-          useValue: mockRepository, // Or a specific mockAgentRepository
+          provide: OfficeConverter,
+          useValue: mockOfficeConverter,
         },
       ],
     }).compile();

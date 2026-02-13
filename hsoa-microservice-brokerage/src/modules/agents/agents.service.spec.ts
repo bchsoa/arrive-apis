@@ -10,14 +10,14 @@ import {
   CreateAgentRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { UserClient } from '@hsoa/hsoa-api-auth';
+import { AgentConverter } from './converters/agent.converter';
 
 describe('AgentsService', () => {
   let service: AgentsService;
   let agentRepository: jest.Mocked<Repository<AgentEntity>>;
   let dataSource: { transaction: jest.Mock };
   let mockLoggerService: jest.Mocked<LoggerService>;
-  let mockUserClient: jest.Mocked<UserClient>;
+  let mockAgentConverter: jest.Mocked<Partial<AgentConverter>>;
 
   beforeEach(async () => {
     dataSource = { transaction: jest.fn() };
@@ -29,11 +29,10 @@ describe('AgentsService', () => {
       debug: jest.fn(),
     } as any;
 
-    mockUserClient = {
-      findOne: jest.fn(),
-      findBySub: jest.fn(),
-      update: jest.fn(),
-    } as any;
+    mockAgentConverter = {
+      convertToModel: jest.fn(),
+      convertManyToModels: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -59,15 +58,14 @@ describe('AgentsService', () => {
           useValue: mockLoggerService,
         },
         {
-          provide: UserClient,
-          useValue: mockUserClient,
+          provide: AgentConverter,
+          useValue: mockAgentConverter,
         },
       ],
     }).compile();
 
     service = module.get(AgentsService);
     agentRepository = module.get(getRepositoryToken(AgentEntity));
-    agentLicenseRepository = module.get(getRepositoryToken(AgentLicenseEntity));
   });
 
   describe('create', () => {
@@ -224,11 +222,6 @@ describe('AgentsService', () => {
 
   describe('findByUserId', () => {
     it('returns preferences-based commission fields', async () => {
-      const license = {
-        licenseNumber: 'LIC-789',
-        licenseState: 'TX',
-      } as AgentLicenseEntity;
-
       const agent = {
         id: 'agent-3',
         userId: 'user-3',
@@ -238,23 +231,35 @@ describe('AgentsService', () => {
           communicationPreference: AgentCommunicationPreference.AGENT,
           flatFeeCommission: 400,
         },
-        license: license,
+        license: {
+          licenseNumber: 'LIC-789',
+          licenseState: 'TX',
+        },
       } as AgentEntity;
 
       agentRepository.findOne.mockResolvedValue(agent);
 
-      // Mock UserClient response
-      mockUserClient.findOne.mockResolvedValue({
-        user: {
-          id: 'user-3',
-          firstName: 'John',
-          lastName: 'Doe',
-          email: 'john.doe@example.com',
-        },
-      } as any);
+      const convertedAgent = {
+        id: 'agent-3',
+        userId: 'user-3',
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '',
+        notes: '',
+        license: { licenseNumber: 'LIC-789', licenseState: 'TX' },
+        company: null,
+        offices: [],
+        commissionPercentage: 2.25,
+        communicationPreference: AgentCommunicationPreference.AGENT,
+        flatFeeCommission: 400,
+      };
+
+      mockAgentConverter.convertToModel!.mockResolvedValue(convertedAgent);
 
       const result = await service.findByUserId('user-3');
 
+      expect(mockAgentConverter.convertToModel).toHaveBeenCalledWith(agent);
       expect(result?.agent.commissionPercentage).toBe(2.25);
       expect(result?.agent.communicationPreference).toBe(
         AgentCommunicationPreference.AGENT,

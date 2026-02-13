@@ -28,6 +28,7 @@ import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailClient } from '@hsoa/hsoa-api-messaging';
 import { UserClient } from '@hsoa/hsoa-api-auth';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { DocumentConverter } from './converters/document.converter';
 
 describe('DocumentsService', () => {
   let service: DocumentsService;
@@ -263,6 +264,16 @@ describe('DocumentsService', () => {
         {
           provide: UserClient,
           useValue: mockUserClient,
+        },
+        {
+          provide: DocumentConverter,
+          useValue: {
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+
+              .mockImplementation((entities) => entities),
+          },
         },
       ],
     }).compile();

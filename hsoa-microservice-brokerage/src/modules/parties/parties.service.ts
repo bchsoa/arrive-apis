@@ -11,16 +11,14 @@ import {
   DeletePartiesRequest,
 } from '@hsoa/hsoa-api-brokerage';
 import { PartyEntity } from './entities/party.entity';
-import {
-  convertPartyEntityToModel,
-  convertPartyEntitiesToModels,
-} from './converters/party.converter';
+import { PartyConverter } from './converters/party.converter';
 
 @Injectable()
 export class PartiesService {
   constructor(
     @InjectRepository(PartyEntity)
     private partyRepository: Repository<PartyEntity>,
+    private readonly partyConverter: PartyConverter,
   ) {}
 
   async create(request: CreatePartyRequest): Promise<CreatePartyResponse> {
@@ -57,7 +55,7 @@ export class PartiesService {
       relations: ['transaction'],
     });
     const response = new GetPartiesResponse();
-    response.parties = convertPartyEntitiesToModels(parties);
+    response.parties = this.partyConverter.convertManyToModels(parties);
     return response;
   }
 
@@ -70,7 +68,7 @@ export class PartiesService {
     });
 
     const response = new GetPartiesResponse();
-    response.parties = convertPartyEntitiesToModels(parties);
+    response.parties = this.partyConverter.convertManyToModels(parties);
     return response;
   }
 
@@ -85,7 +83,7 @@ export class PartiesService {
     }
 
     const response = new GetPartyResponse();
-    response.party = convertPartyEntityToModel(party);
+    response.party = this.partyConverter.convertToModel(party);
     return response;
   }
 

@@ -25,10 +25,7 @@ import {
   BusinessType,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentEntity, parseDocData } from './entities/document.entity';
-import {
-  convertDocumentEntities,
-  convertDocumentEntity,
-} from './converters/document.converter';
+import { DocumentConverter } from './converters/document.converter';
 import {
   BrokerageTransactionClient,
   BrokerageTransactionDocumentClient,
@@ -72,6 +69,7 @@ export class DocumentsService {
     private readonly partyClient: PartyClient,
     private readonly userClient: UserClient,
     private readonly configService: ConfigService,
+    private readonly documentConverter: DocumentConverter,
   ) {
     this.documentsRepo = new BaseRepository(documentRepository);
   }
@@ -182,7 +180,7 @@ export class DocumentsService {
   async findAll(): Promise<GetDocumentsResponse> {
     const documents = await this.documentsRepo.find();
     return {
-      documents: convertDocumentEntities(documents),
+      documents: this.documentConverter.convertManyToModels(documents),
     };
   }
 
@@ -200,7 +198,7 @@ export class DocumentsService {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
 
-    return { document: convertDocumentEntity(document) };
+    return { document: this.documentConverter.convertToModel(document) };
   }
 
   async findByIds(ids: string[]): Promise<GetDocumentsResponse> {
@@ -212,7 +210,7 @@ export class DocumentsService {
       where: { id: In(ids) },
     });
     return {
-      documents: convertDocumentEntities(documents),
+      documents: this.documentConverter.convertManyToModels(documents),
     };
   }
 

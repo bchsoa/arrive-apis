@@ -9,6 +9,7 @@ import {
   DocumentTypeCode,
   ProviderCode,
 } from '@hsoa/hsoa-api-documents';
+import { DocumentTemplateConverter } from './converters/document-template.converter';
 
 describe('DocumentTemplatesService', () => {
   let service: DocumentTemplatesService;
@@ -57,6 +58,17 @@ describe('DocumentTemplatesService', () => {
         {
           provide: getRepositoryToken(DocumentTypeEntity),
           useValue: mockDocumentTypeRepository,
+        },
+        {
+          provide: DocumentTemplateConverter,
+          useValue: {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              .mockImplementation((entities) => entities),
+          },
         },
       ],
     }).compile();

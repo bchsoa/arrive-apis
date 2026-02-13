@@ -6,16 +6,14 @@ import {
   GetOfficeResponse,
 } from '@hsoa/hsoa-api-brokerage';
 import { OfficeEntity } from './entities/office.entity';
-import {
-  convertOfficeEntitiesToModels,
-  convertOfficeEntityToModel,
-} from './converters/office.converter';
+import { OfficeConverter } from './converters/office.converter';
 
 @Injectable()
 export class OfficesService {
   constructor(
     @InjectRepository(OfficeEntity)
     private officeRepository: Repository<OfficeEntity>,
+    private readonly officeConverter: OfficeConverter,
   ) {}
 
   async findAll(companyId: string): Promise<GetOfficesResponse> {
@@ -30,7 +28,7 @@ export class OfficesService {
     }
 
     return {
-      offices: convertOfficeEntitiesToModels(offices),
+      offices: this.officeConverter.convertManyToModels(offices),
     };
   }
 
@@ -46,7 +44,7 @@ export class OfficesService {
     }
 
     return {
-      office: convertOfficeEntityToModel(office),
+      office: this.officeConverter.convertToModel(office),
     };
   }
 }

@@ -1,22 +1,25 @@
+import { Injectable } from '@nestjs/common';
 import { OfficeEntity } from '../entities/office.entity';
-import { Company } from '@hsoa/hsoa-api-brokerage';
-import { Office } from '@hsoa/hsoa-api-brokerage';
-import { convertCompanyEntityToModel } from '../../companies/converters/company.converter';
+import { Company, Office } from '@hsoa/hsoa-api-brokerage';
+import { CompanyConverter } from '../../companies/converters/company.converter';
 
-export function convertOfficeEntityToModel(input: OfficeEntity): Office {
-  const { company: entityParentCompany, ...rest } = input;
+@Injectable()
+export class OfficeConverter {
+  constructor(private readonly companyConverter: CompanyConverter) {}
 
-  let parentCompany: Company | undefined = undefined;
+  convertToModel(input: OfficeEntity): Office {
+    const { company: entityParentCompany, ...rest } = input;
 
-  if (entityParentCompany) {
-    parentCompany = convertCompanyEntityToModel(entityParentCompany);
+    let parentCompany: Company | undefined = undefined;
+
+    if (entityParentCompany) {
+      parentCompany = this.companyConverter.convertToModel(entityParentCompany);
+    }
+
+    return { company: parentCompany, ...rest };
   }
 
-  return { company: parentCompany, ...rest };
-}
-
-export function convertOfficeEntitiesToModels(input: OfficeEntity[]): Office[] {
-  return input.map((officeEntity: OfficeEntity): Office => {
-    return convertOfficeEntityToModel(officeEntity);
-  });
+  convertManyToModels(input: OfficeEntity[]): Office[] {
+    return input.map((e) => this.convertToModel(e));
+  }
 }

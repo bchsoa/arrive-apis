@@ -13,6 +13,7 @@ import { AuthContextInterceptor, AuthModule } from '@hsoa/hsoa-library-auth';
 import { LoggingModule } from '@hsoa/hsoa-library-logging';
 import { PhmLambdaClient } from '../../clients/phm-lambda.client';
 import { EsignModule } from '../esign/esign.module';
+import { AgreementResponseConverter } from './converters/agreement-response.converter';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { EsignModule } from '../esign/esign.module';
   controllers: [AgreementController],
   providers: [
     AgreementService,
+    AgreementResponseConverter,
     PhmLambdaClient,
     OptionalJwtAuthGuard,
 

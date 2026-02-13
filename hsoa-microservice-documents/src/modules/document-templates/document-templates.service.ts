@@ -10,10 +10,7 @@ import {
 } from '@hsoa/hsoa-api-documents';
 import { DocumentTemplateEntity } from './entities/document-template.entity';
 import { DocumentTypeEntity } from '../document-types/entities/document-type.entity';
-import {
-  convertDocumentTemplateEntity,
-  convertDocumentTemplateEntities,
-} from './converters/document-template.converter';
+import { DocumentTemplateConverter } from './converters/document-template.converter';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
@@ -26,6 +23,7 @@ export class DocumentTemplatesService {
     documentTemplateRepository: Repository<DocumentTemplateEntity>,
     @InjectRepository(DocumentTypeEntity)
     documentTypeRepository: Repository<DocumentTypeEntity>,
+    private readonly documentTemplateConverter: DocumentTemplateConverter,
   ) {
     this.templatesRepo = new BaseRepository(documentTemplateRepository);
     this.typesRepo = new BaseRepository(documentTypeRepository);
@@ -48,7 +46,8 @@ export class DocumentTemplatesService {
   async findAll(): Promise<GetDocumentTemplatesResponse> {
     const documentTemplates = await this.templatesRepo.find();
     return {
-      documentTemplates: convertDocumentTemplateEntities(documentTemplates),
+      documentTemplates:
+        this.documentTemplateConverter.convertManyToModels(documentTemplates),
     };
   }
 
@@ -62,7 +61,8 @@ export class DocumentTemplatesService {
     }
 
     return {
-      documentTemplate: convertDocumentTemplateEntity(documentTemplate),
+      documentTemplate:
+        this.documentTemplateConverter.convertToModel(documentTemplate),
     };
   }
 
@@ -99,7 +99,8 @@ export class DocumentTemplatesService {
     }
 
     return {
-      documentTemplate: convertDocumentTemplateEntity(documentTemplate),
+      documentTemplate:
+        this.documentTemplateConverter.convertToModel(documentTemplate),
     };
   }
 

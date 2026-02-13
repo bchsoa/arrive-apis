@@ -8,7 +8,15 @@ describe('ClientTransactionsController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ClientTransactionsController],
-      providers: [ClientTransactionsService],
+      providers: [
+        {
+          provide: ClientTransactionsService,
+          useValue: {
+            findAll: jest.fn(),
+            save: jest.fn(),
+          },
+        },
+      ],
     }).compile();
 
     controller = module.get<ClientTransactionsController>(

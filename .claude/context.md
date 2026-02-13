@@ -120,7 +120,7 @@ const brokerageUrl = getServiceUrl('brokerage');  // Inter-service calls
 
 ### Converter Pattern
 
-Converters are standalone exported functions (not class methods) that transform entities to models:
+Converters are **`@Injectable()` NestJS classes** injected into services via constructor DI:
 
 ```typescript
 // entities/company.entity.ts
@@ -132,26 +132,43 @@ export class CompanyEntity extends BaseEntity {
 }
 
 // converters/company.converter.ts
-export function convertCompanyEntityToModel(input: CompanyEntity): Company {
-  return {
-    id: input.id,
-    name: input.name,
-    // taxId and internalNotes NOT exposed
-    createdAt: input.createdAt,
-    updatedAt: input.updatedAt,
-  };
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class CompanyConverter {
+  convertToModel(input: CompanyEntity): Company {
+    return {
+      id: input.id,
+      name: input.name,
+      // taxId and internalNotes NOT exposed
+      createdAt: input.createdAt,
+      updatedAt: input.updatedAt,
+    };
+  }
+
+  convertManyToModels(input: CompanyEntity[]): Company[] {
+    return input.map((e) => this.convertToModel(e));
+  }
 }
 
-export function convertCompanyEntitiesToModels(input: CompanyEntity[]): Company[] {
-  return input.map((e) => convertCompanyEntityToModel(e));
-}
+// companies.module.ts — add to providers (and exports if used cross-module)
+providers: [CompaniesService, CompanyConverter],
 
-// companies.service.ts
+// companies.service.ts — inject via constructor
+constructor(
+  private readonly companyConverter: CompanyConverter,
+) {}
+
 async getById(id: string): Promise<Company> {
   const entity = await this.repo.findOne({ where: { id } });
-  return convertCompanyEntityToModel(entity);  // Protected!
+  return this.companyConverter.convertToModel(entity);  // Protected!
 }
 ```
+
+**Naming conventions:**
+- Class: `{Entity}Converter` (e.g., `CompanyConverter`, `DocumentConverter`)
+- Methods: `convertToModel` (singular), `convertManyToModels` (plural), `convertToEntity` (reverse)
+- For non-entity-to-model converters (e.g., response assemblers), keep descriptive method names
 
 ### Location Header Pattern
 
@@ -651,18 +668,23 @@ export class Feature {
 **6. Create converter (microservice):**
 ```typescript
 // src/modules/features/converters/feature.converter.ts
-export function convertFeatureEntityToModel(entity: FeatureEntity): Feature {
-  return {
-    id: entity.id,
-    name: entity.name,
-    description: entity.description,
-    createdAt: entity.createdAt,
-    updatedAt: entity.updatedAt,
-  };
-}
+import { Injectable } from '@nestjs/common';
 
-export function convertFeatureEntitiesToModels(entities: FeatureEntity[]): Feature[] {
-  return entities.map((e) => convertFeatureEntityToModel(e));
+@Injectable()
+export class FeatureConverter {
+  convertToModel(entity: FeatureEntity): Feature {
+    return {
+      id: entity.id,
+      name: entity.name,
+      description: entity.description,
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt,
+    };
+  }
+
+  convertManyToModels(entities: FeatureEntity[]): Feature[] {
+    return entities.map((e) => this.convertToModel(e));
+  }
 }
 ```
 
@@ -674,18 +696,19 @@ export class FeaturesService {
   constructor(
     @InjectRepository(FeatureEntity)
     private repo: Repository<FeatureEntity>,
+    private readonly featureConverter: FeatureConverter,
   ) {}
 
   async create(request: CreateFeatureRequest): Promise<Feature> {
     const entity = this.repo.create(request);
     const saved = await this.repo.save(entity);
-    return convertFeatureEntityToModel(saved);
+    return this.featureConverter.convertToModel(saved);
   }
 
   async getById(id: string): Promise<Feature> {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Feature not found');
-    return convertFeatureEntityToModel(entity);
+    return this.featureConverter.convertToModel(entity);
   }
 }
 ```
@@ -1047,7 +1070,7 @@ export class NotificationService {
 - **Microservice:** Backend NestJS application with business logic and database
 - **API Package:** Companion package providing interfaces, models, and HTTP clients
 - **Library:** Shared utility code used across services
-- **Converter:** Standalone exported function that transforms TypeORM entities to DTOs/models
+- **Converter:** Injectable NestJS class that transforms TypeORM entities to DTOs/models (and vice versa)
 - **Operations Interface:** TypeScript interface defining service operations (from API package)
 - **Catalog:** pnpm feature for centralized dependency version management
 - **Lazy-Loading:** Configuration pattern where optional features are only validated when used

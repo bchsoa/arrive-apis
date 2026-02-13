@@ -34,22 +34,42 @@ src/modules/{feature}/
 
 ### Converters
 
-Converters are **standalone exported functions**, NOT static class methods:
+Converters are **`@Injectable()` NestJS classes** injected into services via constructor DI:
 
 ```typescript
 // converters/company.converter.ts
-export function convertCompanyEntityToModel(input: CompanyEntity): Company {
-  const { parent: entityParent, companyLicenses, ...rest } = input;
-  // ... transform fields
-  return { parent: parentCompany, activeLicense, ...rest };
-}
+import { Injectable } from '@nestjs/common';
 
-export function convertCompanyEntitiesToModels(input: CompanyEntity[]): Company[] {
-  return input.map((e) => convertCompanyEntityToModel(e));
+@Injectable()
+export class CompanyConverter {
+  convertToModel(input: CompanyEntity): Company {
+    const { parent: entityParent, companyLicenses, ...rest } = input;
+    // ... transform fields
+    return { parent: parentCompany, activeLicense, ...rest };
+  }
+
+  convertManyToModels(input: CompanyEntity[]): Company[] {
+    return input.map((e) => this.convertToModel(e));
+  }
 }
 ```
 
-Naming: `convert{Entity}EntityTo{Model}` (singular) and `convert{Entity}EntitiesToModels` (plural array helper).
+- **Class naming:** `{Entity}Converter` (e.g., `CompanyConverter`, `DocumentConverter`)
+- **Method naming:** `convertToModel` (singular), `convertManyToModels` (plural), `convertToEntity` (reverse)
+- **Module wiring:** Add converter to `providers` array in the module. Export it if consumed by other modules.
+- **Testing:** In unit tests, mock converters with pass-through implementations:
+  ```typescript
+  {
+    provide: CompanyConverter,
+    useValue: {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+      convertToModel: jest.fn().mockImplementation((entity) => entity),
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+      convertManyToModels: jest.fn().mockImplementation((entities) => entities),
+    },
+  },
+  ```
+  In integration tests, provide the real converter class.
 
 ### Error Handling
 

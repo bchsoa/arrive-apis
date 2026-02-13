@@ -17,6 +17,7 @@ import { StorageModule } from '@hsoa/hsoa-library-storage';
 import { DocumentTypesModule } from '../document-types/document-types.module';
 import { DocumentTemplatesModule } from '../document-templates/document-templates.module';
 import { DocumentStorageModule } from '../document-storage/document-storage.module';
+import { DocumentConverter } from './converters/document.converter';
 
 @Module({
   imports: [
@@ -39,7 +40,7 @@ import { DocumentStorageModule } from '../document-storage/document-storage.modu
     DocumentStorageModule,
   ],
   controllers: [DocumentsController],
-  providers: [DocumentsService],
+  providers: [DocumentsService, DocumentConverter],
   exports: [DocumentsService],
 })
 export class DocumentsModule {}
