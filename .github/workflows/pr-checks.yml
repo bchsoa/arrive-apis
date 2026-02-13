@@ -41,6 +41,7 @@ on:
     branches: [develop]
 
 permissions:
+  contents: read
   pull-requests: write
 
 jobs:
@@ -126,12 +127,12 @@ jobs:
             if [ "$CURRENT_TITLE" != "$AUTO_TITLE" ]; then
               gh pr edit "$PR_NUMBER" --repo "$REPO" --title "$AUTO_TITLE"
               TITLE_CHANGED=true
-              echo "✅ PR title updated"
+              echo "PR title updated"
             else
-              echo "✅ PR title already matches branch — no update needed"
+              echo "PR title already matches branch — no update needed"
             fi
           else
-            echo "ℹ️  Branch does not follow naming convention — skipping auto-title"
+            echo "Branch does not follow naming convention — skipping auto-title"
           fi
 
           # -----------------------------------------------------------------
@@ -150,7 +151,7 @@ jobs:
             # Title was auto-updated — tell the dev what happened
             cat > "$COMMENT_FILE" <<COMMENT_EOF
           ${COMMENT_MARKER}
-          🔄 **PR title set automatically from branch name**
+          **PR title set automatically from branch name**
 
           | | |
           |---|---|
@@ -175,7 +176,7 @@ jobs:
             # Branch not parseable AND current title is invalid — help the dev
             cat > "$COMMENT_FILE" <<COMMENT_EOF
           ${COMMENT_MARKER}
-          ⚠️ **PR title doesn't follow conventional commit format**
+          **PR title doesn't follow conventional commit format**
 
           Your branch \`${BRANCH}\` doesn't match the naming convention, so the title couldn't be set automatically.
 
@@ -232,7 +233,7 @@ jobs:
             DESC_FILE=$(mktemp)
             cat > "$DESC_FILE" <<COMMENT_EOF
           ${DESC_COMMENT_MARKER}
-          ⚠️ **PR description is empty**
+          **PR description is empty**
 
           Please add a description to your pull request — it can be brief, just enough context for reviewers to understand the change.
           COMMENT_EOF
@@ -282,21 +283,21 @@ jobs:
           PATTERN='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\(.+\))?!?: .{3,}'
 
           if echo "$PR_TITLE" | grep -qE "$PATTERN"; then
-            echo "✅ PR title follows conventional commit format"
+            echo "PR title follows conventional commit format"
             echo ""
 
             # Extract type for informational purposes
             TYPE=$(echo "$PR_TITLE" | grep -oE '^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)')
             BREAKING=$(echo "$PR_TITLE" | grep -oE '!' || true)
 
-            echo "### ✅ PR Title Valid" >> $GITHUB_STEP_SUMMARY
+            echo "### PR Title Valid" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "| Field | Value |" >> $GITHUB_STEP_SUMMARY
             echo "|-------|-------|" >> $GITHUB_STEP_SUMMARY
             echo "| Type | \`$TYPE\` |" >> $GITHUB_STEP_SUMMARY
 
             if [ -n "$BREAKING" ]; then
-              echo "| Breaking | ⚠️ Yes |" >> $GITHUB_STEP_SUMMARY
+              echo "| Breaking | Yes |" >> $GITHUB_STEP_SUMMARY
             fi
 
             SCOPE=$(echo "$PR_TITLE" | grep -oP '(?<=\().+?(?=\))' || true)
@@ -316,11 +317,11 @@ jobs:
               echo "- This PR type (\`$TYPE\`) does not affect version bumps" >> $GITHUB_STEP_SUMMARY
             fi
           else
-            echo "❌ PR title does not follow conventional commit format"
+            echo "PR title does not follow conventional commit format"
             echo ""
             FAILED=true
 
-            echo "### ❌ PR Title Invalid" >> $GITHUB_STEP_SUMMARY
+            echo "### PR Title Invalid" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Your title:** \`$PR_TITLE\`" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
@@ -342,15 +343,15 @@ jobs:
           # Validate PR description
           # -----------------------------------------------------------------
           if [ "$DESCRIPTION_VALID" != "true" ]; then
-            echo "❌ PR description is empty"
+            echo "PR description is empty"
             FAILED=true
 
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "### ❌ PR Description Empty" >> $GITHUB_STEP_SUMMARY
+            echo "### PR Description Empty" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "Please add a description to your pull request." >> $GITHUB_STEP_SUMMARY
           else
-            echo "✅ PR description is present"
+            echo "PR description is present"
           fi
 
           # -----------------------------------------------------------------

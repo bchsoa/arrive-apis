@@ -12,6 +12,8 @@ name: "Notify: Deployment Status"
 #
 # Variables (Settings → Secrets and variables → Actions → Variables):
 #   TEAMS_WEBHOOK_URL   - Teams Incoming Webhook or Power Automate URL
+#                         NOTE: Use a Variable (not Secret) so the if: gate works.
+#                         GitHub Actions cannot test secrets in if: conditions.
 #   NOTIFICATION_EMAIL  - Recipient email for deployment notifications
 #
 # Secrets (Settings → Secrets and variables → Actions → Secrets):
@@ -261,7 +263,7 @@ jobs:
             "$WEBHOOK_URL")
 
           if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
-            echo "✅ Teams notification sent (HTTP $HTTP_CODE)"
+            echo "Teams notification sent (HTTP $HTTP_CODE)"
           else
             echo "⚠️ Teams notification failed (HTTP $HTTP_CODE)"
             cat /tmp/teams_response.txt
@@ -277,7 +279,7 @@ jobs:
   notify-email:
     name: Send Email Notification
     runs-on: arrive-apps-linux-large
-    if: vars.NOTIFICATION_EMAIL != '' && (vars.TEAMS_WEBHOOK_URL == '' || vars.TEAMS_WEBHOOK_URL == null)
+    if: vars.NOTIFICATION_EMAIL != ''
     steps:
       - uses: actions/checkout@v4
         with:

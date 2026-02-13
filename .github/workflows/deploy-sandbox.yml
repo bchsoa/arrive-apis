@@ -905,10 +905,10 @@ jobs:
         run: |
           echo "## Sandbox Deployment Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🔗 API Endpoint" >> $GITHUB_STEP_SUMMARY
+          echo "### API Endpoint" >> $GITHUB_STEP_SUMMARY
           echo "- **Sandbox:** https://api.sandbox.arrivehome.net" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 📦 Services Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "### Services Deployed" >> $GITHUB_STEP_SUMMARY
           echo "| Service | Namespace | Database | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|---------|-----------|----------|--------|" >> $GITHUB_STEP_SUMMARY
           echo "| appservice-arrive | arrive-apis | None (API Gateway) | ${{ needs.deploy-appservice-arrive.result }} |" >> $GITHUB_STEP_SUMMARY

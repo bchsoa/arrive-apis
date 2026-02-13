@@ -38,7 +38,12 @@ feat!: Redesign auth flow                      ← breaking change (major bump)
 
 - **Scope** is optional but recommended — use the Jira ticket number
 - **Allowed types:** `feat`, `fix`, `chore`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `revert`
-- `pr-checks.yml` validates the format on every PR
+- `pr-checks.yml` validates the title format and description on every PR
+- If validation fails, the bot comments directly on the PR with the expected format
+
+### PR Description
+
+A non-empty PR description is **required**. Even a single sentence helps reviewers understand the context. The check will fail if the description is blank.
 
 ### What about branch names?
 
@@ -110,7 +115,7 @@ Promotions lock to a specific SHA at trigger time. New merges to `develop` don't
 
 | Workflow | File | Trigger | Purpose |
 |----------|------|---------|---------|
-| PR Checks | `pr-checks.yml` | PR to develop | Validates PR title format |
+| PR Checks | `pr-checks.yml` | PR to develop | Validates PR title + description |
 | Deploy Dev | `deploy-dev.yml` | Push to develop | Build + deploy to Dev |
 | Deploy Test | `deploy-test.yml` | After Dev succeeds | Build + deploy to Test |
 | Promote | `promote.yml` | Manual dispatch | Auto-version + create tag/release |
@@ -118,6 +123,35 @@ Promotions lock to a specific SHA at trigger time. New merges to `develop` don't
 | Deploy Prod | `deploy-prod.yml` | Release published | Deploy to Prod (approval required) |
 | Release Report | `release-report.yml` | Manual / daily 9 AM ET | Environment diff report |
 | Notify | `notify-teams.yml` | After any deploy | Deployment notification (Teams or email) |
+
+## Notification Setup
+
+There are two notification paths. Use whichever is available (or both).
+
+### Option A: Direct Teams Webhook (when security approves)
+
+| Setting | Type | Key | Description |
+|---------|------|-----|-------------|
+| Teams Webhook | **Variable** | `TEAMS_WEBHOOK_URL` | Teams Incoming Webhook or Power Automate HTTP trigger URL |
+
+> **Why a Variable and not a Secret?** GitHub Actions cannot test `secrets.*` in `if:` conditions — they always evaluate as empty. The webhook URL must be a Variable so the workflow can check if it's configured. The URL will be visible in workflow logs, but it's a POST-only endpoint.
+
+### Option B: Email → Power Automate → Teams (workaround)
+
+Use this when Teams webhooks are blocked by security.
+
+| Setting | Type | Key | Description |
+|---------|------|-----|-------------|
+| Email Recipient | **Variable** | `NOTIFICATION_EMAIL` | Distribution list or shared mailbox for CI notifications |
+| SMTP Server | **Secret** | `SMTP_SERVER` | e.g., `smtp.office365.com` |
+| SMTP Port | **Secret** | `SMTP_PORT` | e.g., `587` |
+| SMTP Username | **Secret** | `SMTP_USERNAME` | Sender email address |
+| SMTP Password | **Secret** | `SMTP_PASSWORD` | Sender email password or app password |
+
+**Setup steps:**
+1. Configure `NOTIFICATION_EMAIL` variable and SMTP secrets in GitHub
+2. In Outlook: create a rule — emails from the sender with subject containing `arrive-apis` → mark read → move to `CI-To-Teams` folder
+3. In Power Automate: trigger on new email in `CI-To-Teams` → parse HTML body → post to Teams channel
 
 ## Direct Pushes to Develop
 

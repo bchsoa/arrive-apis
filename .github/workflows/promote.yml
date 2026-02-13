@@ -311,23 +311,23 @@ jobs:
           done <<< "$(git log "$FROM_REF".."$TO_REF" --oneline --no-merges 2>/dev/null || true)"
 
           if [ -n "$BREAKING" ]; then
-            CHANGELOG+="### ⚠️ Breaking Changes\n$BREAKING\n"
+            CHANGELOG+="### Breaking Changes\n$BREAKING\n"
           fi
           if [ -n "$FEATURES" ]; then
-            CHANGELOG+="### ✨ Features\n$FEATURES\n"
+            CHANGELOG+="### Features\n$FEATURES\n"
           fi
           if [ -n "$FIXES" ]; then
-            CHANGELOG+="### 🐛 Bug Fixes\n$FIXES\n"
+            CHANGELOG+="### Bug Fixes\n$FIXES\n"
           fi
           if [ -n "$OTHER" ]; then
-            CHANGELOG+="### 📦 Other Changes\n$OTHER\n"
+            CHANGELOG+="### Other Changes\n$OTHER\n"
           fi
 
           # Check for database migrations
           MIGRATION_FILES=$(git diff --name-only "$FROM_REF".."$TO_REF" -- '*/db/migrations/*' 2>/dev/null || true)
           if [ -n "$MIGRATION_FILES" ]; then
-            CHANGELOG+="\n### 🗄️ Database Migrations\n"
-            CHANGELOG+="⚠️ **This release includes database migrations:**\n"
+            CHANGELOG+="\n### Database Migrations\n"
+            CHANGELOG+="**This release includes database migrations:**\n"
             while IFS= read -r mfile; do
               [ -z "$mfile" ] && continue
               CHANGELOG+="- \`$(basename "$mfile")\`\n"
@@ -338,7 +338,7 @@ jobs:
           # Unique ticket numbers
           if [ -n "$TICKETS" ]; then
             UNIQUE_TICKETS=$(echo "$TICKETS" | tr ' ' '\n' | sort -u | tr '\n' ' ')
-            CHANGELOG+="\n### 🎫 Tickets\n"
+            CHANGELOG+="\n### Tickets\n"
             for t in $UNIQUE_TICKETS; do
               CHANGELOG+="- $t\n"
             done
@@ -374,7 +374,7 @@ jobs:
           echo "Would create: ${{ steps.version.outputs.tag }}"
           echo "On commit: ${{ steps.resolve.outputs.sha }}"
           echo ""
-          echo "### 🏃 Dry Run Complete" >> $GITHUB_STEP_SUMMARY
+          echo "### Dry Run Complete" >> $GITHUB_STEP_SUMMARY
           echo "No tags or releases were created." >> $GITHUB_STEP_SUMMARY
           echo "Review the version and changelog above, then re-run without dry run." >> $GITHUB_STEP_SUMMARY
 
@@ -406,7 +406,7 @@ jobs:
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "### ✅ Stage Promotion Initiated" >> $GITHUB_STEP_SUMMARY
+          echo "### Stage Promotion Initiated" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Tag:** [\`$TAG\`]($REPO_URL/releases/tag/$TAG)" >> $GITHUB_STEP_SUMMARY
           echo "- **Deploy workflow:** [deploy-stage.yml]($REPO_URL/actions/workflows/deploy-stage.yml) will trigger automatically" >> $GITHUB_STEP_SUMMARY
@@ -435,7 +435,7 @@ jobs:
 
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "### ✅ Production Release Created" >> $GITHUB_STEP_SUMMARY
+          echo "### Production Release Created" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Release:** [\`$TAG\`]($REPO_URL/releases/tag/$TAG)" >> $GITHUB_STEP_SUMMARY
           echo "- **Based on RC:** $RC_TAG" >> $GITHUB_STEP_SUMMARY
@@ -467,11 +467,9 @@ jobs:
           REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
 
           if [ "$TARGET_ENV" == "stage" ]; then
-            EMOJI="🚀"
             ACTION_TEXT="Release candidate created. Waiting for environment approval in GitHub Actions."
             ACTION_URL="$REPO_URL/actions/workflows/deploy-stage.yml"
           else
-            EMOJI="🏁"
             ACTION_TEXT="Production release published. Waiting for environment approval in GitHub Actions."
             ACTION_URL="$REPO_URL/actions/workflows/deploy-prod.yml"
           fi
@@ -489,7 +487,7 @@ jobs:
                   \"body\": [
                     {
                       \"type\": \"TextBlock\",
-                      \"text\": \"$EMOJI arrive-apis → $ENV_UPPER\",
+                      \"text\": \"arrive-apis → $ENV_UPPER\",
                       \"weight\": \"bolder\",
                       \"size\": \"large\"
                     },
@@ -532,7 +530,7 @@ jobs:
             "$WEBHOOK_URL")
 
           if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
-            echo "✅ Teams notification sent"
+            echo "Teams notification sent"
           else
             echo "⚠️ Teams notification failed (HTTP $HTTP_CODE) — non-blocking"
           fi

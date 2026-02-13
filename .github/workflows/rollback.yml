@@ -1,6 +1,6 @@
 name: "CI/CD: Emergency Rollback"
 
-run-name: "🔙 Rollback ${{ inputs.service }} → ${{ inputs.environment }} @ ${{ inputs.target-tag }}"
+run-name: "Rollback ${{ inputs.service }} → ${{ inputs.environment }} @ ${{ inputs.target-tag }}"
 
 # =============================================================================
 # Emergency Rollback Workflow
@@ -145,7 +145,7 @@ jobs:
 
       - name: Log rollback request
         run: |
-          echo "## 🔙 Rollback Request" >> $GITHUB_STEP_SUMMARY
+          echo "## Rollback Request" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Parameter | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|-----------|-------|" >> $GITHUB_STEP_SUMMARY
@@ -187,7 +187,7 @@ jobs:
             --repository-name ${{ needs.validate.outputs.ecr_repo }} \
             --image-ids imageTag=${{ inputs.target-tag }} \
             --region us-east-1 2>/dev/null; then
-            echo "✅ Image found in ECR"
+            echo "Image found in ECR"
             echo "image=$IMAGE" >> $GITHUB_OUTPUT
           else
             echo "::error::Image not found in ECR: $IMAGE"
@@ -219,13 +219,13 @@ jobs:
 
       - name: Perform rollback
         run: |
-          echo "🔙 Rolling back ${{ inputs.service }} to ${{ inputs.target-tag }}..."
+          echo "Rolling back ${{ inputs.service }} to ${{ inputs.target-tag }}..."
           
           kubectl set image deployment/${{ needs.validate.outputs.deployment_name }} \
             ${{ needs.validate.outputs.deployment_name }}=${{ steps.verify-image.outputs.image }} \
             -n ${{ needs.validate.outputs.namespace }}
           
-          echo "⏳ Waiting for rollout to complete..."
+          echo "Waiting for rollout to complete..."
           kubectl rollout status deployment/${{ needs.validate.outputs.deployment_name }} \
             -n ${{ needs.validate.outputs.namespace }} \
             --timeout=600s
@@ -284,7 +284,7 @@ jobs:
           
           if [[ "${{ needs.rollback.result }}" == "success" ]] && [[ "${{ needs.smoke-test.result }}" == "success" ]]; then
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "### ✅ Rollback Successful" >> $GITHUB_STEP_SUMMARY
+            echo "### Rollback Successful" >> $GITHUB_STEP_SUMMARY
             echo "${{ inputs.service }} has been rolled back to **${{ inputs.target-tag }}** in **${{ inputs.environment }}**" >> $GITHUB_STEP_SUMMARY
           else
             echo "" >> $GITHUB_STEP_SUMMARY

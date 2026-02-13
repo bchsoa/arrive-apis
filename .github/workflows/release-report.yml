@@ -19,7 +19,8 @@ name: "Release: What's Where Report"
 #
 # Output:
 #   - GitHub Actions step summary (always)
-#   - Teams notification (if TEAMS_WEBHOOK_URL is configured)
+#   - Teams notification (if TEAMS_WEBHOOK_URL variable is configured)
+#   - Email notification (if NOTIFICATION_EMAIL variable + SMTP secrets are set)
 # =============================================================================
 
 on:
@@ -37,6 +38,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 jobs:
   report:
@@ -104,7 +106,7 @@ jobs:
           REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
 
           # ====== STEP SUMMARY ======
-          echo "# 📊 arrive-apis Release Report" >> $GITHUB_STEP_SUMMARY
+          echo "# arrive-apis Release Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "_Generated: $(date -u '+%Y-%m-%d %H:%M UTC')_" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -121,7 +123,7 @@ jobs:
 
           # ====== DIFF: Test → Stage ======
           echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "## 🔄 Test → Stage Diff" >> $GITHUB_STEP_SUMMARY
+          echo "## Test → Stage Diff" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           TEST_STAGE_COUNT=0
@@ -167,7 +169,7 @@ jobs:
                 done
               fi
             else
-              echo "✅ Stage is up to date with Test" >> $GITHUB_STEP_SUMMARY
+              echo "Stage is up to date with Test" >> $GITHUB_STEP_SUMMARY
             fi
           elif [ "$PROD_TAG" != "none" ] && [ -n "$PROD_TAG" ]; then
             TEST_STAGE_COUNT=$(git rev-list --count "$PROD_TAG"..origin/develop 2>/dev/null || echo "0")
@@ -182,7 +184,7 @@ jobs:
 
           # ====== DIFF: Stage → Prod ======
           echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "## 🔄 Stage → Prod Diff" >> $GITHUB_STEP_SUMMARY
+          echo "## Stage → Prod Diff" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           STAGE_PROD_COUNT=0
@@ -205,7 +207,7 @@ jobs:
                 echo "| [\`$HASH\`]($REPO_URL/commit/$HASH) | $MSG |" >> $GITHUB_STEP_SUMMARY
               done
             else
-              echo "✅ Prod is up to date with Stage" >> $GITHUB_STEP_SUMMARY
+              echo "Prod is up to date with Stage" >> $GITHUB_STEP_SUMMARY
             fi
           elif [ "$STAGE_TAG" == "none" ]; then
             echo "No Stage RC tag exists — nothing to promote" >> $GITHUB_STEP_SUMMARY
@@ -217,12 +219,12 @@ jobs:
 
           # ====== PROMOTION READINESS ======
           echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "## 🎯 Promotion Readiness" >> $GITHUB_STEP_SUMMARY
+          echo "## Promotion Readiness" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           if [ "$TEST_STAGE_COUNT" -gt 0 ]; then
             echo "### Test → Stage" >> $GITHUB_STEP_SUMMARY
-            echo "✅ **Ready to promote.** $TEST_STAGE_COUNT commits pending." >> $GITHUB_STEP_SUMMARY
+            echo "**Ready to promote.** $TEST_STAGE_COUNT commits pending." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Action:** Run [Promote to Stage]($REPO_URL/actions/workflows/promote.yml) workflow" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
@@ -230,13 +232,13 @@ jobs:
 
           if [ "$STAGE_PROD_COUNT" -gt 0 ]; then
             echo "### Stage → Prod" >> $GITHUB_STEP_SUMMARY
-            echo "✅ **Ready to promote.** $STAGE_PROD_COUNT commits in $STAGE_TAG pending." >> $GITHUB_STEP_SUMMARY
+            echo "**Ready to promote.** $STAGE_PROD_COUNT commits in $STAGE_TAG pending." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "**Action:** Run [Promote to Prod]($REPO_URL/actions/workflows/promote.yml) workflow" >> $GITHUB_STEP_SUMMARY
           fi
 
           if [ "$TEST_STAGE_COUNT" -eq 0 ] && [ "$STAGE_PROD_COUNT" -eq 0 ]; then
-            echo "✅ All environments are in sync. Nothing to promote." >> $GITHUB_STEP_SUMMARY
+            echo "All environments are in sync. Nothing to promote." >> $GITHUB_STEP_SUMMARY
           fi
 
           # ====== Save for Teams notification ======
@@ -284,7 +286,7 @@ jobs:
 
           MIGRATION_FACT=""
           if [ "$HAS_MIGRATIONS" == "true" ]; then
-            MIGRATION_FACT=",{\"title\": \"⚠️ Migrations:\", \"value\": \"Pending DB migrations in Test\"}"
+            MIGRATION_FACT=",{\"title\": \"Migrations:\", \"value\": \"Pending DB migrations in Test\"}"
           fi
 
           PAYLOAD="{
@@ -299,7 +301,7 @@ jobs:
                   \"body\": [
                     {
                       \"type\": \"TextBlock\",
-                      \"text\": \"📊 arrive-apis Release Report\",
+                      \"text\": \"arrive-apis Release Report\",
                       \"weight\": \"bolder\",
                       \"size\": \"large\"
                     },
@@ -342,7 +344,52 @@ jobs:
             "$WEBHOOK_URL")
 
           if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
-            echo "✅ Teams report sent"
+            echo "Teams report sent"
           else
             echo "⚠️ Teams notification failed (HTTP $HTTP_CODE)"
           fi
+
+      - name: Send email report
+        if: |
+          vars.NOTIFICATION_EMAIL != '' &&
+          (github.event_name == 'schedule' || inputs.post_to_teams == true)
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.SMTP_SERVER }}
+          server_port: ${{ secrets.SMTP_PORT }}
+          username: ${{ secrets.SMTP_USERNAME }}
+          password: ${{ secrets.SMTP_PASSWORD }}
+          subject: "arrive-apis Release Report — ${{ steps.report.outputs.test_stage_count }} pending to Stage, ${{ steps.report.outputs.stage_prod_count }} pending to Prod"
+          to: ${{ vars.NOTIFICATION_EMAIL }}
+          from: "GitHub Actions <${{ secrets.SMTP_USERNAME }}>"
+          html_body: |
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 700px;">
+              <h2 style="margin: 0;">arrive-apis Release Report</h2>
+              <p style="color: #666; margin: 4px 0 16px;">Generated: ${{ steps.report.outputs.report_date || 'now' }}</p>
+
+              <h3>Environment Matrix</h3>
+              <table style="border-collapse: collapse; width: 100%;">
+                <tr style="background: #f5f5f5;"><th style="padding: 6px 10px; text-align: left;">Environment</th><th style="padding: 6px 10px;">Version</th><th style="padding: 6px 10px;">Commit</th></tr>
+                <tr><td style="padding: 6px 10px; font-weight: bold;">Prod</td><td style="padding: 6px 10px;"><code>${{ steps.tags.outputs.prod_tag }}</code></td><td style="padding: 6px 10px;"><code>${{ steps.tags.outputs.prod_sha }}</code></td></tr>
+                <tr><td style="padding: 6px 10px; font-weight: bold;">Stage</td><td style="padding: 6px 10px;"><code>${{ steps.tags.outputs.stage_tag }}</code></td><td style="padding: 6px 10px;"><code>${{ steps.tags.outputs.stage_sha }}</code></td></tr>
+                <tr><td style="padding: 6px 10px; font-weight: bold;">Dev/Test</td><td style="padding: 6px 10px;"><code>develop</code></td><td style="padding: 6px 10px;"><code>${{ steps.tags.outputs.dev_sha }}</code></td></tr>
+              </table>
+
+              <h3>Promotion Readiness</h3>
+              <ul>
+                <li><strong>Test → Stage:</strong> ${{ steps.report.outputs.test_stage_count }} commits pending</li>
+                <li><strong>Stage → Prod:</strong> ${{ steps.report.outputs.stage_prod_count }} commits pending</li>
+              </ul>
+
+              ${{ steps.report.outputs.has_migrations == 'true' && '<p style="color: #d97706; font-weight: bold;">⚠️ Pending database migrations in Test → Stage diff</p>' || '' }}
+
+              ${{ steps.report.outputs.test_stage_tickets != '' && format('<p><strong>Tickets:</strong> {0}</p>', steps.report.outputs.test_stage_tickets) || '' }}
+
+              <p style="margin-top: 16px;">
+                <a href="https://github.com/HomeServicesOfAmerica/arrive-apis/actions/workflows/release-report.yml">View Full Report</a>
+                · <a href="https://github.com/HomeServicesOfAmerica/arrive-apis/actions/workflows/promote.yml">Promote</a>
+              </p>
+
+              <hr style="border: none; border-top: 1px solid #eee; margin-top: 16px;">
+              <p style="color: #999; font-size: 12px;">arrive-apis automated release report</p>
+            </div>
