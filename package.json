@@ -44,7 +44,8 @@
     "reset:local": "bash scripts/reset-database-auto.sh",
     "start:local": "pnpm run kill:ports && pnpm run setup:env && docker-compose up -d && pnpm build:all && pnpm migrate:all && pnpm dev:all",
     "start:clean": "pnpm run kill:ports && pnpm run setup:env && pnpm run reset:local && pnpm build:all && pnpm dev:all",
-    "hash": "ts-node scripts/generate-hash.ts"
+    "hash": "ts-node scripts/generate-hash.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "@nestjs/mapped-types": "*",
@@ -52,6 +53,11 @@
   },
   "devDependencies": {
     "eslint-config-turbo": "^2.6.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.7",
     "turbo": "^2.7.2"
+  },
+  "lint-staged": {
+    "*.ts": "eslint --fix"
   }
 }
