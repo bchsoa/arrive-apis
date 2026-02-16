@@ -117,6 +117,8 @@ jobs:
       ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
       release_tag: ${{ steps.set-vars.outputs.release_tag }}
       deploy_ref: ${{ steps.set-vars.outputs.deploy_ref }}
+      deploy_sha: ${{ steps.set-vars.outputs.deploy_sha }}
+      deploy_git_ref: ${{ steps.set-vars.outputs.deploy_git_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -131,7 +133,22 @@ jobs:
           echo "ecr_registry=${{ env.ECR_REGISTRY }}" >> $GITHUB_OUTPUT
           echo "release_tag=$DEPLOY_REF" >> $GITHUB_OUTPUT
           echo "deploy_ref=$DEPLOY_REF" >> $GITHUB_OUTPUT
+
+          # Capture actual commit SHA from checked-out code (not github.sha which
+          # points to develop HEAD when triggered via workflow_dispatch)
+          ACTUAL_SHA=$(git rev-parse HEAD)
+          echo "deploy_sha=$ACTUAL_SHA" >> $GITHUB_OUTPUT
+
+          # Construct proper git ref for calculate-version (github.ref is wrong
+          # when triggered via workflow_dispatch from promote.yml)
+          if git tag -l "$DEPLOY_REF" | grep -q .; then
+            echo "deploy_git_ref=refs/tags/$DEPLOY_REF" >> $GITHUB_OUTPUT
+          else
+            echo "deploy_git_ref=${{ github.ref }}" >> $GITHUB_OUTPUT
+          fi
+
           echo "## Deploy Reference: $DEPLOY_REF" >> $GITHUB_STEP_SUMMARY
+          echo "## Deploy SHA: $(git rev-parse --short HEAD)" >> $GITHUB_STEP_SUMMARY
 
       - name: Check for file changes
         id: changes
@@ -379,7 +396,7 @@ jobs:
         with:
           environment: prod
           run-number: ${{ github.run_number }}
-          git-ref: ${{ github.ref }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -388,7 +405,7 @@ jobs:
         run: |
           echo "Building Docker image: $ECR_REPO:$TAG"
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -448,7 +465,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set ingress.enabled=true \
             --set ingress.hostname="api.arrivehome.net" \
             --set ingress.scheme="internal" \
@@ -540,7 +557,7 @@ jobs:
         with:
           environment: prod
           run-number: ${{ github.run_number }}
-          git-ref: ${{ github.ref }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -548,7 +565,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -602,7 +619,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set ingress.enabled=false \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
@@ -680,7 +697,7 @@ jobs:
         with:
           environment: prod
           run-number: ${{ github.run_number }}
-          git-ref: ${{ github.ref }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -688,7 +705,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -742,7 +759,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
             --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
@@ -819,7 +836,7 @@ jobs:
         with:
           environment: prod
           run-number: ${{ github.run_number }}
-          git-ref: ${{ github.ref }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -827,7 +844,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -881,7 +898,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
             --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
@@ -960,7 +977,7 @@ jobs:
         with:
           environment: prod
           run-number: ${{ github.run_number }}
-          git-ref: ${{ github.ref }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -968,7 +985,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -1022,7 +1039,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/prod/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/prod/sendgrid" \
@@ -1106,7 +1123,7 @@ jobs:
         with:
           environment: prod
           run-number: ${{ github.run_number }}
-          git-ref: ${{ github.ref }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -1114,7 +1131,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -1168,7 +1185,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
             --set externalSecrets.secrets.DATABASE_HOST.property="host" \
