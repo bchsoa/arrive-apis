@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BrokerageTransaction } from '@hsoa/hsoa-api-brokerage';
 import { AgentConverter } from '../../agents/converters/agent.converter';
+import { PartyConverter } from '../../parties/converters/party.converter';
 import { BrokerageTransactionEntity } from '../entities/transaction.entity';
 import { BrokerageTransactionAgreementConverter } from './brokerage-transaction-agreement.converter';
 import { BrokerageTransactionDocumentConverter } from '../../transaction-documents/converters/brokerage-transaction-document.converter';
@@ -14,6 +15,7 @@ export class BrokerageTransactionConverter {
     private readonly agreementConverter: BrokerageTransactionAgreementConverter,
     private readonly documentConverter: BrokerageTransactionDocumentConverter,
     private readonly officeConverter: OfficeConverter,
+    private readonly partyConverter: PartyConverter,
   ) {}
 
   async convertToModel(
@@ -23,7 +25,7 @@ export class BrokerageTransactionConverter {
     const {
       buyerAgent,
       sellerAgent,
-      // parties,
+      parties,
       transactionAgreements,
       transactionDocuments,
       office,
@@ -42,6 +44,11 @@ export class BrokerageTransactionConverter {
       isUnderContract: rest.isUnderContract ?? false,
       isActive: rest.isActive ?? true,
       envelopeId: rest.envelopeId ?? null,
+      buyerParties: parties
+        ? this.partyConverter.convertManyToModels(parties, {
+            includeAgents: false,
+          })
+        : [],
       buyerAgent: await this.agentConverter.convertToModel(buyerAgent),
       sellerAgentId: sellerAgent?.id ?? null,
       brokerageTransactionAgreements: transactionAgreements

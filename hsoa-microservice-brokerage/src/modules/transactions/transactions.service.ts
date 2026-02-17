@@ -226,6 +226,7 @@ export class TransactionsService {
       .createQueryBuilder('transaction')
       .leftJoinAndSelect('transaction.buyerAgent', 'buyerAgent')
       .leftJoinAndSelect('transaction.sellerAgent', 'sellerAgent')
+      .leftJoinAndSelect('transaction.parties', 'parties')
       .leftJoinAndSelect(
         'transaction.transactionAgreements',
         'transactionAgreements',
@@ -265,6 +266,9 @@ export class TransactionsService {
         'sellerAgent',
         'transactionAgreements',
         'transactionDocuments',
+        'office',
+        'office.company',
+        'parties',
       ],
     });
 
@@ -297,6 +301,8 @@ export class TransactionsService {
         'transactionAgreements',
         'transactionDocuments',
         'office',
+        'office.company',
+        'parties',
       ],
     });
 

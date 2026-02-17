@@ -1,20 +1,40 @@
 import { Injectable } from '@nestjs/common';
 import { User } from '@hsoa/hsoa-api-auth';
 import { PartyEntity } from '../entities/party.entity';
-import { CreatePartyRequest, Party } from '@hsoa/hsoa-api-brokerage';
+import { CreatePartyRequest, Party, PartyType } from '@hsoa/hsoa-api-brokerage';
+
+export interface PartyConverterOptions {
+  includeAgents?: boolean;
+  includeBuyers?: boolean;
+}
+
+const AGENT_TYPES: PartyType[] = [
+  PartyType.BUYER_AGENT,
+  PartyType.SELLER_AGENT,
+];
+const BUYER_TYPES: PartyType[] = [PartyType.BUYER, PartyType.COBUYER];
 
 @Injectable()
 export class PartyConverter {
   convertToModel(input: PartyEntity): Party {
     const { ...rest } = input;
-
-    return {
-      ...rest,
-    };
+    return { ...rest };
   }
 
-  convertManyToModels(input: PartyEntity[]): Party[] {
-    return input.map((e) => this.convertToModel(e));
+  convertManyToModels(
+    input: PartyEntity[],
+    options?: PartyConverterOptions,
+  ): Party[] {
+    const { includeAgents = true, includeBuyers = true } = options ?? {};
+
+    const filtered = input.filter((e) => {
+      if (AGENT_TYPES.includes(e.partyType) && !includeAgents) {
+        return false;
+      }
+      return !(BUYER_TYPES.includes(e.partyType) && !includeBuyers);
+    });
+
+    return filtered.map((e) => this.convertToModel(e));
   }
 
   convertToEntity(input: Party): PartyEntity {

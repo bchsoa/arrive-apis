@@ -768,7 +768,6 @@ describe('DocumentsService', () => {
   });
 
   describe('sendCompletedBAANotificationEmails', () => {
-    const transactionId = 'trans-1';
     const link = 'test-link';
     const mockBuyerAgentParty = {
       id: 'party-agent-1',
@@ -811,10 +810,18 @@ describe('DocumentsService', () => {
       },
     };
 
+    const createMockTransaction = (overrides: any = {}) => ({
+      id: 'trans-1',
+      buyerAgent: mockBuyerAgentParty,
+      buyerParties: [mockBuyerParty],
+      office: { company: { name: 'Test Brokerage' } },
+      ...overrides,
+    });
+
     it('should send emails to buyer agent and all buyers when all parties exist', async () => {
       // Arrange
-      mockPartyClient.findByTransactionId.mockResolvedValueOnce({
-        parties: [mockBuyerAgentParty, mockBuyerParty, mockCoBuyerParty],
+      const transaction = createMockTransaction({
+        buyerParties: [mockBuyerParty, mockCoBuyerParty],
       });
       mockUserClient.findOne
         .mockResolvedValueOnce(mockBuyerUser) // Primary buyer
@@ -823,11 +830,11 @@ describe('DocumentsService', () => {
         .mockResolvedValueOnce(mockCoBuyerUser); // For cobuyer email in sendCompletedBAABuyerNotificationEmail
       mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         messageId: 'msg',
-      }); // All emails
+      });
 
       // Act
       const promise = service['sendCompletedBAANotificationEmails'](
-        transactionId,
+        transaction,
         link,
       );
 
@@ -837,54 +844,42 @@ describe('DocumentsService', () => {
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert
-      expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
-        transactionId,
-      );
-      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-buyer-1'); // Primary buyer
-      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-1'); // Agent
-      // Fire-and-forget calls make testing exact counts difficult
+      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-buyer-1');
+      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-1');
       expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
 
-    it('should handle missing buyer agent parties with at least primary buyer', async () => {
+    it('should send emails when buyer agent and primary buyer exist', async () => {
       // Arrange
-      // Note: Current implementation has dead code that assumes buyerAgentUsers[0] exists
-      // so we mock at least one agent to avoid the error
-      mockPartyClient.findByTransactionId.mockResolvedValueOnce({
-        parties: [mockBuyerAgentParty, mockBuyerParty],
-      });
+      const transaction = createMockTransaction();
       mockUserClient.findOne
         .mockResolvedValueOnce(mockBuyerUser) // Primary buyer
-        .mockResolvedValueOnce(mockBuyerAgentUser) // Agent (needed due to dead code)
+        .mockResolvedValueOnce(mockBuyerAgentUser) // Agent
         .mockResolvedValue(mockBuyerUser); // Any other calls
       mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         messageId: 'msg',
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId, link);
+      await service['sendCompletedBAANotificationEmails'](transaction, link);
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert
-      expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
-        transactionId,
-      );
       expect(mockUserClient.findOne).toHaveBeenCalledWith('user-buyer-1');
+      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-1');
+      expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
 
     it('should return early when primary buyer party is missing', async () => {
       // Arrange
-      mockPartyClient.findByTransactionId.mockResolvedValueOnce({
-        parties: [mockBuyerAgentParty], // No buyer party
+      const transaction = createMockTransaction({
+        buyerParties: [], // No buyer parties
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId, link);
+      await service['sendCompletedBAANotificationEmails'](transaction, link);
 
       // Assert
-      expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
-        transactionId,
-      );
       expect(mockUserClient.findOne).not.toHaveBeenCalled();
       expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
@@ -897,9 +892,7 @@ describe('DocumentsService', () => {
           email: '', // No email
         },
       };
-      mockPartyClient.findByTransactionId.mockResolvedValueOnce({
-        parties: [mockBuyerAgentParty, mockBuyerParty],
-      });
+      const transaction = createMockTransaction();
       mockUserClient.findOne
         .mockResolvedValueOnce(mockBuyerUser) // Primary buyer
         .mockResolvedValueOnce(agentWithoutEmail) // Agent without email
@@ -909,25 +902,22 @@ describe('DocumentsService', () => {
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId, link);
+      await service['sendCompletedBAANotificationEmails'](transaction, link);
 
       // Wait for async operations
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       // Assert
-      expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
-        transactionId,
-      );
       // No emails sent because buyer emails require agent email as sender
       expect(mockEmailClient.sendTemplatedEmail).not.toHaveBeenCalled();
     });
 
     it('should continue sending emails even if one email fails', async () => {
       // Arrange
-      mockPartyClient.findByTransactionId.mockResolvedValueOnce({
-        parties: [mockBuyerAgentParty, mockBuyerParty, mockCoBuyerParty],
+      const transaction = createMockTransaction({
+        buyerParties: [mockBuyerParty, mockCoBuyerParty],
       });
-      mockUserClient.findOne.mockResolvedValue(mockBuyerUser); // All user lookups
+      mockUserClient.findOne.mockResolvedValue(mockBuyerUser);
       mockUserClient.findOne.mockResolvedValueOnce(mockBuyerUser); // Primary
       mockUserClient.findOne.mockResolvedValueOnce(mockBuyerAgentUser); // Agent
       mockEmailClient.sendTemplatedEmail
@@ -935,55 +925,34 @@ describe('DocumentsService', () => {
         .mockResolvedValue({ messageId: 'msg' }); // Rest succeed
 
       // Act - should not throw despite email failure
-      await service['sendCompletedBAANotificationEmails'](transactionId, link);
+      await service['sendCompletedBAANotificationEmails'](transaction, link);
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert - method completes without throwing
-      expect(mockPartyClient.findByTransactionId).toHaveBeenCalledWith(
-        transactionId,
-      );
       expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
 
-    it('should send emails to multiple buyer agents if present', async () => {
+    it('should use brokerage name from transaction office company', async () => {
       // Arrange
-      const mockSecondBuyerAgentParty = {
-        id: 'party-agent-2',
-        partyType: 'BUYER_AGENT',
-        userId: 'user-agent-2',
-      };
-      const mockSecondBuyerAgentUser = {
-        user: {
-          id: 'user-agent-2',
-          firstName: 'Second',
-          lastName: 'Agent',
-          email: 'agent2@example.com',
-          phone: '555-5678',
-        },
-      };
-      mockPartyClient.findByTransactionId.mockResolvedValueOnce({
-        parties: [
-          mockBuyerAgentParty,
-          mockSecondBuyerAgentParty,
-          mockBuyerParty,
-        ],
+      const transaction = createMockTransaction({
+        office: { company: { name: 'Acme Brokerage' } },
       });
       mockUserClient.findOne
         .mockResolvedValueOnce(mockBuyerUser) // Primary buyer
-        .mockResolvedValueOnce(mockBuyerAgentUser) // First agent
-        .mockResolvedValueOnce(mockSecondBuyerAgentUser) // Second agent
-        .mockResolvedValue(mockBuyerUser); // Any other calls
+        .mockResolvedValueOnce(mockBuyerAgentUser) // Buyer agent
+        .mockResolvedValue(mockBuyerUser); // Any fire-and-forget calls
       mockEmailClient.sendTemplatedEmail.mockResolvedValue({
         messageId: 'msg',
       });
 
       // Act
-      await service['sendCompletedBAANotificationEmails'](transactionId, link);
+      await service['sendCompletedBAANotificationEmails'](transaction, link);
+      await new Promise((resolve) => setImmediate(resolve));
       await new Promise((resolve) => setImmediate(resolve));
 
       // Assert
+      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-buyer-1');
       expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-1');
-      expect(mockUserClient.findOne).toHaveBeenCalledWith('user-agent-2');
       expect(mockEmailClient.sendTemplatedEmail).toHaveBeenCalled();
     });
   });

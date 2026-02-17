@@ -444,6 +444,10 @@ export class AgreementService {
       this.logger,
       AgreementService.name,
     );
+
+    const brokerageName: string =
+      transaction.transaction.office?.company?.name ?? '';
+
     this.logger.debug(
       `[SendLink] Found transaction: ${transaction.transaction.id}`,
       AgreementService.name,
@@ -510,8 +514,7 @@ export class AgreementService {
             agentLastName: agreement.agent.lastName,
             agentPhoneNumber: agreement.agent.phone || '',
             agentEmail: agreement.agent.email || '',
-            // TODO: Replace with actual brokerage name
-            brokerageName: 'Long Realty',
+            brokerageName: brokerageName,
           },
         }),
       `Failed to send email to ${recipient.emailAddress}`,
@@ -528,10 +531,21 @@ export class AgreementService {
     transactionId: string,
     deliveries: Array<BuyerDeliveryPreference>,
   ): Promise<void> {
-    this.logger.info(
+    this.logger.debug(
       `[SendLinks] Starting sendLinks for transaction ${transactionId} with ${deliveries.length} delivery preferences`,
       AgreementService.name,
     );
+
+    const transaction =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(transactionId),
+        `Transaction with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
+      );
+
+    const brokerageName: string =
+      transaction.transaction.office?.company?.name ?? '';
 
     // Get all parties for this transaction
     const partiesResponse =
@@ -654,8 +668,7 @@ export class AgreementService {
                   agentLastName: agentUser.user.lastName!,
                   agentPhoneNumber: agentUser.user.phone || '',
                   agentEmail: agentUser.user.email || '',
-                  // TODO: Replace with actual brokerage name
-                  brokerageName: 'Long Realty',
+                  brokerageName: brokerageName,
                 },
               }),
             `Failed to send email to ${recipient.emailAddress}`,
@@ -719,8 +732,7 @@ export class AgreementService {
                   template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
                   data: {
                     url: buyerAppUrl,
-                    // TODO: Replace with actual brokerage name
-                    brokerageName: 'Long Realty',
+                    brokerageName: brokerageName,
                   },
                 }),
               `Failed to send SMS to ${smsRecipient.phone}`,

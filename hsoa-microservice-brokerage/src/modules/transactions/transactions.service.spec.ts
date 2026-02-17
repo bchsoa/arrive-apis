@@ -194,7 +194,7 @@ describe('TransactionsService', () => {
       expect(transactionRepository.createQueryBuilder).toHaveBeenCalledWith(
         'transaction',
       );
-      expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledTimes(4);
+      expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledTimes(5);
       expect(mockQueryBuilder.where).not.toHaveBeenCalled();
       expect(result.transactions).toHaveLength(2);
     });

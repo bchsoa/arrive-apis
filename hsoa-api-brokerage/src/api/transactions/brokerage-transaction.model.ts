@@ -1,4 +1,5 @@
 import { Agent } from '../agents/agent.model';
+import { Party } from '../parties/party.model';
 import { FinancingType } from './financing-type.enum';
 import { PropertyType } from './property-type.enum';
 import { SourceSystem } from './source-system.enum';
@@ -16,7 +17,7 @@ export class BrokerageTransaction {
   deletedAt?: Date | null;
   deleted?: boolean | null;
 
-  // buyerAgentId: string;
+  buyerParties: Party[];
   buyerAgent: Agent;
   sellerAgentId: string;
 
