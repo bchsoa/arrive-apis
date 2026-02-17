@@ -16,8 +16,8 @@ import {
   CreateAgentRequest,
   GetAgentResponse,
 } from '@hsoa/hsoa-api-brokerage';
-import { CompleteProfileRequest } from './dto/complete-profile.request';
-import { CompleteProfileResponse } from './dto/complete-profile.response';
+import { UpdateProfileRequest } from './dto/update-profile.request';
+import { UpdateProfileResponse } from './dto/update-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
 
 @Injectable()
@@ -92,10 +92,11 @@ export class ProfileService {
     };
   }
 
-  async completeUserProfile(
-    request: CompleteProfileRequest,
-  ): Promise<CompleteProfileResponse> {
-    const existingUser = await this.findAndValidateUser(request.sub);
+  async updateProfile(
+    sub: string,
+    request: UpdateProfileRequest,
+  ): Promise<UpdateProfileResponse> {
+    const existingUser = await this.findAndValidateUser(sub);
     await this.updateUserInformation(existingUser.user, request);
     const agentId = await this.createOrUpdateAgentProfile(
       existingUser.user.id,
@@ -103,9 +104,9 @@ export class ProfileService {
     );
 
     return {
-      userId: request.sub,
+      userId: sub,
       agentId,
-      message: 'Profile completed successfully',
+      message: 'Profile updated successfully',
     };
   }
 
@@ -126,7 +127,7 @@ export class ProfileService {
 
   private async updateUserInformation(
     user: User,
-    request: CompleteProfileRequest,
+    request: UpdateProfileRequest,
   ): Promise<void> {
     user.firstName = request.firstName;
     user.lastName = request.lastName;
@@ -142,7 +143,7 @@ export class ProfileService {
 
   private async createOrUpdateAgentProfile(
     userId: string,
-    request: CompleteProfileRequest,
+    request: UpdateProfileRequest,
   ): Promise<string> {
     const agentRequest: CreateAgentRequest = {
       userId,

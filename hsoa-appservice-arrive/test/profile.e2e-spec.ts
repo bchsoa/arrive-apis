@@ -2,7 +2,12 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-argument */
 import { Test, TestingModule } from '@nestjs/testing';
-import { UserClient, User, GetUserResponse } from '@hsoa/hsoa-api-auth';
+import {
+  UserClient,
+  User,
+  GetUserResponse,
+  CommunicationConsentClient,
+} from '@hsoa/hsoa-api-auth';
 import { AgentClient, GetAgentResponse } from '@hsoa/hsoa-api-brokerage';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ProfileService } from '../src/modules/profile/profile.service';
@@ -19,6 +24,7 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
   let service: ProfileService;
   let mockUserClient: jest.Mocked<UserClient>;
   let mockAgentClient: jest.Mocked<AgentClient>;
+  let mockConsentClient: jest.Mocked<CommunicationConsentClient>;
   let mockConfigService: Pick<
     jest.Mocked<ConfigService>,
     'getEnvironment' | 'getLoggingConfig'
@@ -49,6 +55,11 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
       createOrUpdate: jest.fn(),
     } as any;
 
+    mockConsentClient = {
+      upsertByUserId: jest.fn(),
+      findByUserId: jest.fn(),
+    } as any;
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       providers: [
         ProfileService,
@@ -60,6 +71,7 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
         LoggerService,
         { provide: UserClient, useValue: mockUserClient },
         { provide: AgentClient, useValue: mockAgentClient },
+        { provide: CommunicationConsentClient, useValue: mockConsentClient },
       ],
     }).compile();
 
@@ -70,10 +82,10 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
     jest.clearAllMocks();
   });
 
-  describe('Complete round-trip: completeUserProfile then getProfile', () => {
+  describe('Complete round-trip: updateProfile then getProfile', () => {
     it('should be able to retrieve agent after profile completion', async () => {
       // This is the full round-trip test:
-      // 1. Complete profile (creates agent with internal ID)
+      // 1. Update profile (creates agent with internal ID)
       // 2. Get profile (should find agent)
 
       const mockUser: User = {
@@ -94,12 +106,16 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
       } as User;
 
       const createdAgent: GetAgentResponse = {
-        id: 'new-agent-id',
-        userId: INTERNAL_USER_ID,
-        companyId: 'company-123',
-        licenseNumber: 'LIC-12345',
-        licenseState: 'KS',
-        commissionPercentage: 3.0,
+        agent: {
+          id: 'new-agent-id',
+          userId: INTERNAL_USER_ID,
+          company: { id: 'company-123' } as any,
+          license: {
+            licenseNumber: 'LIC-12345',
+            licenseState: 'KS',
+          } as any,
+          commissionPercentage: 3.0,
+        } as any,
       };
 
       mockUserClient.findBySub.mockResolvedValue({
@@ -110,9 +126,8 @@ describe('Profile Service - Agent Lookup Bug (integration)', () => {
         id: 'new-agent-id',
       } as any);
 
-      // Step 1: Complete profile
-      await service.completeUserProfile({
-        sub: COGNITO_SUB,
+      // Step 1: Update profile (sub is now passed separately)
+      await service.updateProfile(COGNITO_SUB, {
         firstName: 'John',
         lastName: 'Doe',
         phone: '+15035551234',

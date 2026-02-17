@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class CompleteProfileResponse {
+export class UpdateProfileResponse {
   @ApiProperty({ description: 'User ID' })
   userId: string;
 

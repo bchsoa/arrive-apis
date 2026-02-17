@@ -222,7 +222,7 @@ describe('ProfileService', () => {
     });
   });
 
-  describe('completeUserProfile', () => {
+  describe('updateProfile', () => {
     it('should create agent with internal user ID, not Cognito sub', async () => {
       // Arrange
       const mockUser: User = {
@@ -250,9 +250,8 @@ describe('ProfileService', () => {
         id: 'new-agent-id',
       } as any);
 
-      // Act
-      const result = await service.completeUserProfile({
-        sub: COGNITO_SUB, // Flutter sends Cognito sub
+      // Act - updateProfile takes sub as first param, request as second
+      const result = await service.updateProfile(COGNITO_SUB, {
         firstName: 'John',
         lastName: 'Doe',
         phone: '+15035551234',

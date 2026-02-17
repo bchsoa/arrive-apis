@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Put,
   Body,
   HttpCode,
   HttpStatus,
@@ -8,6 +9,7 @@ import {
   UseInterceptors,
   Get,
   Param,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,54 +19,71 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
-import { JwtAuthGuard } from '@hsoa/hsoa-library-auth';
+import { JwtAuthGuard, AuthContextService } from '@hsoa/hsoa-library-auth';
 import { ProfileService } from './profile.service';
-import { CompleteProfileRequest } from './dto/complete-profile.request';
-import { CompleteProfileResponse } from './dto/complete-profile.response';
+import { UpdateProfileRequest } from './dto/update-profile.request';
+import { UpdateProfileResponse } from './dto/update-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
 import { UpdateTcpaConsentRequest } from './dto/update-tcpa-consent.request';
 
 @ApiTags('Profile')
 @Controller('/api/v1/profile')
 export class ProfileController {
-  constructor(private readonly profileService: ProfileService) {}
+  constructor(
+    private readonly profileService: ProfileService,
+    private readonly authContextService: AuthContextService,
+  ) {}
 
-  @Get(':sub')
+  @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get user profile by Cognito (sub)' })
+  @ApiOperation({ summary: 'Get current user profile' })
   @ApiResponse({
     status: 200,
     description: 'User profile found',
     type: GetProfileResponse,
   })
   @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - no valid JWT token',
+  })
+  @ApiResponse({
     status: 404,
     description: 'User profile not found',
   })
-  async getProfileBySub(
-    @Param('sub') sub: string,
-  ): Promise<GetProfileResponse | null> {
+  async getProfile(): Promise<GetProfileResponse | null> {
+    const sub = this.authContextService.getSub();
+    if (!sub) {
+      throw new UnauthorizedException('No authenticated user');
+    }
     return this.profileService.getProfileBySub(sub);
   }
 
-  @Post('complete')
+  @Put()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(HttpStatus.OK)
   @UseInterceptors(new LocationHeaderInterceptor('/api/v1/profile'))
   @ApiOperation({
-    summary: 'Complete user profile with agent and company details',
+    summary: 'Update user profile with agent and company details',
   })
   @ApiResponse({
-    status: 201,
-    description: 'Profile completed successfully',
-    type: CompleteProfileResponse,
+    status: 200,
+    description: 'Profile updated successfully',
+    type: UpdateProfileResponse,
   })
-  async completeUserProfile(
-    @Body() request: CompleteProfileRequest,
-  ): Promise<CompleteProfileResponse> {
-    return this.profileService.completeUserProfile(request);
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - no valid JWT token',
+  })
+  async updateProfile(
+    @Body() request: UpdateProfileRequest,
+  ): Promise<UpdateProfileResponse> {
+    const sub = this.authContextService.getSub();
+    if (!sub) {
+      throw new UnauthorizedException('No authenticated user');
+    }
+    return this.profileService.updateProfile(sub, request);
   }
 
   @Post('buyers/:userId/tcpa-consent')

@@ -10,11 +10,7 @@ import {
 } from 'class-validator';
 import { AgentCommunicationPreference } from '@hsoa/hsoa-api-brokerage';
 
-export class CompleteProfileRequest {
-  @ApiProperty({ description: 'User Sub from Cognito' })
-  @IsNotEmpty()
-  sub: string;
-
+export class UpdateProfileRequest {
   @ApiProperty({ description: 'First name' })
   @IsNotEmpty()
   firstName: string;
