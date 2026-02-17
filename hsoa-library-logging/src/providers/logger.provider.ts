@@ -3,7 +3,11 @@ import LokiTransport from 'winston-loki';
 import { sanitizeLog } from '../utils/log-sanitizer';
 import { createLokiTransport } from '../loki/loki-transport';
 import { Provider } from '@nestjs/common';
-import { ConfigService, LoggingProvider } from '@hsoa/hsoa-library-config';
+import {
+  ConfigService,
+  LoggingProvider,
+  LokiConfig,
+} from '@hsoa/hsoa-library-config';
 
 // Used in @Inject decorator
 export const LOGGER_INJECTION_TOKEN = 'LOGGER';
@@ -94,7 +98,7 @@ export const loggerProvider: Provider = {
     }
     // Loki transport
     else if (provider == LoggingProvider.LOKI) {
-      const lokiTransport = createLokiTransport(loggingConfig);
+      const lokiTransport = createLokiTransport(loggingConfig as LokiConfig);
       if (lokiTransport) {
         allTransports.push(lokiTransport);
       }

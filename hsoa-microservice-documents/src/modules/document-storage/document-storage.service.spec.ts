@@ -17,6 +17,7 @@ import {
 } from './errors/document-retrieval.errors';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import jwt, { VerifyCallback } from 'jsonwebtoken';
+import { DocumentStorageConverter } from './converters/document-storage.converter';
 
 describe('DocumentStorageService', () => {
   let service: DocumentStorageService;
@@ -115,6 +116,17 @@ describe('DocumentStorageService', () => {
         {
           provide: StorageProvider,
           useValue: mockStorageProvider,
+        },
+        {
+          provide: DocumentStorageConverter,
+          useValue: {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              .mockImplementation((entities) => entities),
+          },
         },
       ],
     }).compile();
@@ -548,6 +560,17 @@ describe('DocumentStorageService', () => {
           {
             provide: StorageProvider,
             useValue: mockStorageProvider,
+          },
+          {
+            provide: DocumentStorageConverter,
+            useValue: {
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              convertToModel: jest.fn().mockImplementation((entity) => entity),
+              convertManyToModels: jest
+                .fn()
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+                .mockImplementation((entities) => entities),
+            },
           },
         ],
       }).compile();

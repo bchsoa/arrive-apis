@@ -11,7 +11,6 @@
 **Database:** PostgreSQL (multi-schema)
 **Language:** TypeScript
 **Main Branch:** main
-**Current Branch:** feature/bld-281-doc-service-declutter
 
 ---
 
@@ -121,7 +120,7 @@ const brokerageUrl = getServiceUrl('brokerage');  // Inter-service calls
 
 ### Converter Pattern
 
-Microservices protect sensitive data using converters:
+Converters are **`@Injectable()` NestJS classes** injected into services via constructor DI:
 
 ```typescript
 // entities/company.entity.ts
@@ -133,24 +132,43 @@ export class CompanyEntity extends BaseEntity {
 }
 
 // converters/company.converter.ts
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
 export class CompanyConverter {
-  static toModel(entity: CompanyEntity): Company {
+  convertToModel(input: CompanyEntity): Company {
     return {
-      id: entity.id,
-      name: entity.name,
+      id: input.id,
+      name: input.name,
       // taxId and internalNotes NOT exposed
-      createdAt: entity.createdAt,
-      updatedAt: entity.updatedAt,
+      createdAt: input.createdAt,
+      updatedAt: input.updatedAt,
     };
+  }
+
+  convertManyToModels(input: CompanyEntity[]): Company[] {
+    return input.map((e) => this.convertToModel(e));
   }
 }
 
-// companies.service.ts
+// companies.module.ts — add to providers (and exports if used cross-module)
+providers: [CompaniesService, CompanyConverter],
+
+// companies.service.ts — inject via constructor
+constructor(
+  private readonly companyConverter: CompanyConverter,
+) {}
+
 async getById(id: string): Promise<Company> {
   const entity = await this.repo.findOne({ where: { id } });
-  return CompanyConverter.toModel(entity);  // Protected!
+  return this.companyConverter.convertToModel(entity);  // Protected!
 }
 ```
+
+**Naming conventions:**
+- Class: `{Entity}Converter` (e.g., `CompanyConverter`, `DocumentConverter`)
+- Methods: `convertToModel` (singular), `convertManyToModels` (plural), `convertToEntity` (reverse)
+- For non-entity-to-model converters (e.g., response assemblers), keep descriptive method names
 
 ### Location Header Pattern
 
@@ -650,8 +668,11 @@ export class Feature {
 **6. Create converter (microservice):**
 ```typescript
 // src/modules/features/converters/feature.converter.ts
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
 export class FeatureConverter {
-  static toModel(entity: FeatureEntity): Feature {
+  convertToModel(entity: FeatureEntity): Feature {
     return {
       id: entity.id,
       name: entity.name,
@@ -659,6 +680,10 @@ export class FeatureConverter {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     };
+  }
+
+  convertManyToModels(entities: FeatureEntity[]): Feature[] {
+    return entities.map((e) => this.convertToModel(e));
   }
 }
 ```
@@ -671,18 +696,19 @@ export class FeaturesService {
   constructor(
     @InjectRepository(FeatureEntity)
     private repo: Repository<FeatureEntity>,
+    private readonly featureConverter: FeatureConverter,
   ) {}
 
   async create(request: CreateFeatureRequest): Promise<Feature> {
     const entity = this.repo.create(request);
     const saved = await this.repo.save(entity);
-    return FeatureConverter.toModel(saved);
+    return this.featureConverter.convertToModel(saved);
   }
 
   async getById(id: string): Promise<Feature> {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Feature not found');
-    return FeatureConverter.toModel(entity);
+    return this.featureConverter.convertToModel(entity);
   }
 }
 ```
@@ -853,6 +879,7 @@ async function bootstrap() {
 ```typescript
 import { Injectable } from '@nestjs/common';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
+import { getErrorMessage } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class AgreementService {
@@ -865,10 +892,10 @@ export class AgreementService {
       const result = await this.doCreate(data);
       this.logger.log(`Agreement created: ${result.id}`, AgreementService.name);
       return result;
-    } catch (error) {
+    } catch (error: unknown) {
       this.logger.error(
-        'Failed to create agreement',
-        error instanceof Error ? error.stack : String(error),
+        `Failed to create agreement: ${getErrorMessage(error)}`,
+        error instanceof Error ? error.stack : undefined,
         AgreementService.name
       );
       throw error;
@@ -1043,7 +1070,7 @@ export class NotificationService {
 - **Microservice:** Backend NestJS application with business logic and database
 - **API Package:** Companion package providing interfaces, models, and HTTP clients
 - **Library:** Shared utility code used across services
-- **Converter:** Class that transforms TypeORM entities to DTOs/models
+- **Converter:** Injectable NestJS class that transforms TypeORM entities to DTOs/models (and vice versa)
 - **Operations Interface:** TypeScript interface defining service operations (from API package)
 - **Catalog:** pnpm feature for centralized dependency version management
 - **Lazy-Loading:** Configuration pattern where optional features are only validated when used
@@ -1094,18 +1121,3 @@ npm run start:dev             # Start in dev mode
 - **Documentation:** https://hsoa.atlassian.net/wiki/spaces/IVE/pages/2523138/
 - **Repository:** https://github.com/hsoa/arrive-apis (private)
 
----
-
-## Recent Changes
-
-- **Current Task:** BLD-281 - Document service declutter
-- **Recent Commits:**
-  - BLD-59: Document completion and S3 upload support (#51)
-  - BLD-249: SendGrid template integration (#43)
-  - BLD-260: Filter transactions by authenticated agent (#40)
-  - Debug support for arrive-api-container (#54)
-
----
-
-*Last Updated: 2025-12-16*
-*Generated by Claude Code for comprehensive codebase context*

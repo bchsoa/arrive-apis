@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { CompaniesController } from './companies.controller';
 import { CompaniesService } from './companies.service';
 import { CompanyEntity } from './entities/company.entity';
+import { CompanyConverter } from './converters/company.converter';
 
 describe('CompaniesController', () => {
   let controller: CompaniesController;
@@ -14,6 +15,11 @@ describe('CompaniesController', () => {
     create: jest.fn(),
   };
 
+  const mockCompanyConverter = {
+    convertToModel: jest.fn(),
+    convertManyToModels: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CompaniesController],
@@ -22,6 +28,10 @@ describe('CompaniesController', () => {
         {
           provide: getRepositoryToken(CompanyEntity),
           useValue: mockRepository,
+        },
+        {
+          provide: CompanyConverter,
+          useValue: mockCompanyConverter,
         },
       ],
     }).compile();

@@ -1,3 +1,4 @@
+import { Injectable } from '@nestjs/common';
 import { Buyer } from '../models/buyer.model';
 import { GetAgreementResponse } from '../models/output/get.agreement.response';
 import { BrokerageTransaction, Party } from '@hsoa/hsoa-api-brokerage';
@@ -23,93 +24,98 @@ function extractAgentNotes(
   }
 }
 
-export function convertTransactionToAgreementResponse(
-  transaction: BrokerageTransaction,
-  agentParty: Party,
-  buyerParty: Party,
-  coBuyerParties: {
-    coBuyer: Party;
-    signedAt?: Date;
-    tcpaConsentGiven: boolean;
-  }[] = [],
-  documents: Document[],
-  buyerSignedAt?: Date,
-  buyerTcpaConsentGiven: boolean = false,
-  currentBuyerUserId?: string,
-): GetAgreementResponse {
-  const response = new GetAgreementResponse();
-  response.transactionId = transaction.id;
+@Injectable()
+export class AgreementResponseConverter {
+  convertTransactionToAgreementResponse(
+    transaction: BrokerageTransaction,
+    agentParty: Party,
+    buyerParty: Party,
+    coBuyerParties: {
+      coBuyer: Party;
+      signedAt?: Date;
+      tcpaConsentGiven: boolean | null;
+    }[] = [],
+    documents: Document[],
+    buyerSignedAt?: Date,
+    buyerTcpaConsentGiven: boolean | null = null,
+    currentBuyerUserId?: string,
+  ): GetAgreementResponse {
+    const response = new GetAgreementResponse();
+    response.transactionId = transaction.id;
 
-  const agentNotes = extractAgentNotes(
-    transaction.brokerageTransactionAgreements,
-  );
+    const agentNotes = extractAgentNotes(
+      transaction.brokerageTransactionAgreements,
+    );
 
-  response.agent = {
-    id: agentParty.id,
-    firstName: agentParty.firstName,
-    middleName: undefined,
-    lastName: agentParty.lastName,
-    email: agentParty.email,
-    phone: agentParty.phone ?? '',
-    notes: agentNotes ?? '',
-  };
-
-  const buyer: Buyer = {
-    id: buyerParty.id,
-    userId: buyerParty.userId,
-    firstName: buyerParty.firstName ?? '',
-    middleName: undefined,
-    lastName: buyerParty.lastName ?? '',
-    email: buyerParty.email,
-    phone: buyerParty.phone ?? '',
-    addressOne: buyerParty.address1,
-    addressTwo: buyerParty.address2 ?? '',
-    city: buyerParty.city,
-    state: buyerParty.state,
-    postalCode: buyerParty.postalCode,
-    signedAt: buyerSignedAt,
-    coBuyers: [],
-    tcpaConsentGiven: buyerTcpaConsentGiven,
-  };
-
-  for (const coBuyerParty of coBuyerParties) {
-    const coBuyer: Buyer = {
-      id: coBuyerParty.coBuyer.id,
-      userId: coBuyerParty.coBuyer.userId,
-      firstName: coBuyerParty.coBuyer.firstName ?? '',
+    response.agent = {
+      id: agentParty.id,
+      firstName: agentParty.firstName,
       middleName: undefined,
-      lastName: coBuyerParty.coBuyer.lastName ?? '',
-      email: coBuyerParty.coBuyer.email,
-      phone: coBuyerParty.coBuyer.phone ?? '',
-      addressOne: coBuyerParty.coBuyer.address1,
-      addressTwo: coBuyerParty.coBuyer.address2 ?? '',
-      city: coBuyerParty.coBuyer.city,
-      state: coBuyerParty.coBuyer.state,
-      postalCode: coBuyerParty.coBuyer.postalCode,
-      signedAt: coBuyerParty.signedAt,
-      coBuyers: [],
-      tcpaConsentGiven: coBuyerParty.tcpaConsentGiven,
+      lastName: agentParty.lastName,
+      email: agentParty.email,
+      phone: agentParty.phone ?? '',
+      notes: agentNotes ?? '',
     };
 
-    buyer.coBuyers.push(coBuyer);
-  }
+    const buyer: Buyer = {
+      id: buyerParty.id,
+      userId: buyerParty.userId,
+      firstName: buyerParty.firstName ?? '',
+      middleName: undefined,
+      lastName: buyerParty.lastName ?? '',
+      email: buyerParty.email,
+      phone: buyerParty.phone ?? '',
+      addressOne: buyerParty.address1,
+      addressTwo: buyerParty.address2 ?? '',
+      city: buyerParty.city,
+      state: buyerParty.state,
+      postalCode: buyerParty.postalCode,
+      signedAt: buyerSignedAt,
+      coBuyers: [],
+      tcpaConsentGiven: buyerTcpaConsentGiven ?? false,
+      tcpaConsentExists: buyerTcpaConsentGiven !== null,
+    };
 
-  response.currentBuyerUserId = currentBuyerUserId ?? buyer.userId;
-
-  response.buyer = buyer;
-  response.agreements = transaction.brokerageTransactionAgreements;
-  response.documents = transaction.brokerageTransactionDocuments.map(
-    (txDoc) => {
-      const document = documents.find((doc) => doc.id === txDoc.documentId);
-      return {
-        ...txDoc,
-        pageCount: document?.documentPages,
+    for (const coBuyerParty of coBuyerParties) {
+      const coBuyer: Buyer = {
+        id: coBuyerParty.coBuyer.id,
+        userId: coBuyerParty.coBuyer.userId,
+        firstName: coBuyerParty.coBuyer.firstName ?? '',
+        middleName: undefined,
+        lastName: coBuyerParty.coBuyer.lastName ?? '',
+        email: coBuyerParty.coBuyer.email,
+        phone: coBuyerParty.coBuyer.phone ?? '',
+        addressOne: coBuyerParty.coBuyer.address1,
+        addressTwo: coBuyerParty.coBuyer.address2 ?? '',
+        city: coBuyerParty.coBuyer.city,
+        state: coBuyerParty.coBuyer.state,
+        postalCode: coBuyerParty.coBuyer.postalCode,
+        signedAt: coBuyerParty.signedAt,
+        coBuyers: [],
+        tcpaConsentGiven: coBuyerParty.tcpaConsentGiven ?? false,
+        tcpaConsentExists: coBuyerParty.tcpaConsentGiven !== null,
       };
-    },
-  );
-  response.mortgageAddendum = transaction.mortgageAddendum
-    ? (transaction.mortgageAddendum as MortgageAddendum)
-    : undefined;
 
-  return response;
+      buyer.coBuyers.push(coBuyer);
+    }
+
+    response.currentBuyerUserId = currentBuyerUserId ?? buyer.userId;
+
+    response.buyer = buyer;
+    response.agreements = transaction.brokerageTransactionAgreements;
+    response.documents = transaction.brokerageTransactionDocuments.map(
+      (txDoc) => {
+        const document = documents.find((doc) => doc.id === txDoc.documentId);
+        return {
+          ...txDoc,
+          pageCount: document?.documentPages,
+        };
+      },
+    );
+    response.mortgageAddendum = transaction.mortgageAddendum
+      ? (transaction.mortgageAddendum as MortgageAddendum)
+      : undefined;
+
+    return response;
+  }
 }

@@ -9,10 +9,7 @@ import {
   GetDocumentTypeResponse,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentTypeEntity } from './entities/document-type.entity';
-import {
-  convertDocumentTypeEntity,
-  convertDocumentTypeEntities,
-} from './converters/document-type.converter';
+import { DocumentTypeConverter } from './converters/document-type.converter';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
@@ -22,6 +19,7 @@ export class DocumentTypesService {
   constructor(
     @InjectRepository(DocumentTypeEntity)
     documentTypeRepository: Repository<DocumentTypeEntity>,
+    private readonly documentTypeConverter: DocumentTypeConverter,
   ) {
     this.typesRepo = new BaseRepository(documentTypeRepository);
   }
@@ -41,7 +39,10 @@ export class DocumentTypesService {
 
   async findAll(): Promise<GetDocumentTypesResponse> {
     const documentTypes = await this.typesRepo.find();
-    return { documentTypes: convertDocumentTypeEntities(documentTypes) };
+    return {
+      documentTypes:
+        this.documentTypeConverter.convertManyToModels(documentTypes),
+    };
   }
 
   async findOne(id: string): Promise<GetDocumentTypeResponse> {
@@ -53,7 +54,9 @@ export class DocumentTypesService {
       throw new NotFoundException(`Document type with ID ${id} not found`);
     }
 
-    return { documentType: convertDocumentTypeEntity(documentType) };
+    return {
+      documentType: this.documentTypeConverter.convertToModel(documentType),
+    };
   }
 
   async findByDocumentTypeCode(
@@ -73,7 +76,9 @@ export class DocumentTypesService {
       );
     }
 
-    return { documentType: convertDocumentTypeEntity(documentType) };
+    return {
+      documentType: this.documentTypeConverter.convertToModel(documentType),
+    };
   }
 
   async update(id: string, request: UpdateDocumentTypeRequest): Promise<void> {

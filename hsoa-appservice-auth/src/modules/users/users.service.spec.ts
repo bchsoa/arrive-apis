@@ -7,6 +7,7 @@ import { AuthUserEntity } from './entities/user.entity';
 import { UserProfileEntity } from './entities/user-profile.entity';
 import { loggerProvider, LoggerService } from '@hsoa/hsoa-library-logging';
 import { ConfigService } from '@hsoa/hsoa-library-config';
+import { UserConverter } from './converters/user.converter';
 
 // Mock repository type - less strict than jest.Mocked<Repository<T>>
 type MockRepository = {
@@ -120,6 +121,17 @@ describe('UsersService', () => {
           provide: DataSource,
           useValue: mockDataSource,
         },
+        {
+          provide: UserConverter,
+          useValue: {
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+            convertToModel: jest.fn().mockImplementation((entity) => entity),
+            convertManyToModels: jest
+              .fn()
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+              .mockImplementation((entities) => entities),
+          },
+        },
       ],
     }).compile();
 
@@ -179,6 +191,40 @@ describe('UsersService', () => {
       );
     });
 
+    it('should link Cognito identity when user exists by email and subs do not match', async () => {
+      const userWithoutOldSub = {
+        ...mockUser,
+        sub: '01f56552-7041-4db1-b9f4-2ba646847108',
+      };
+      const userWithNewSub = {
+        ...mockUser,
+        sub: 'ccc49357-773f-4329-a272-592e84b172e6',
+      };
+
+      // First call (by sub) returns null, second call (by email) returns user with different sub
+      userRepository.findOne
+        .mockResolvedValueOnce(null) // findOne by sub
+        .mockResolvedValueOnce(userWithoutOldSub); // findOne by email
+
+      userRepository.save.mockResolvedValue(userWithNewSub);
+
+      const result = await service.findOrProvisionBySub(
+        userWithNewSub.sub,
+        'test@example.com',
+        'cognito',
+      );
+
+      expect(result.user).toBeDefined();
+      // Should have updated the user with the new sub
+      expect(userRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sub: userWithNewSub.sub,
+          provider: 'cognito',
+          verified: true,
+        }),
+      );
+    });
+
     it('should create new user when not found by sub or email', async () => {
       const newUser = {
         ...mockUser,
@@ -194,6 +240,7 @@ describe('UsersService', () => {
         .mockResolvedValueOnce(null); // findOne by email
 
       // Inside transaction, entityManager.findOne returns the saved user
+      // @ts-expect-error mockUser is a partial and that is ok
       mockEntityManager.findOne.mockResolvedValue(newUser);
 
       const result = await service.findOrProvisionBySub(
@@ -225,48 +272,12 @@ describe('UsersService', () => {
       );
     });
 
-    it('should create new user when email exists with different sub', async () => {
-      const existingUserWithDifferentSub = {
-        ...mockUser,
-        sub: 'existing-different-sub',
-      };
-      const newUser = {
-        ...mockUser,
-        id: 'new-user-id',
-        sub: 'new-sub',
-        email: 'test@example.com',
-      };
-
-      // Not found by sub, found by email but with different sub
-      userRepository.findOne
-        .mockResolvedValueOnce(null) // findOne by sub
-        .mockResolvedValueOnce(existingUserWithDifferentSub); // findOne by email (has different sub)
-
-      // Inside transaction, entityManager.findOne returns the new user
-      mockEntityManager.findOne.mockResolvedValue(newUser);
-
-      const result = await service.findOrProvisionBySub(
-        'new-sub',
-        'test@example.com',
-        'cognito',
-      );
-
-      expect(result.user).toBeDefined();
-      // Should create a new user since email exists with different sub
-      expect(mockDataSource.transaction).toHaveBeenCalled();
-      expect(mockEntityManager.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sub: 'new-sub',
-          createdBy: 'system-jit',
-        }),
-      );
-    });
-
     it('should use default provider cognito when not specified', async () => {
       userRepository.findOne
         .mockResolvedValueOnce(null) // by sub
         .mockResolvedValueOnce(null); // by email
 
+      // @ts-expect-error mockUser is a partial and that is ok
       mockEntityManager.findOne.mockResolvedValue(mockUser); // re-fetch in transaction
 
       await service.findOrProvisionBySub('new-sub', 'test@example.com');

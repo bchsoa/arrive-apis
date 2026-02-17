@@ -1,25 +1,11 @@
 import { ConfigService } from './config.service';
-import { EnvLoader } from './loaders/env-loader';
-
-// Mock EnvLoader to prevent .env reloading in tests
-jest.mock('./loaders/env-loader', () => {
-  const actual = jest.requireActual<{ EnvLoader: typeof EnvLoader }>(
-    './loaders/env-loader',
-  );
-  return {
-    EnvLoader: {
-      load: jest.fn(),
-      parseInt: (key: string, defaultValue?: number): number =>
-        actual.EnvLoader.parseInt(key, defaultValue),
-      parseBoolean: (key: string, defaultValue = false): boolean =>
-        actual.EnvLoader.parseBoolean(key, defaultValue),
-      getString: (key: string, defaultValue?: string): string =>
-        actual.EnvLoader.getString(key, defaultValue),
-      getArray: (key: string, defaultValue: string[] = []): string[] =>
-        actual.EnvLoader.getArray(key, defaultValue),
-    },
-  };
-});
+import {
+  EmailProvider,
+  LoggingProvider,
+  S3Config,
+  SendGridConfig,
+  TwilioConfig,
+} from './schemas';
 
 describe('ConfigService', () => {
   let originalEnv: NodeJS.ProcessEnv;
@@ -46,28 +32,27 @@ describe('ConfigService', () => {
       expect(service).toBeDefined();
     });
 
-    it('should not throw error when Cognito variables are missing (lazy-loading)', () => {
+    it('should not throw error when optional configs are missing', () => {
       delete process.env.COGNITO_USER_POOL_ID;
 
-      // Constructor should not throw - Cognito is lazy-loaded
+      // Constructor should not throw - configs are lazy-loaded
       expect(() => new ConfigService()).not.toThrow();
     });
   });
 
-  describe('getGlobal', () => {
+  describe('getGlobalConfig', () => {
     it('should return complete global configuration', () => {
       const service = new ConfigService();
-      const globalConfig = service.getGlobal();
+      const globalConfig = service.getGlobalConfig();
 
       expect(globalConfig).toBeDefined();
       expect(globalConfig.services).toBeDefined();
       expect(globalConfig.environment).toBe('development');
-      // Cognito is no longer in global config (lazy-loaded via getCognito())
     });
 
     it('should have all required services', () => {
       const service = new ConfigService();
-      const globalConfig = service.getGlobal();
+      const globalConfig = service.getGlobalConfig();
 
       expect(globalConfig.services.arrive).toBeDefined();
       expect(globalConfig.services.auth).toBeDefined();
@@ -79,11 +64,20 @@ describe('ConfigService', () => {
 
     it('should have all required app services', () => {
       const service = new ConfigService();
-      const globalConfig = service.getGlobal();
+      const globalConfig = service.getGlobalConfig();
 
       expect(globalConfig.appServices).toBeDefined();
       expect(globalConfig.appServices.agent).toBeDefined();
       expect(globalConfig.appServices.buyer).toBeDefined();
+    });
+
+    it('should cache global config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getGlobalConfig();
+      const config2 = service.getGlobalConfig();
+
+      expect(config1).toBe(config2);
     });
   });
 
@@ -101,6 +95,14 @@ describe('ConfigService', () => {
       const url = service.getServiceUrl('brokerage');
 
       expect(url).toBe('http://brokerage.example.com');
+    });
+
+    it('should return messaging service URL from environment', () => {
+      process.env.MESSAGING_SERVICE_URL = 'http://messaging.example.com';
+      const service = new ConfigService();
+      const url = service.getServiceUrl('messaging');
+
+      expect(url).toBe('http://messaging.example.com');
     });
   });
 
@@ -122,8 +124,20 @@ describe('ConfigService', () => {
 
     it('should throw error for invalid port format', () => {
       process.env.ARRIVE_SERVICE_PORT = 'invalid';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
 
-      expect(() => new ConfigService()).toThrow(/must be a valid integer/);
+      const service = new ConfigService();
+
+      expect(() => service.getServicePort('arrive')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
   });
 
@@ -141,6 +155,41 @@ describe('ConfigService', () => {
       const url = service.getAppServiceUrl('buyer');
 
       expect(url).toBe('http://buyer.example.com');
+    });
+  });
+
+  describe('getAppServicePort', () => {
+    it('should return app service port with default value', () => {
+      const service = new ConfigService();
+      const port = service.getAppServicePort('buyer');
+
+      expect(port).toBe(5174);
+    });
+
+    it('should return app service port from environment variable', () => {
+      process.env.AGENT_APP_PORT = '8080';
+      const service = new ConfigService();
+      const port = service.getAppServicePort('agent');
+
+      expect(port).toBe(8080);
+    });
+
+    it('should throw error for invalid port format', () => {
+      process.env.AGENT_APP_PORT = 'invalid';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getAppServicePort('agent')).toThrow(
+        'process.exit called',
+      );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
   });
 
@@ -163,29 +212,14 @@ describe('ConfigService', () => {
       expect(url).toBe('http://buyer.example.com');
     });
 
-    it('should not throw error when app URL variables are missing (lazy-loading)', () => {
+    it('should use default values when app URL variables are missing', () => {
       const service = new ConfigService();
+      const agentUrl = service.getAppUrl('agent');
+      const buyerUrl = service.getAppUrl('buyer');
 
-      // Constructor should not throw - Apps are lazy-loaded
-      expect(service).toBeDefined();
-    });
-
-    it('should throw error when AGENT_APP_URL is missing', () => {
-      process.env.BUYER_APP_URL = 'http://buyer.example.com';
-      const service = new ConfigService();
-
-      expect(() => service.getAppUrl('agent')).toThrow(
-        'Environment variable AGENT_APP_URL is required',
-      );
-    });
-
-    it('should throw error when BUYER_APP_URL is missing', () => {
-      process.env.AGENT_APP_URL = 'http://agent.example.com';
-      const service = new ConfigService();
-
-      expect(() => service.getAppUrl('buyer')).toThrow(
-        'Environment variable BUYER_APP_URL is required',
-      );
+      // Should use defaults from schema
+      expect(agentUrl).toBe('http://localhost:5173');
+      expect(buyerUrl).toBe('http://localhost:5174');
     });
 
     it('should validate URL format for agent app', () => {
@@ -215,54 +249,6 @@ describe('ConfigService', () => {
     });
   });
 
-  describe('getAppServicePort', () => {
-    it('should return app service port with default value', () => {
-      const service = new ConfigService();
-      const port = service.getAppServicePort('buyer');
-
-      expect(port).toBe(5174);
-    });
-
-    it('should return app service port from environment variable', () => {
-      process.env.AGENT_APP_PORT = '8080';
-      const service = new ConfigService();
-      const port = service.getAppServicePort('agent');
-
-      expect(port).toBe(8080);
-    });
-
-    it('should throw error for invalid port format', () => {
-      process.env.AGENT_APP_PORT = 'invalid';
-
-      expect(() => new ConfigService()).toThrow(/must be a valid integer/);
-    });
-  });
-
-  describe('getCognito', () => {
-    it('should return Cognito configuration', () => {
-      const service = new ConfigService();
-      const cognito = service.getCognito();
-
-      expect(cognito.userPoolId).toBe('test-pool-id');
-      expect(cognito.clientId).toBe('test-client-id');
-      expect(cognito.region).toBe('us-east-1');
-      expect(cognito.authority).toBe(
-        'https://cognito-idp.us-east-1.amazonaws.com/test-pool-id',
-      );
-    });
-
-    it('should construct authority URL correctly', () => {
-      process.env.COGNITO_REGION = 'eu-west-1';
-      process.env.COGNITO_USER_POOL_ID = 'eu-pool-123';
-      const service = new ConfigService();
-      const cognito = service.getCognito();
-
-      expect(cognito.authority).toBe(
-        'https://cognito-idp.eu-west-1.amazonaws.com/eu-pool-123',
-      );
-    });
-  });
-
   describe('getEnvironment', () => {
     it('should return development environment by default', () => {
       const service = new ConfigService();
@@ -277,6 +263,64 @@ describe('ConfigService', () => {
       const env = service.getEnvironment();
 
       expect(env).toBe('production');
+    });
+
+    it('should return staging environment when set', () => {
+      process.env.NODE_ENV = 'staging';
+      const service = new ConfigService();
+      const env = service.getEnvironment();
+
+      expect(env).toBe('staging');
+    });
+  });
+
+  describe('getCognitoConfig', () => {
+    it('should return Cognito configuration', () => {
+      const service = new ConfigService();
+      const cognito = service.getCognitoConfig();
+
+      expect(cognito.userPoolId).toBe('test-pool-id');
+      expect(cognito.clientId).toBe('test-client-id');
+      expect(cognito.region).toBe('us-east-1');
+      expect(cognito.authority).toBe(
+        'https://cognito-idp.us-east-1.amazonaws.com/test-pool-id',
+      );
+    });
+
+    it('should construct authority URL correctly', () => {
+      process.env.COGNITO_REGION = 'eu-west-1';
+      process.env.COGNITO_USER_POOL_ID = 'eu-pool-123';
+      const service = new ConfigService();
+      const cognito = service.getCognitoConfig();
+
+      expect(cognito.authority).toBe(
+        'https://cognito-idp.eu-west-1.amazonaws.com/eu-pool-123',
+      );
+    });
+
+    it('should cache cognito config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getCognitoConfig();
+      const config2 = service.getCognitoConfig();
+
+      expect(config1).toBe(config2);
+    });
+
+    it('should throw error when required field is missing', () => {
+      delete process.env.COGNITO_USER_POOL_ID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
+      const service = new ConfigService();
+
+      expect(() => service.getCognitoConfig()).toThrow('process.exit called');
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
   });
 
@@ -323,11 +367,30 @@ describe('ConfigService', () => {
     });
 
     it('should throw error when schema is missing', () => {
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getDatabaseConfig('test-service')).toThrow(
-        'Environment variable DATABASE_SCHEMA is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
+    });
+
+    it('should cache database config after first load', () => {
+      process.env.DATABASE_SCHEMA = 'test_schema';
+      const service = new ConfigService();
+
+      const config1 = service.getDatabaseConfig('test-service');
+      const config2 = service.getDatabaseConfig('test-service');
+
+      expect(config1).toBe(config2);
     });
   });
 
@@ -377,11 +440,20 @@ describe('ConfigService', () => {
 
     it('should throw error when required field is missing', () => {
       delete process.env.DOCUSIGN_INTEGRATION_KEY;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getDocuSignConfig('arrive')).toThrow(
-        'Environment variable DOCUSIGN_INTEGRATION_KEY is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should exit process for invalid URL format', () => {
@@ -402,6 +474,15 @@ describe('ConfigService', () => {
 
       mockExit.mockRestore();
       mockConsoleError.mockRestore();
+    });
+
+    it('should cache docusign config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getDocuSignConfig('arrive');
+      const config2 = service.getDocuSignConfig('arrive');
+
+      expect(config1).toBe(config2);
     });
   });
 
@@ -431,19 +512,53 @@ describe('ConfigService', () => {
 
     it('should throw error for unsupported provider', () => {
       process.env.LOGGING_PROVIDER = 'unsupported-provider';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
-      expect(() => service.getLoggingConfig()).toThrow(
-        'Unsupported logging provider: unsupported-provider',
-      );
+
+      expect(() => service.getLoggingConfig()).toThrow('process.exit called');
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
-    it('test', () => {
-      expect(true).toBe(true);
+    it('should support file logging provider', () => {
+      process.env.LOGGING_PROVIDER = LoggingProvider.FILE;
+      process.env.LOG_FILE_PATH = '/var/log/app.log';
+      const service = new ConfigService();
+      const loggingConfig = service.getLoggingConfig();
+
+      expect(loggingConfig.provider).toBe(LoggingProvider.FILE);
+    });
+
+    it('should support loki logging provider', () => {
+      process.env.LOGGING_PROVIDER = LoggingProvider.LOKI;
+      process.env.LOKI_HOST = 'http://loki.example.com';
+      process.env.LOKI_USERNAME = 'test-user';
+      process.env.LOKI_PASSWORD = 'test-password';
+      const service = new ConfigService();
+      const loggingConfig = service.getLoggingConfig();
+
+      expect(loggingConfig.provider).toBe(LoggingProvider.LOKI);
+    });
+
+    it('should cache logging config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getLoggingConfig();
+      const config2 = service.getLoggingConfig();
+
+      expect(config1).toBe(config2);
     });
   });
 
   describe('getStorageConfig', () => {
     beforeEach(() => {
+      process.env.STORAGE_PROVIDER = 's3';
       process.env.AWS_ACCESS_KEY_ID = 'test-access-key';
       process.env.AWS_SECRET_ACCESS_KEY = 'test-secret-key';
       process.env.AWS_S3_BUCKET = 'test-bucket';
@@ -453,7 +568,7 @@ describe('ConfigService', () => {
 
     it('should return validated storage configuration with defaults', () => {
       const service = new ConfigService();
-      const storageConfig = service.getStorageConfig('documents');
+      const storageConfig = service.getStorageConfig('documents') as S3Config;
 
       expect(storageConfig.provider).toBe('s3');
       expect(storageConfig.accessKeyId).toBe('test-access-key');
@@ -474,7 +589,7 @@ describe('ConfigService', () => {
       process.env.AWS_S3_SIGNED_URL_EXPIRATION = '7200';
 
       const service = new ConfigService();
-      const storageConfig = service.getStorageConfig('documents');
+      const storageConfig = service.getStorageConfig('documents') as S3Config;
 
       expect(storageConfig.region).toBe('us-west-2');
       expect(storageConfig.endpoint).toBe('http://localhost:4566');
@@ -483,12 +598,21 @@ describe('ConfigService', () => {
     });
 
     it('should throw error when required field is missing', () => {
-      delete process.env.AWS_ACCESS_KEY_ID;
+      delete process.env.STORAGE_SIGNING_SECRET;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getStorageConfig('documents')).toThrow(
-        'Environment variable AWS_ACCESS_KEY_ID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should default to s3 provider when not specified', () => {
@@ -499,12 +623,30 @@ describe('ConfigService', () => {
     });
 
     it('should throw error for unsupported provider', () => {
-      process.env.STORAGE_PROVIDER = 'azure-blob';
+      process.env.STORAGE_PROVIDER = 'unsupported-storage';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getStorageConfig('documents')).toThrow(
-        'Unsupported storage provider: azure-blob',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
+    });
+
+    it('should cache storage config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getStorageConfig('documents');
+      const config2 = service.getStorageConfig('documents');
+
+      expect(config1).toBe(config2);
     });
   });
 
@@ -525,7 +667,9 @@ describe('ConfigService', () => {
 
     it('should return validated SendGrid configuration', () => {
       const service = new ConfigService();
-      const sendgridConfig = service.getEmailConfig('messaging');
+      const sendgridConfig = service.getEmailConfig(
+        'messaging',
+      ) as SendGridConfig;
 
       expect(sendgridConfig.apiKey).toBe('test-api-key');
       expect(sendgridConfig.senderEmail).toBe('sender@example.com');
@@ -555,83 +699,171 @@ describe('ConfigService', () => {
         'd-1234567890abcdef1234567890abcd';
 
       const service = new ConfigService();
-      const sendgridConfig = service.getEmailConfig('messaging');
+      const sendgridConfig = service.getEmailConfig(
+        'messaging',
+      ) as SendGridConfig;
 
       expect(sendgridConfig.baaEmailTemplateId).toBe(
         'd-1234567890abcdef1234567890abcd',
       );
     });
 
+    it('should support SMTP provider', () => {
+      process.env.EMAIL_PROVIDER = EmailProvider.SMTP;
+      process.env.SMTP_HOST = 'smtp.example.com';
+      process.env.SMTP_PORT = '587';
+      process.env.SMTP_SENDER_EMAIL = 'sender@example.com';
+      process.env.SMTP_SENDER_FIRSTNAME = 'John';
+      process.env.SMTP_SENDER_LASTNAME = 'Doe';
+
+      const service = new ConfigService();
+      const emailConfig = service.getEmailConfig('messaging');
+
+      expect(emailConfig.provider).toBe(EmailProvider.SMTP);
+    });
+
     it('should throw error when API key is missing', () => {
       delete process.env.SENDGRID_API_KEY;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_API_KEY is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when sender email is missing', () => {
       delete process.env.SENDGRID_SENDER_EMAIL;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_SENDER_EMAIL is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when sender first name is missing', () => {
       delete process.env.SENDGRID_SENDER_FIRSTNAME;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_SENDER_FIRSTNAME is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when sender last name is missing', () => {
       delete process.env.SENDGRID_SENDER_LASTNAME;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_SENDER_LASTNAME is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when sender arrive unsubscribe group id is missing', () => {
       delete process.env.SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_ARRIVE_UNSUBSCRIBE_GROUP_ID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when BAA email template ID is missing', () => {
       delete process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_BAA_EMAIL_TEMPLATE_ID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when BAA completed agent email template ID is missing', () => {
       delete process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should throw error when BAA completed buyer email template ID is missing', () => {
       delete process.env.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getEmailConfig('messaging')).toThrow(
-        'Environment variable SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should exit process for invalid email format', () => {
@@ -639,9 +871,7 @@ describe('ConfigService', () => {
       const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
         throw new Error('process.exit called');
       });
-      const mockConsoleError = jest
-        .spyOn(console, 'error')
-        .mockImplementation();
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
 
       const service = new ConfigService();
 
@@ -651,67 +881,16 @@ describe('ConfigService', () => {
       expect(mockExit).toHaveBeenCalledWith(1);
 
       mockExit.mockRestore();
-      mockConsoleError.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
-    it('should exit process for invalid template ID format', () => {
-      process.env.SENDGRID_BAA_EMAIL_TEMPLATE_ID = 'invalid-template-id';
-      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
-        throw new Error('process.exit called');
-      });
-      const mockConsoleError = jest
-        .spyOn(console, 'error')
-        .mockImplementation();
-
+    it('should cache email config after first load', () => {
       const service = new ConfigService();
 
-      expect(() => service.getEmailConfig('messaging')).toThrow(
-        'process.exit called',
-      );
-      expect(mockExit).toHaveBeenCalledWith(1);
+      const config1 = service.getEmailConfig('messaging');
+      const config2 = service.getEmailConfig('messaging');
 
-      mockExit.mockRestore();
-      mockConsoleError.mockRestore();
-    });
-
-    it('should exit process for invalid BAA completed agent template ID format', () => {
-      process.env.SENDGRID_BAA_COMPLETED_AGENT_EMAIL_TEMPLATE_ID = 'invalid-id';
-      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
-        throw new Error('process.exit called');
-      });
-      const mockConsoleError = jest
-        .spyOn(console, 'error')
-        .mockImplementation();
-
-      const service = new ConfigService();
-
-      expect(() => service.getEmailConfig('messaging')).toThrow(
-        'process.exit called',
-      );
-      expect(mockExit).toHaveBeenCalledWith(1);
-
-      mockExit.mockRestore();
-      mockConsoleError.mockRestore();
-    });
-
-    it('should exit process for invalid BAA completed buyer template ID format', () => {
-      process.env.SENDGRID_BAA_COMPLETED_BUYER_EMAIL_TEMPLATE_ID = 'invalid-id';
-      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
-        throw new Error('process.exit called');
-      });
-      const mockConsoleError = jest
-        .spyOn(console, 'error')
-        .mockImplementation();
-
-      const service = new ConfigService();
-
-      expect(() => service.getEmailConfig('messaging')).toThrow(
-        'process.exit called',
-      );
-      expect(mockExit).toHaveBeenCalledWith(1);
-
-      mockExit.mockRestore();
-      mockConsoleError.mockRestore();
+      expect(config1).toBe(config2);
     });
   });
 
@@ -725,7 +904,7 @@ describe('ConfigService', () => {
 
     it('should return sms configuration from environment variables', () => {
       const service = new ConfigService();
-      const smsConfig = service.getSMSConfig('messaging');
+      const smsConfig = service.getSMSConfig('messaging') as TwilioConfig;
 
       expect(smsConfig.provider).toBe('twilio');
       expect(smsConfig.accountSID).toBe('test-twilio-account-sid');
@@ -735,11 +914,20 @@ describe('ConfigService', () => {
 
     it('should throw error when required field is missing', () => {
       delete process.env.TWILIO_ACCOUNT_SID;
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getSMSConfig('messaging')).toThrow(
-        'Environment variable TWILIO_ACCOUNT_SID is required',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
     });
 
     it('should default to twilio provider when not specified', () => {
@@ -753,11 +941,106 @@ describe('ConfigService', () => {
 
     it('should throw error for unsupported provider', () => {
       process.env.SMS_PROVIDER = 'clerk';
+      const mockExit = jest.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      const mockConsoleLog = jest.spyOn(console, 'log').mockImplementation();
+
       const service = new ConfigService();
 
       expect(() => service.getSMSConfig('messaging')).toThrow(
-        'Unsupported sms provider: clerk',
+        'process.exit called',
       );
+      expect(mockExit).toHaveBeenCalledWith(1);
+
+      mockExit.mockRestore();
+      mockConsoleLog.mockRestore();
+    });
+  });
+
+  describe('getPostHogConfig', () => {
+    it('should return null when PostHog API key is not provided', () => {
+      const service = new ConfigService();
+      const posthogConfig = service.getPostHogConfig();
+
+      expect(posthogConfig).toBeNull();
+    });
+
+    it('should return PostHog configuration when API key is provided', () => {
+      process.env.POSTHOG_API_KEY = 'test-posthog-key';
+      process.env.POSTHOG_HOST = 'https://app.posthog.com';
+
+      const service = new ConfigService();
+      const posthogConfig = service.getPostHogConfig();
+
+      expect(posthogConfig).not.toBeNull();
+      expect(posthogConfig?.apiKey).toBe('test-posthog-key');
+      expect(posthogConfig?.host).toBe('https://app.posthog.com');
+    });
+
+    it('should cache PostHog config after first load', () => {
+      process.env.POSTHOG_API_KEY = 'test-posthog-key';
+      const service = new ConfigService();
+
+      const config1 = service.getPostHogConfig();
+      const config2 = service.getPostHogConfig();
+
+      expect(config1).toBe(config2);
+    });
+  });
+
+  describe('getArriveServiceConfig', () => {
+    it('should return Arrive service configuration', () => {
+      const service = new ConfigService();
+      const arriveConfig = service.getArriveServiceConfig();
+
+      expect(arriveConfig).toBeDefined();
+      expect(arriveConfig).toBeInstanceOf(Object);
+    });
+
+    it('should cache arrive service config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getArriveServiceConfig();
+      const config2 = service.getArriveServiceConfig();
+
+      expect(config1).toBe(config2);
+    });
+  });
+
+  describe('getAuthServiceConfig', () => {
+    it('should return Auth service configuration', () => {
+      const service = new ConfigService();
+      const authConfig = service.getAuthServiceConfig();
+
+      expect(authConfig).toBeDefined();
+      expect(authConfig).toBeInstanceOf(Object);
+    });
+
+    it('should cache auth service config after first load', () => {
+      const service = new ConfigService();
+
+      const config1 = service.getAuthServiceConfig();
+      const config2 = service.getAuthServiceConfig();
+
+      expect(config1).toBe(config2);
+    });
+  });
+
+  describe('getCurrentServicePort (legacy)', () => {
+    it('should return current service port', () => {
+      const service = new ConfigService();
+      const port = service.getCurrentServicePort('arrive');
+
+      expect(port).toBe(3000);
+    });
+
+    it('should work with custom port from environment', () => {
+      process.env.BROKERAGE_SERVICE_PORT = '4000';
+      const service = new ConfigService();
+      const port = service.getCurrentServicePort('brokerage');
+
+      expect(port).toBe(4000);
     });
   });
 
@@ -778,9 +1061,24 @@ describe('ConfigService', () => {
 
     it('should handle deep nested paths', () => {
       const service = new ConfigService();
-      const value = service.get<string>('services.arrive.url');
+      const value = service.get<number>('services.arrive.port');
 
-      expect(value).toBe('http://localhost:3000');
+      expect(value).toBe(3000);
+    });
+
+    it('should handle appServices paths', () => {
+      const service = new ConfigService();
+      const value = service.get<string>('appServices.agent.url');
+
+      expect(value).toBe('http://localhost:5173');
+    });
+
+    it('should return environment from global config', () => {
+      process.env.NODE_ENV = 'production';
+      const service = new ConfigService();
+      const value = service.get<string>('environment');
+
+      expect(value).toBe('production');
     });
   });
 });

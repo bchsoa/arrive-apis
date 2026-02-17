@@ -74,33 +74,38 @@ jobs:
   validate:
     name: Validate Production Deployment
     runs-on: arrive-apps-linux-large
-    if: github.event_name == 'workflow_dispatch'
+    # Runs for ALL triggers (release + workflow_dispatch) so downstream jobs
+    # never see a "skipped" dependency. Step-level conditions handle the logic.
     steps:
-      - name: Validate confirmation
-        if: github.event.inputs.confirm_prod != 'DEPLOY-TO-PROD'
+      - name: Validate confirmation (manual only)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_prod != 'DEPLOY-TO-PROD'
         run: |
           echo "::error::Production deployment not confirmed. Please type 'DEPLOY-TO-PROD' to confirm."
           exit 1
 
       - name: Log deployment info
         run: |
-          echo "## Production Deployment (Manual)" >> $GITHUB_STEP_SUMMARY
-          echo "- **Ref:** ${{ github.event.inputs.ref }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Service:** ${{ github.event.inputs.service }}" >> $GITHUB_STEP_SUMMARY
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "## Production Deployment (Manual)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Ref:** ${{ github.event.inputs.ref }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Service:** ${{ github.event.inputs.service }}" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "## Production Deployment (Release)" >> $GITHUB_STEP_SUMMARY
+            echo "- **Tag:** ${{ github.event.release.tag_name }}" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "- **Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Time:** $(date -u)" >> $GITHUB_STEP_SUMMARY
 
   # ============================================================================
   # DETECT CHANGES
-  # For releases: compares release tag against target_commitish (the branch it was created from).
-  # For manual workflow_dispatch: compares selected ref against origin/develop.
-  # Only runs change detection when service='auto' or on release trigger.
+  # For releases: deploys ALL services (no file-based detection needed).
+  # For manual workflow_dispatch with 'auto': compares selected ref against origin/develop.
+  # For manual with 'all' or specific service: deploys without detection.
   # ============================================================================
   detect-changes:
     name: Detect Changed Services
     runs-on: arrive-apps-linux-large
     needs: [validate]
-    if: always() && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
     outputs:
       appservice-arrive: ${{ steps.final.outputs.appservice-arrive }}
       appservice-auth: ${{ steps.final.outputs.appservice-auth }}
@@ -112,6 +117,8 @@ jobs:
       ecr_registry: ${{ steps.set-vars.outputs.ecr_registry }}
       release_tag: ${{ steps.set-vars.outputs.release_tag }}
       deploy_ref: ${{ steps.set-vars.outputs.deploy_ref }}
+      deploy_sha: ${{ steps.set-vars.outputs.deploy_sha }}
+      deploy_git_ref: ${{ steps.set-vars.outputs.deploy_git_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -126,14 +133,29 @@ jobs:
           echo "ecr_registry=${{ env.ECR_REGISTRY }}" >> $GITHUB_OUTPUT
           echo "release_tag=$DEPLOY_REF" >> $GITHUB_OUTPUT
           echo "deploy_ref=$DEPLOY_REF" >> $GITHUB_OUTPUT
+
+          # Capture actual commit SHA from checked-out code (not github.sha which
+          # points to develop HEAD when triggered via workflow_dispatch)
+          ACTUAL_SHA=$(git rev-parse HEAD)
+          echo "deploy_sha=$ACTUAL_SHA" >> $GITHUB_OUTPUT
+
+          # Construct proper git ref for calculate-version (github.ref is wrong
+          # when triggered via workflow_dispatch from promote.yml)
+          if git tag -l "$DEPLOY_REF" | grep -q .; then
+            echo "deploy_git_ref=refs/tags/$DEPLOY_REF" >> $GITHUB_OUTPUT
+          else
+            echo "deploy_git_ref=${{ github.ref }}" >> $GITHUB_OUTPUT
+          fi
+
           echo "## Deploy Reference: $DEPLOY_REF" >> $GITHUB_STEP_SUMMARY
+          echo "## Deploy SHA: $(git rev-parse --short HEAD)" >> $GITHUB_STEP_SUMMARY
 
       - name: Check for file changes
         id: changes
-        if: github.event_name == 'release' || github.event.inputs.service == 'auto'
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.service == 'auto'
         uses: dorny/paths-filter@v3
         with:
-          base: ${{ github.event_name == 'release' && github.event.release.target_commitish || 'origin/develop' }}
+          base: 'origin/develop'
           filters: |
             appservice-arrive:
               - 'hsoa-appservice-arrive/**'
@@ -208,7 +230,7 @@ jobs:
           # For release: deploy ALL services (release = validated RC, deploy everything)
           # For manual: respect service selection
           if [[ "${{ github.event_name }}" == "release" ]]; then
-            echo "🚀 Release deployment: deploying all services"
+            echo "Release deployment: deploying all services"
             echo "appservice-arrive=true" >> $GITHUB_OUTPUT
             echo "appservice-auth=true" >> $GITHUB_OUTPUT
             echo "microservice-brokerage=true" >> $GITHUB_OUTPUT
@@ -370,10 +392,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -382,7 +405,7 @@ jobs:
         run: |
           echo "Building Docker image: $ECR_REPO:$TAG"
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -442,7 +465,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-arrive \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set ingress.enabled=true \
             --set ingress.hostname="api.arrivehome.net" \
             --set ingress.scheme="internal" \
@@ -471,7 +494,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/prod/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/prod/phm" \
-            --set configMapValues.PHM_LAMBDA_URL="https://19y51jsrvj.execute-api.us-east-1.amazonaws.com/Prod/" \
+            --set configMapValues.PHM_LAMBDA_URL="${{ vars.PHM_LAMBDA_URL }}" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=2 \
             --set autoscaling.maxReplicas=200 \
@@ -530,10 +553,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -541,7 +565,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -595,7 +619,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/appservice-auth \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set ingress.enabled=false \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
@@ -669,10 +693,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -680,7 +705,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -734,7 +759,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-brokerage \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
             --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
@@ -807,10 +832,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -818,7 +844,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -872,7 +898,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-consumer \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
             --set externalSecrets.secrets.DATABASE_PORT.key="arrive/prod/rds" \
@@ -947,10 +973,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -958,7 +985,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -1012,7 +1039,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-messaging \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.SENDGRID_API_KEY.key="arrive/prod/sendgrid" \
             --set externalSecrets.secrets.SENDGRID_SENDER_EMAIL.key="arrive/prod/sendgrid" \
@@ -1092,10 +1119,11 @@ jobs:
             docker login --username AWS --password-stdin ${{ env.ECR_REGISTRY }}
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PACKAGE_VERSION="${BASE_VERSION}-prod.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: prod
+          run-number: ${{ github.run_number }}
+          git-ref: ${{ needs.detect-changes.outputs.deploy_git_ref }}
 
       - name: Build and Push Docker Image
         env:
@@ -1103,7 +1131,7 @@ jobs:
           ECR_REPO: ${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document
         run: |
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg GIT_COMMIT=${{ needs.detect-changes.outputs.deploy_sha }} \
             --build-arg BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ") \
             --build-arg BUILD_ENV=${{ env.ENVIRONMENT }} \
             --build-arg PACKAGE_VERSION=$PACKAGE_VERSION \
@@ -1157,7 +1185,7 @@ jobs:
             --create-namespace \
             --set image.tag=$TAG \
             --set image.repository=${{ needs.detect-changes.outputs.ecr_registry }}/microservice-document \
-            --set gitCommit=${{ github.sha }} \
+            --set gitCommit=${{ needs.detect-changes.outputs.deploy_sha }} \
             --set externalSecrets.enabled=true \
             --set externalSecrets.secrets.DATABASE_HOST.key="arrive/prod/rds" \
             --set externalSecrets.secrets.DATABASE_HOST.property="host" \

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   ConfigService,
+  S3Config,
   StorageProvider as StorageProviderEnum,
 } from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
@@ -37,7 +38,7 @@ export class StorageService extends StorageProvider {
     // Factory: Create the appropriate provider based on configuration
     switch (config.provider) {
       case StorageProviderEnum.S3:
-        this.provider = new S3StorageProvider(config, this.logger);
+        this.provider = new S3StorageProvider(config as S3Config, this.logger);
         break;
 
       // Future providers can be added here:

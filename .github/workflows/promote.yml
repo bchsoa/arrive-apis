@@ -1,0 +1,565 @@
+name: "Release: Promote to Stage/Prod"
+
+run-name: "Promote → ${{ inputs.target_env }}${{ inputs.commit_sha && format(' @ {0}', inputs.commit_sha) || ' @ develop HEAD' }}"
+
+# =============================================================================
+# Automated Promotion Workflow
+# =============================================================================
+# Replaces manual git tagging and GitHub Release creation.
+#
+# What it does:
+#   1. Takes a commit SHA (or defaults to develop HEAD)
+#   2. Analyzes all conventional commit messages since last release tag
+#   3. Auto-calculates the next semver version
+#   4. Generates a changelog with ticket numbers and diff links
+#   5. Creates the appropriate tag (RC for Stage) or GitHub Release (for Prod)
+#   6. The existing deploy-stage.yml / deploy-prod.yml pick up from there
+#
+# Stage promotion: creates v1.2.0-rc1 tag → triggers deploy-stage.yml
+# Prod promotion:  creates GitHub Release v1.2.0 → triggers deploy-prod.yml
+#
+# No freeze needed — the SHA is locked at trigger time. New merges to develop
+# don't affect the promotion in progress.
+# =============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Target environment to promote to'
+        required: true
+        type: choice
+        options:
+          - stage
+          - prod
+      commit_sha:
+        description: 'Commit SHA to promote (leave empty for develop HEAD)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Dry run — calculate version and changelog without creating tags'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  promote:
+    name: Calculate Version & Promote
+    runs-on: arrive-apps-linux-large
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      changelog: ${{ steps.changelog.outputs.changelog }}
+      target_sha: ${{ steps.resolve.outputs.sha }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Fetch all tags
+          fetch-tags: true
+
+      - name: Resolve target SHA
+        id: resolve
+        run: |
+          TARGET_ENV="${{ inputs.target_env }}"
+          INPUT_SHA="${{ inputs.commit_sha }}"
+
+          if [ -n "$INPUT_SHA" ]; then
+            # Verify the SHA exists
+            if git cat-file -e "$INPUT_SHA" 2>/dev/null; then
+              FULL_SHA=$(git rev-parse "$INPUT_SHA")
+              SHORT_SHA=$(git rev-parse --short "$INPUT_SHA")
+              echo "Using provided SHA: $SHORT_SHA ($FULL_SHA)"
+            else
+              echo "::error::Commit SHA '$INPUT_SHA' not found"
+              exit 1
+            fi
+          else
+            # Use develop HEAD
+            git fetch origin develop
+            FULL_SHA=$(git rev-parse origin/develop)
+            SHORT_SHA=$(git rev-parse --short origin/develop)
+            echo "Using develop HEAD: $SHORT_SHA ($FULL_SHA)"
+          fi
+
+          echo "sha=$FULL_SHA" >> $GITHUB_OUTPUT
+          echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+
+          echo "## Target Commit" >> $GITHUB_STEP_SUMMARY
+          echo "- **SHA:** \`$SHORT_SHA\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Full:** \`$FULL_SHA\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment:** $TARGET_ENV" >> $GITHUB_STEP_SUMMARY
+
+      # ======================================================================
+      # VERSION CALCULATION
+      # Analyzes conventional commits since last production release tag.
+      # feat = minor bump, fix = patch bump, feat!/BREAKING = major bump.
+      # For stage: appends -rcN suffix.
+      # For prod: uses the base version from latest RC tag.
+      # ======================================================================
+      - name: Calculate next version
+        id: version
+        env:
+          TARGET_SHA: ${{ steps.resolve.outputs.sha }}
+          TARGET_ENV: ${{ inputs.target_env }}
+        run: |
+          echo "=== Version Calculation ==="
+
+          # Find the latest production release tag (no -rc suffix)
+          LATEST_PROD_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | grep -v '\-' | head -1 || true)
+
+          if [ -z "$LATEST_PROD_TAG" ]; then
+            echo "No production tags found. Starting from v0.0.0"
+            LATEST_PROD_TAG="v0.0.0"
+            # Create a synthetic base so git log works
+            BASE_REF=$(git rev-list --max-parents=0 HEAD | head -1)
+          else
+            echo "Latest production tag: $LATEST_PROD_TAG"
+            BASE_REF="$LATEST_PROD_TAG"
+          fi
+
+          echo "previous_tag=$LATEST_PROD_TAG" >> $GITHUB_OUTPUT
+
+          if [ "$TARGET_ENV" == "prod" ]; then
+            # For prod: find the latest RC tag and use its base version
+            LATEST_RC=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*-rc*' --sort=-version:refname | head -1 || true)
+
+            if [ -z "$LATEST_RC" ]; then
+              echo "::error::No RC tag found. You must promote to Stage first before promoting to Prod."
+              exit 1
+            fi
+
+            # Extract base version from RC tag (v1.2.0-rc1 → v1.2.0)
+            BASE_VERSION=$(echo "$LATEST_RC" | sed 's/-rc.*//')
+            echo "Using base version from RC: $BASE_VERSION (from $LATEST_RC)"
+
+            # Verify the RC commit is an ancestor of or equal to target
+            RC_SHA=$(git rev-parse "$LATEST_RC")
+            echo "RC tag $LATEST_RC points to: $(git rev-parse --short $RC_SHA)"
+            echo "Target SHA: $(git rev-parse --short $TARGET_SHA)"
+
+            FINAL_TAG="$BASE_VERSION"
+            echo "version=$BASE_VERSION" >> $GITHUB_OUTPUT
+            echo "tag=$FINAL_TAG" >> $GITHUB_OUTPUT
+            echo "rc_tag=$LATEST_RC" >> $GITHUB_OUTPUT
+
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### Production Release" >> $GITHUB_STEP_SUMMARY
+            echo "- **Version:** $FINAL_TAG" >> $GITHUB_STEP_SUMMARY
+            echo "- **Based on RC:** $LATEST_RC" >> $GITHUB_STEP_SUMMARY
+          else
+            # For stage: calculate version from conventional commits
+            echo ""
+            echo "Analyzing commits from $BASE_REF to $TARGET_SHA..."
+
+            # Get commit messages (squash-merged PR titles)
+            COMMITS=$(git log "$BASE_REF".."$TARGET_SHA" --oneline --no-merges 2>/dev/null || true)
+            COMMIT_COUNT=$(echo "$COMMITS" | grep -c '.' || echo "0")
+
+            echo "Found $COMMIT_COUNT commits to analyze"
+
+            if [ "$COMMIT_COUNT" -eq 0 ]; then
+              echo "::error::No new commits found between $LATEST_PROD_TAG and target SHA"
+              exit 1
+            fi
+
+            # Parse current version
+            CURRENT=$(echo "$LATEST_PROD_TAG" | sed 's/^v//')
+            MAJOR=$(echo "$CURRENT" | cut -d. -f1)
+            MINOR=$(echo "$CURRENT" | cut -d. -f2)
+            PATCH=$(echo "$CURRENT" | cut -d. -f3)
+
+            echo "Current version: $MAJOR.$MINOR.$PATCH"
+
+            # Determine bump type from commit messages
+            HAS_BREAKING=false
+            HAS_FEAT=false
+            HAS_FIX=false
+
+            while IFS= read -r line; do
+              MSG=$(echo "$line" | sed 's/^[a-f0-9]* //')
+
+              # Check for breaking changes
+              if echo "$MSG" | grep -qE '^(feat|fix|refactor|perf)(\(.+\))?!:'; then
+                HAS_BREAKING=true
+              elif echo "$MSG" | grep -qiE 'BREAKING CHANGE'; then
+                HAS_BREAKING=true
+              fi
+
+              # Check for features
+              if echo "$MSG" | grep -qE '^feat(\(.+\))?!?:'; then
+                HAS_FEAT=true
+              fi
+
+              # Check for fixes
+              if echo "$MSG" | grep -qE '^fix(\(.+\))?!?:'; then
+                HAS_FIX=true
+              fi
+            done <<< "$COMMITS"
+
+            # Calculate new version
+            if [ "$HAS_BREAKING" = true ]; then
+              MAJOR=$((MAJOR + 1))
+              MINOR=0
+              PATCH=0
+              BUMP_TYPE="MAJOR (breaking change)"
+            elif [ "$HAS_FEAT" = true ]; then
+              MINOR=$((MINOR + 1))
+              PATCH=0
+              BUMP_TYPE="MINOR (new feature)"
+            elif [ "$HAS_FIX" = true ]; then
+              PATCH=$((PATCH + 1))
+              BUMP_TYPE="PATCH (bug fix)"
+            else
+              # Default to patch for non-conventional commits (chore, docs, etc.)
+              PATCH=$((PATCH + 1))
+              BUMP_TYPE="PATCH (default — no feat/fix commits found)"
+            fi
+
+            NEW_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
+            echo "New version: $NEW_VERSION ($BUMP_TYPE)"
+
+            # Find existing RC tags for this version to determine RC number
+            EXISTING_RCS=$(git tag -l "${NEW_VERSION}-rc*" --sort=-version:refname | head -1 || true)
+
+            if [ -z "$EXISTING_RCS" ]; then
+              RC_NUM=1
+            else
+              # Extract RC number and increment
+              LAST_RC_NUM=$(echo "$EXISTING_RCS" | sed "s/${NEW_VERSION}-rc//")
+              RC_NUM=$((LAST_RC_NUM + 1))
+            fi
+
+            RC_TAG="${NEW_VERSION}-rc${RC_NUM}"
+            echo "RC tag: $RC_TAG"
+
+            echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
+            echo "tag=$RC_TAG" >> $GITHUB_OUTPUT
+
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### Stage Release Candidate" >> $GITHUB_STEP_SUMMARY
+            echo "- **Base version:** $LATEST_PROD_TAG → $NEW_VERSION" >> $GITHUB_STEP_SUMMARY
+            echo "- **RC tag:** $RC_TAG" >> $GITHUB_STEP_SUMMARY
+            echo "- **Bump type:** $BUMP_TYPE" >> $GITHUB_STEP_SUMMARY
+            echo "- **Commits analyzed:** $COMMIT_COUNT" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      # ======================================================================
+      # CHANGELOG GENERATION
+      # Groups commits by type, extracts ticket numbers, flags migrations.
+      # ======================================================================
+      - name: Generate changelog
+        id: changelog
+        env:
+          TARGET_SHA: ${{ steps.resolve.outputs.sha }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+          NEW_TAG: ${{ steps.version.outputs.tag }}
+          TARGET_ENV: ${{ inputs.target_env }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # For prod, use the RC tag as reference; for stage use previous prod tag
+          if [ "$TARGET_ENV" == "prod" ]; then
+            RC_TAG="${{ steps.version.outputs.rc_tag }}"
+            FROM_REF="$PREVIOUS_TAG"
+            TO_REF="$RC_TAG"
+          else
+            FROM_REF="$PREVIOUS_TAG"
+            TO_REF="$TARGET_SHA"
+          fi
+
+          COMPARE_URL="$REPO_URL/compare/$FROM_REF...$TO_REF"
+
+          # Build changelog
+          CHANGELOG="## What's Changed\n\n"
+          CHANGELOG+="**Full diff:** [$FROM_REF → $NEW_TAG]($COMPARE_URL)\n\n"
+
+          # Categorize commits
+          FEATURES=""
+          FIXES=""
+          OTHER=""
+          BREAKING=""
+          TICKETS=""
+
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            HASH=$(echo "$line" | cut -d' ' -f1)
+            MSG=$(echo "$line" | cut -d' ' -f2-)
+            LINK="[\`$HASH\`]($REPO_URL/commit/$HASH)"
+
+            # Extract ticket numbers
+            TICKET=$(echo "$MSG" | grep -oE '(BLD|PLAT)-[0-9]+' | head -1 || true)
+            if [ -n "$TICKET" ]; then
+              TICKETS="$TICKETS $TICKET"
+            fi
+
+            # Categorize
+            if echo "$MSG" | grep -qE '^(feat|fix|refactor|perf)(\(.+\))?!:' || echo "$MSG" | grep -qiE 'BREAKING CHANGE'; then
+              BREAKING+="- $LINK $MSG\n"
+            elif echo "$MSG" | grep -qE '^feat(\(.+\))?:'; then
+              FEATURES+="- $LINK $MSG\n"
+            elif echo "$MSG" | grep -qE '^fix(\(.+\))?:'; then
+              FIXES+="- $LINK $MSG\n"
+            else
+              OTHER+="- $LINK $MSG\n"
+            fi
+          done <<< "$(git log "$FROM_REF".."$TO_REF" --oneline --no-merges 2>/dev/null || true)"
+
+          if [ -n "$BREAKING" ]; then
+            CHANGELOG+="### Breaking Changes\n$BREAKING\n"
+          fi
+          if [ -n "$FEATURES" ]; then
+            CHANGELOG+="### Features\n$FEATURES\n"
+          fi
+          if [ -n "$FIXES" ]; then
+            CHANGELOG+="### Bug Fixes\n$FIXES\n"
+          fi
+          if [ -n "$OTHER" ]; then
+            CHANGELOG+="### Other Changes\n$OTHER\n"
+          fi
+
+          # Check for database migrations
+          MIGRATION_FILES=$(git diff --name-only "$FROM_REF".."$TO_REF" -- '*/db/migrations/*' 2>/dev/null || true)
+          if [ -n "$MIGRATION_FILES" ]; then
+            CHANGELOG+="\n### Database Migrations\n"
+            CHANGELOG+="**This release includes database migrations:**\n"
+            while IFS= read -r mfile; do
+              [ -z "$mfile" ] && continue
+              CHANGELOG+="- \`$(basename "$mfile")\`\n"
+            done <<< "$MIGRATION_FILES"
+            CHANGELOG+="\n"
+          fi
+
+          # Unique ticket numbers
+          if [ -n "$TICKETS" ]; then
+            UNIQUE_TICKETS=$(echo "$TICKETS" | tr ' ' '\n' | sort -u | tr '\n' ' ')
+            CHANGELOG+="\n### Tickets\n"
+            for t in $UNIQUE_TICKETS; do
+              CHANGELOG+="- $t\n"
+            done
+          fi
+
+          # Save changelog to file (multi-line output)
+          echo -e "$CHANGELOG" > /tmp/changelog.md
+
+          # Also save to step summary
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo -e "$CHANGELOG" >> $GITHUB_STEP_SUMMARY
+
+          # Set output using delimiter for multi-line
+          {
+            echo "changelog<<CHANGELOG_EOF"
+            cat /tmp/changelog.md
+            echo "CHANGELOG_EOF"
+          } >> $GITHUB_OUTPUT
+
+          echo "changelog_file=/tmp/changelog.md" >> $GITHUB_OUTPUT
+
+      # ======================================================================
+      # DRY RUN CHECK — stop here if dry_run is true
+      # ======================================================================
+      - name: Dry run summary
+        if: inputs.dry_run == true
+        run: |
+          echo ""
+          echo "========================================="
+          echo "DRY RUN — No tags or releases created"
+          echo "========================================="
+          echo ""
+          echo "Would create: ${{ steps.version.outputs.tag }}"
+          echo "On commit: ${{ steps.resolve.outputs.sha }}"
+          echo ""
+          echo "### Dry Run Complete" >> $GITHUB_STEP_SUMMARY
+          echo "No tags or releases were created." >> $GITHUB_STEP_SUMMARY
+          echo "Review the version and changelog above, then re-run without dry run." >> $GITHUB_STEP_SUMMARY
+
+      # ======================================================================
+      # CREATE TAG (Stage) or GITHUB RELEASE (Prod)
+      # ======================================================================
+      - name: Configure git identity
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create RC tag for Stage
+        if: inputs.target_env == 'stage' && inputs.dry_run != true
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ steps.resolve.outputs.sha }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # Create annotated tag with changelog
+          git tag -a "$TAG" "$SHA" -m "Release candidate $TAG
+
+          Promoted from develop @ $(git rev-parse --short $SHA)
+          Previous release: $PREVIOUS_TAG
+          Compare: $REPO_URL/compare/$PREVIOUS_TAG...$TAG
+
+          $(cat /tmp/changelog.md)"
+
+          echo "Created tag: $TAG on $SHA"
+
+          # Push tag (for version tracking — does NOT trigger deploy-stage due to GITHUB_TOKEN limitation)
+          git push origin "$TAG"
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "### Stage Promotion Initiated" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tag:** [\`$TAG\`]($REPO_URL/releases/tag/$TAG)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Deploy workflow:** [deploy-stage.yml]($REPO_URL/actions/workflows/deploy-stage.yml) triggered via workflow_dispatch" >> $GITHUB_STEP_SUMMARY
+          echo "- **Approval required:** quality-engineering team or yevglinsky must approve in the GitHub Environment gate" >> $GITHUB_STEP_SUMMARY
+
+      - name: Trigger deploy-stage
+        if: inputs.target_env == 'stage' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Triggering deploy-stage.yml with ref=${{ steps.version.outputs.tag }}..."
+          gh workflow run deploy-stage.yml \
+            -f ref=${{ steps.version.outputs.tag }} \
+            -f service=all
+          echo "deploy-stage.yml triggered successfully"
+
+      - name: Create GitHub Release for Prod
+        if: inputs.target_env == 'prod' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          RC_TAG: ${{ steps.version.outputs.rc_tag }}
+        run: |
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          # Get the SHA that the RC tag points to
+          RC_SHA=$(git rev-parse "$RC_TAG")
+
+          echo "Creating GitHub Release $TAG targeting RC $RC_TAG ($RC_SHA)"
+
+          # Create the release using GitHub CLI (for changelog/release notes — does NOT trigger deploy-prod due to GITHUB_TOKEN limitation)
+          gh release create "$TAG" \
+            --target "$RC_SHA" \
+            --title "$TAG" \
+            --notes-file /tmp/changelog.md
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "### Production Release Created" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Release:** [\`$TAG\`]($REPO_URL/releases/tag/$TAG)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Based on RC:** $RC_TAG" >> $GITHUB_STEP_SUMMARY
+          echo "- **Deploy workflow:** [deploy-prod.yml]($REPO_URL/actions/workflows/deploy-prod.yml) triggered via workflow_dispatch" >> $GITHUB_STEP_SUMMARY
+          echo "- **Approval required:** quality-engineering team or yevglinsky must approve in the GitHub Environment gate" >> $GITHUB_STEP_SUMMARY
+
+      - name: Trigger deploy-prod
+        if: inputs.target_env == 'prod' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Triggering deploy-prod.yml with ref=${{ steps.version.outputs.tag }}..."
+          gh workflow run deploy-prod.yml \
+            -f ref=${{ steps.version.outputs.tag }} \
+            -f service=all \
+            -f confirm_prod=DEPLOY-TO-PROD
+          echo "deploy-prod.yml triggered successfully"
+
+  # ============================================================================
+  # TEAMS NOTIFICATION (optional — only if webhook is configured)
+  # ============================================================================
+  notify:
+    name: Notify Teams
+    runs-on: arrive-apps-linux-large
+    needs: promote
+    if: inputs.dry_run != true
+    steps:
+      - name: Send Teams notification
+        if: vars.TEAMS_WEBHOOK_URL != ''
+        env:
+          WEBHOOK_URL: ${{ vars.TEAMS_WEBHOOK_URL }}
+          TARGET_ENV: ${{ inputs.target_env }}
+          TAG: ${{ needs.promote.outputs.tag }}
+          VERSION: ${{ needs.promote.outputs.version }}
+          SHA: ${{ needs.promote.outputs.target_sha }}
+          PREVIOUS_TAG: ${{ needs.promote.outputs.previous_tag }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          ENV_UPPER=$(echo "$TARGET_ENV" | tr '[:lower:]' '[:upper:]')
+          SHORT_SHA=$(echo "$SHA" | cut -c1-7)
+          REPO_URL="https://github.com/HomeServicesOfAmerica/arrive-apis"
+
+          if [ "$TARGET_ENV" == "stage" ]; then
+            ACTION_TEXT="Release candidate created. Waiting for environment approval in GitHub Actions."
+            ACTION_URL="$REPO_URL/actions/workflows/deploy-stage.yml"
+          else
+            ACTION_TEXT="Production release published. Waiting for environment approval in GitHub Actions."
+            ACTION_URL="$REPO_URL/actions/workflows/deploy-prod.yml"
+          fi
+
+          # Build Adaptive Card payload
+          PAYLOAD="{
+            \"type\": \"message\",
+            \"attachments\": [
+              {
+                \"contentType\": \"application/vnd.microsoft.card.adaptive\",
+                \"content\": {
+                  \"\$schema\": \"http://adaptivecards.io/schemas/adaptive-card.json\",
+                  \"type\": \"AdaptiveCard\",
+                  \"version\": \"1.4\",
+                  \"body\": [
+                    {
+                      \"type\": \"TextBlock\",
+                      \"text\": \"arrive-apis → $ENV_UPPER\",
+                      \"weight\": \"bolder\",
+                      \"size\": \"large\"
+                    },
+                    {
+                      \"type\": \"FactSet\",
+                      \"facts\": [
+                        { \"title\": \"Tag:\", \"value\": \"$TAG\" },
+                        { \"title\": \"From:\", \"value\": \"$PREVIOUS_TAG\" },
+                        { \"title\": \"Commit:\", \"value\": \"$SHORT_SHA\" },
+                        { \"title\": \"Triggered by:\", \"value\": \"$ACTOR\" }
+                      ]
+                    },
+                    {
+                      \"type\": \"TextBlock\",
+                      \"text\": \"$ACTION_TEXT\",
+                      \"wrap\": true
+                    }
+                  ],
+                  \"actions\": [
+                    {
+                      \"type\": \"Action.OpenUrl\",
+                      \"title\": \"View Diff\",
+                      \"url\": \"$REPO_URL/compare/$PREVIOUS_TAG...$TAG\"
+                    },
+                    {
+                      \"type\": \"Action.OpenUrl\",
+                      \"title\": \"Approve Deploy\",
+                      \"url\": \"$ACTION_URL\"
+                    }
+                  ]
+                }
+              }
+            ]
+          }"
+
+          # Send to Teams
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$WEBHOOK_URL")
+
+          if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+            echo "Teams notification sent"
+          else
+            echo "Teams notification failed (HTTP $HTTP_CODE) — non-blocking"
+          fi

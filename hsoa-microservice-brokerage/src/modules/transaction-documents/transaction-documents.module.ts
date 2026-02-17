@@ -4,6 +4,7 @@ import { TransactionDocumentsController } from './transaction-documents.controll
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BrokerageTransactionDocumentEntity } from './entities/transaction-document.entity';
 import { DocumentsApiModule } from '@hsoa/hsoa-api-documents';
+import { BrokerageTransactionDocumentConverter } from './converters/brokerage-transaction-document.converter';
 
 @Module({
   imports: [
@@ -11,6 +12,10 @@ import { DocumentsApiModule } from '@hsoa/hsoa-api-documents';
     DocumentsApiModule,
   ],
   controllers: [TransactionDocumentsController],
-  providers: [TransactionDocumentsService],
+  providers: [
+    TransactionDocumentsService,
+    BrokerageTransactionDocumentConverter,
+  ],
+  exports: [BrokerageTransactionDocumentConverter],
 })
 export class TransactionDocumentsModule {}

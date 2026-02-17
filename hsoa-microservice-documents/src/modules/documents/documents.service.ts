@@ -25,10 +25,7 @@ import {
   BusinessType,
 } from '@hsoa/hsoa-api-documents';
 import { DocumentEntity, parseDocData } from './entities/document.entity';
-import {
-  convertDocumentEntities,
-  convertDocumentEntity,
-} from './converters/document.converter';
+import { DocumentConverter } from './converters/document.converter';
 import {
   BrokerageTransactionClient,
   BrokerageTransactionDocumentClient,
@@ -37,6 +34,7 @@ import {
   PartyType,
   PartyClient,
   Party,
+  BrokerageTransaction,
 } from '@hsoa/hsoa-api-brokerage';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 import { DocumentStorageService } from '../document-storage/document-storage.service';
@@ -72,6 +70,7 @@ export class DocumentsService {
     private readonly partyClient: PartyClient,
     private readonly userClient: UserClient,
     private readonly configService: ConfigService,
+    private readonly documentConverter: DocumentConverter,
   ) {
     this.documentsRepo = new BaseRepository(documentRepository);
   }
@@ -182,7 +181,7 @@ export class DocumentsService {
   async findAll(): Promise<GetDocumentsResponse> {
     const documents = await this.documentsRepo.find();
     return {
-      documents: convertDocumentEntities(documents),
+      documents: this.documentConverter.convertManyToModels(documents),
     };
   }
 
@@ -200,7 +199,7 @@ export class DocumentsService {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
 
-    return { document: convertDocumentEntity(document) };
+    return { document: this.documentConverter.convertToModel(document) };
   }
 
   async findByIds(ids: string[]): Promise<GetDocumentsResponse> {
@@ -212,7 +211,7 @@ export class DocumentsService {
       where: { id: In(ids) },
     });
     return {
-      documents: convertDocumentEntities(documents),
+      documents: this.documentConverter.convertManyToModels(documents),
     };
   }
 
@@ -512,7 +511,7 @@ export class DocumentsService {
       );
 
     this.sendCompletedBAANotificationEmails(
-      transactionRes.transaction.id,
+      transactionRes.transaction,
       signedUrl,
     ).catch((error) => {
       this.logger.error(
@@ -656,42 +655,32 @@ export class DocumentsService {
   }
 
   private async sendCompletedBAANotificationEmails(
-    transactionId: string,
+    transaction: BrokerageTransaction,
     signedUrl: string,
   ): Promise<void> {
-    this.logger.info(
-      `[DOCUMENTS_SERVICE] - Getting parties for transaction Id ${transactionId}`,
+    this.logger.debug(
+      `[sendCompletedBAANotificationEmails] - Getting parties for transaction Id ${transaction.id}`,
       DocumentsService.name,
     );
 
-    const buyerAgentUsers: Array<GetUserResponse> = [];
-    const partiesResponse = await withMicroserviceErrorHandling(
-      () => this.partyClient.findByTransactionId(transactionId),
-      `Failed to retrieve parties for transaction ${transactionId}`,
-      this.logger,
-      DocumentsService.name,
-    );
-    const buyerAgentParties = partiesResponse.parties.filter(
-      (p) => p.partyType === PartyType.BUYER_AGENT,
-    );
-    const primaryBuyerParty = partiesResponse.parties.find(
+    const brokerageName = transaction.office?.company?.name ?? '';
+
+    const buyerAgent = transaction.buyerAgent;
+    const primaryBuyerParty = transaction.buyerParties.find(
       (p) => p.partyType === PartyType.BUYER,
     );
-    const buyerParties = partiesResponse.parties.filter(
-      (p) =>
-        p.partyType === PartyType.BUYER || p.partyType === PartyType.COBUYER,
-    );
+    const buyerParties = transaction.buyerParties;
 
     /* These error checks are insurance against unlikely bad data. */
-    if (buyerAgentParties.length === 0) {
+    if (!buyerAgent) {
       this.logger.warn(
-        `[DOCUMENTS_SERVICE] - No buyer agent parties found for transaction Id ${transactionId}`,
+        `[sendCompletedBAANotificationEmails] - No buyer agent parties found for transaction Id ${transaction.id}`,
         DocumentsService.name,
       );
     }
-    if (!primaryBuyerParty || primaryBuyerParty === undefined) {
+    if (!primaryBuyerParty) {
       this.logger.warn(
-        `[DOCUMENTS_SERVICE] - No primary buyer party found for transaction Id ${transactionId}`,
+        `[sendCompletedBAANotificationEmails] - No primary buyer party found for transaction Id ${transaction.id}`,
         DocumentsService.name,
       );
       return;
@@ -699,76 +688,69 @@ export class DocumentsService {
     const primaryBuyerUser =
       await withMicroserviceErrorHandling<GetUserResponse>(
         () => this.userClient.findOne(primaryBuyerParty.userId),
-        `[DOCUMENTS_SERVICE] - User with ID ${primaryBuyerParty.userId} not found`,
+        `[sendCompletedBAANotificationEmails] - User with ID ${primaryBuyerParty.userId} not found`,
         this.logger,
         DocumentsService.name,
       );
 
-    for (const buyerAgentParty of buyerAgentParties) {
-      const buyerAgentUserId = buyerAgentParty.userId;
-      buyerAgentUsers.push(
-        await withMicroserviceErrorHandling<GetUserResponse>(
-          () => this.userClient.findOne(buyerAgentUserId),
-          `[DOCUMENTS_SERVICE] - User with ID ${buyerAgentUserId} not found`,
-          this.logger,
-          DocumentsService.name,
-        ),
-      );
-    }
+    const buyerAgentUser = await withMicroserviceErrorHandling<GetUserResponse>(
+      () => this.userClient.findOne(buyerAgent.userId),
+      `[sendCompletedBAANotificationEmails] - User with ID ${buyerAgent.userId} not found`,
+      this.logger,
+      DocumentsService.name,
+    );
 
     // Send to all buyers individually
-    if (buyerAgentUsers[0]) {
-      for (const buyerParty of buyerParties) {
-        this.sendCompletedBAABuyerNotificationEmail(
-          buyerParty,
-          buyerAgentUsers[0],
-          signedUrl,
-        ).catch((error) => {
-          this.logger.error(
-            `[DOCUMENTS_SERVICE] - Failed to send BAA notification email to ${buyerParty.id}: ${getErrorMessage(error)}`,
-            error instanceof Error ? error.stack : undefined,
-            DocumentsService.name,
-          );
-        });
-      }
+    for (const buyerParty of buyerParties) {
+      this.sendCompletedBAABuyerNotificationEmail(
+        buyerParty,
+        buyerAgentUser,
+        signedUrl,
+        brokerageName,
+      ).catch((error) => {
+        this.logger.error(
+          `[sendCompletedBAANotificationEmails] - Failed to send BAA notification email to ${buyerParty.id}: ${getErrorMessage(error)}`,
+          error instanceof Error ? error.stack : undefined,
+          DocumentsService.name,
+        );
+      });
     }
 
-    // Send to buyer agent(s)
-    for (const buyerAgentUser of buyerAgentUsers) {
-      if (buyerAgentUser.user.email) {
-        const recipientBuyerAgent: EmailRecipientModel = {
-          firstName: buyerAgentUser.user.firstName || '',
-          lastName: buyerAgentUser.user.lastName || '',
-          emailAddress: buyerAgentUser.user.email || '',
-        };
+    // Send to buyer agent
 
-        try {
-          const res: SendEmailResponse = await withMicroserviceErrorHandling(
-            () =>
-              this.emailClient.sendTemplatedEmail({
-                recipient: recipientBuyerAgent,
-                template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
-                data: {
-                  url: this.configService.getAppUrl('agent'),
-                  buyerFirstName: primaryBuyerUser.user.firstName ?? '',
-                  buyerLastName: primaryBuyerUser.user.lastName ?? '',
-                },
-              }),
-            `Failed to send email to buyer agent ${recipientBuyerAgent.emailAddress}`,
-            this.logger,
-            DocumentsService.name,
-          );
-          this.logger.info(
-            `[DOCUMENTS_SERVICE] -  sent successfully to buyer agent! Response: ${JSON.stringify(res)}`,
-            DocumentsService.name,
-          );
-        } catch (error) {
-          //Warning only - email failure shouldn't block document completion
-          this.logger.warn(
-            `[DOCUMENTS_SERVICE] -  Failed to send email to buyer agent: ${error instanceof Error ? error.message : String(error)}`,
-            DocumentsService.name,
-          );
-        }
+    if (buyerAgentUser.user.email) {
+      const recipientBuyerAgent: EmailRecipientModel = {
+        firstName: buyerAgentUser.user.firstName || '',
+        lastName: buyerAgentUser.user.lastName || '',
+        emailAddress: buyerAgentUser.user.email || '',
+      };
+
+      try {
+        const res: SendEmailResponse = await withMicroserviceErrorHandling(
+          () =>
+            this.emailClient.sendTemplatedEmail({
+              recipient: recipientBuyerAgent,
+              template: EmailTemplate.BAA_COMPLETED_AGENT_EMAIL,
+              data: {
+                url: this.configService.getAppUrl('agent'),
+                buyerFirstName: primaryBuyerUser.user.firstName ?? '',
+                buyerLastName: primaryBuyerUser.user.lastName ?? '',
+              },
+            }),
+          `Failed to send email to buyer agent ${recipientBuyerAgent.emailAddress}`,
+          this.logger,
+          DocumentsService.name,
+        );
+        this.logger.info(
+          `[DOCUMENTS_SERVICE] -  sent successfully to buyer agent! Response: ${JSON.stringify(res)}`,
+          DocumentsService.name,
+        );
+      } catch (error) {
+        //Warning only - email failure shouldn't block document completion
+        this.logger.warn(
+          `[DOCUMENTS_SERVICE] -  Failed to send email to buyer agent: ${error instanceof Error ? error.message : String(error)}`,
+          DocumentsService.name,
+        );
       }
     }
   }
@@ -777,6 +759,7 @@ export class DocumentsService {
     buyerParty: Party,
     primaryBuyerAgent: GetUserResponse,
     signedUrl: string,
+    brokerageName: string,
   ): Promise<void> {
     const buyerUserId = buyerParty.userId;
     const buyerUser = await withMicroserviceErrorHandling<GetUserResponse>(
@@ -811,8 +794,7 @@ export class DocumentsService {
               agentLastName: primaryBuyerAgent.user.lastName || '',
               agentPhoneNumber: primaryBuyerAgent.user.phone || '',
               agentEmail: primaryBuyerAgent.user.email || '',
-              // TODO: Replace with actual brokerage name
-              brokerageName: 'Long Realty',
+              brokerageName: brokerageName,
               url: signedUrl,
             },
           }),

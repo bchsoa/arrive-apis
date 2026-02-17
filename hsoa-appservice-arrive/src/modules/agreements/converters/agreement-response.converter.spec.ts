@@ -1,9 +1,11 @@
 import { Party, PartyType } from '@hsoa/hsoa-api-brokerage';
 import { BrokerageTransaction } from '@hsoa/hsoa-api-brokerage';
 import { Document } from '@hsoa/hsoa-api-documents';
-import { convertTransactionToAgreementResponse } from './agreement-response.converter';
+import { AgreementResponseConverter } from './agreement-response.converter';
 
-describe('convertTransactionToAgreementResponse', () => {
+describe('AgreementResponseConverter', () => {
+  const converter = new AgreementResponseConverter();
+
   const createMockParty = (overrides: Partial<Party> = {}): Party =>
     ({
       id: 'party-1',
@@ -53,7 +55,7 @@ describe('convertTransactionToAgreementResponse', () => {
     const documents: Document[] = [];
     const buyerSignedAt = new Date('2025-01-16T12:33:00.000Z');
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -71,7 +73,7 @@ describe('convertTransactionToAgreementResponse', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -111,7 +113,7 @@ describe('convertTransactionToAgreementResponse', () => {
       },
     ];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -145,7 +147,7 @@ describe('convertTransactionToAgreementResponse', () => {
       },
     ];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -186,7 +188,7 @@ describe('convertTransactionToAgreementResponse', () => {
       },
     ];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -211,7 +213,7 @@ describe('convertTransactionToAgreementResponse', () => {
     });
     const documents: Document[] = [];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -234,7 +236,7 @@ describe('convertTransactionToAgreementResponse', () => {
       { id: 'doc-2', documentPages: 10 } as Document,
     ];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -251,7 +253,7 @@ describe('convertTransactionToAgreementResponse', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -268,7 +270,7 @@ describe('convertTransactionToAgreementResponse', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -283,7 +285,7 @@ describe('convertTransactionToAgreementResponse', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,
@@ -306,7 +308,7 @@ describe('convertTransactionToAgreementResponse', () => {
     const transaction = createMockTransaction();
     const documents: Document[] = [];
 
-    const response = convertTransactionToAgreementResponse(
+    const response = converter.convertTransactionToAgreementResponse(
       transaction,
       mockAgentParty,
       mockBuyerParty,

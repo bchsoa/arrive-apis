@@ -100,4 +100,9 @@ export class Buyer {
     default: false,
   })
   tcpaConsentGiven: boolean;
+
+  @ApiProperty({
+    description: 'Whether or not the buyer TCPA has been handled',
+  })
+  tcpaConsentExists: boolean;
 }

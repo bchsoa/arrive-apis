@@ -84,7 +84,7 @@ import {
   DocusignService,
   SignerTabs,
 } from '../esign/services/docusign.service';
-import { convertTransactionToAgreementResponse } from './converters/agreement-response.converter';
+import { AgreementResponseConverter } from './converters/agreement-response.converter';
 import { DocusignSessionResponse } from './models/output/docusign-session.response';
 import { buildTextTabs } from './utils/tab-builder.util';
 
@@ -110,6 +110,7 @@ export class AgreementService {
     private readonly logger: LoggerService,
     private readonly phmLambdaClient: PhmLambdaClient,
     private readonly agentClient: AgentClient,
+    private readonly agreementResponseConverter: AgreementResponseConverter,
   ) {
     const docusignConfig = this.configService.getDocuSignConfig('arrive');
     this.baaTemplateId = docusignConfig.baaTemplateId;
@@ -443,7 +444,11 @@ export class AgreementService {
       this.logger,
       AgreementService.name,
     );
-    this.logger.info(
+
+    const brokerageName: string =
+      transaction.transaction.office?.company?.name ?? '';
+
+    this.logger.debug(
       `[SendLink] Found transaction: ${transaction.transaction.id}`,
       AgreementService.name,
     );
@@ -451,11 +456,11 @@ export class AgreementService {
     const agreement = await this.buildAgreementFromTransaction(
       transaction.transaction,
     );
-    this.logger.info(
+    this.logger.debug(
       `[SendLink] Built agreement for buyer: ${agreement.buyer.firstName} ${agreement.buyer.lastName} (${agreement.buyer.email})`,
       AgreementService.name,
     );
-    this.logger.info(
+    this.logger.debug(
       `[SendLink] Agent: ${agreement.agent.firstName} ${agreement.agent.lastName} (${agreement.agent.email})`,
       AgreementService.name,
     );
@@ -495,6 +500,8 @@ export class AgreementService {
       AgreementService.name,
     );
 
+    // need to get agent
+
     const res: SendEmailResponse = await withMicroserviceErrorHandling(
       () =>
         this.emailClient.sendTemplatedEmail({
@@ -507,8 +514,7 @@ export class AgreementService {
             agentLastName: agreement.agent.lastName,
             agentPhoneNumber: agreement.agent.phone || '',
             agentEmail: agreement.agent.email || '',
-            // TODO: Replace with actual brokerage name
-            brokerageName: 'Long Realty',
+            brokerageName: brokerageName,
           },
         }),
       `Failed to send email to ${recipient.emailAddress}`,
@@ -525,10 +531,21 @@ export class AgreementService {
     transactionId: string,
     deliveries: Array<BuyerDeliveryPreference>,
   ): Promise<void> {
-    this.logger.info(
+    this.logger.debug(
       `[SendLinks] Starting sendLinks for transaction ${transactionId} with ${deliveries.length} delivery preferences`,
       AgreementService.name,
     );
+
+    const transaction =
+      await withMicroserviceErrorHandling<GetBrokerageTransactionResponse>(
+        () => this.transactionClient.findOne(transactionId),
+        `Transaction with ID ${transactionId} not found`,
+        this.logger,
+        AgreementService.name,
+      );
+
+    const brokerageName: string =
+      transaction.transaction.office?.company?.name ?? '';
 
     // Get all parties for this transaction
     const partiesResponse =
@@ -651,8 +668,7 @@ export class AgreementService {
                   agentLastName: agentUser.user.lastName!,
                   agentPhoneNumber: agentUser.user.phone || '',
                   agentEmail: agentUser.user.email || '',
-                  // TODO: Replace with actual brokerage name
-                  brokerageName: 'Long Realty',
+                  brokerageName: brokerageName,
                 },
               }),
             `Failed to send email to ${recipient.emailAddress}`,
@@ -716,8 +732,7 @@ export class AgreementService {
                   template: SmsTemplate.BUYER_ARRIVE_APP_LINK,
                   data: {
                     url: buyerAppUrl,
-                    // TODO: Replace with actual brokerage name
-                    brokerageName: 'Long Realty',
+                    brokerageName: brokerageName,
                   },
                 }),
               `Failed to send SMS to ${smsRecipient.phone}`,
@@ -1561,7 +1576,7 @@ export class AgreementService {
 
     // Draft transactions don't have consent records, documents, or signers yet
     if (transaction.status === TransactionStatus.DRAFT) {
-      return convertTransactionToAgreementResponse(
+      return this.agreementResponseConverter.convertTransactionToAgreementResponse(
         transaction,
         agentParty,
         buyerParty,
@@ -1576,9 +1591,7 @@ export class AgreementService {
       );
     }
 
-    const consentGiven: boolean = await this.getConsentForBuyer(
-      buyerParty.userId,
-    );
+    const consentGiven = await this.getConsentForBuyer(buyerParty.userId);
 
     // Fetch documents associated with the brokerage transaction documents
     const documentIds = transaction.brokerageTransactionDocuments.map(
@@ -1612,9 +1625,7 @@ export class AgreementService {
           (signer) => signer.isSigned,
         )?.signedAt;
 
-        const consentGiven: boolean = await this.getConsentForBuyer(
-          coBuyerParty.userId,
-        );
+        const consentGiven = await this.getConsentForBuyer(coBuyerParty.userId);
 
         return {
           coBuyer: coBuyerParty,
@@ -1624,7 +1635,7 @@ export class AgreementService {
       }),
     );
 
-    return convertTransactionToAgreementResponse(
+    return this.agreementResponseConverter.convertTransactionToAgreementResponse(
       transaction,
       agentParty,
       buyerParty,
@@ -1636,7 +1647,7 @@ export class AgreementService {
     );
   }
 
-  private async getConsentForBuyer(id: string): Promise<boolean> {
+  private async getConsentForBuyer(id: string): Promise<boolean | null> {
     // no need to throw an error here. It's okay if the consent doesn't exist
     try {
       const { consent } = await this.consentClient.findByUserId(id);
@@ -1645,7 +1656,7 @@ export class AgreementService {
       this.logger.warn(
         `Could not find consent record for co-buyer party with user ID ${id}, that's okay`,
       );
-      return false;
+      return null;
     }
   }
 

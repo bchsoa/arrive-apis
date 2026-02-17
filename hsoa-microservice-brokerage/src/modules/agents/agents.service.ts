@@ -1,4 +1,3 @@
-import { GetUserResponse, UserClient } from '@hsoa/hsoa-api-auth';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -7,12 +6,11 @@ import {
   CreateAgentResponse,
   GetAgentResponse,
 } from '@hsoa/hsoa-api-brokerage';
-import { convertAgentEntityToModel } from './converters/agent.converter';
+import { AgentConverter } from './converters/agent.converter';
 import { AgentEntity } from './entities/agent.entity';
 import { AgentLicenseEntity } from './entities/agent-license.entity';
 import { AgentPreferencesEntity } from './entities/agent-preferences.entity';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
-import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
 export class AgentsService {
@@ -24,7 +22,7 @@ export class AgentsService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly logger: LoggerService,
-    private readonly userClient: UserClient,
+    private readonly agentConverter: AgentConverter,
   ) {}
 
   async create(request: CreateAgentRequest): Promise<CreateAgentResponse> {
@@ -112,16 +110,8 @@ export class AgentsService {
       throw new NotFoundException(`Agent with user ID ${userId} not found`);
     }
 
-    const getUserResponse =
-      await withMicroserviceErrorHandling<GetUserResponse>(
-        () => this.userClient.findOne(agent.userId),
-        `[findByUserId] - User with ID ${agent.userId} not found while trying to fetch the agent`,
-        this.logger,
-        AgentsService.name,
-      );
-
     return {
-      agent: convertAgentEntityToModel(agent, getUserResponse.user),
+      agent: await this.agentConverter.convertToModel(agent),
     };
   }
 

@@ -28,19 +28,13 @@ import {
 } from '@hsoa/hsoa-api-auth';
 import { DocumentTypeClient, DocumentType } from '@hsoa/hsoa-api-documents';
 import { withMicroserviceErrorHandling } from '@hsoa/hsoa-library-commons';
-import {
-  convertCreatePartyRequestToEntity,
-  convertUserToPartyEntity,
-} from '../parties/converters/party.converter';
+import { PartyConverter } from '../parties/converters/party.converter';
 import { PartiesService } from '../parties/parties.service';
 import { BrokerageTransactionEntity } from './entities/transaction.entity';
 import { BrokerageTransactionAgreementEntity } from './entities/transaction-agreement.entity';
 import { PartyEntity } from '../parties/entities/party.entity';
 import { AgentEntity } from '../agents/entities/agent.entity';
-import {
-  convertBrokerageTransactionEntity,
-  convertBrokerageTransactionEntities,
-} from './converters/brokerage-transaction.converter';
+import { BrokerageTransactionConverter } from './converters/brokerage-transaction.converter';
 
 @Injectable()
 export class TransactionsService {
@@ -59,6 +53,8 @@ export class TransactionsService {
     private readonly dataSource: DataSource,
     private readonly logger: LoggerService,
     private readonly partiesService: PartiesService,
+    private readonly partyConverter: PartyConverter,
+    private readonly brokerageTransactionConverter: BrokerageTransactionConverter,
   ) {}
 
   async create(
@@ -169,7 +165,9 @@ export class TransactionsService {
 
         // Step 5: Create BUYER and COBUYER party entities
         for (const mapping of partyUserMappings) {
-          const buyerEntity = convertCreatePartyRequestToEntity(mapping.party);
+          const buyerEntity = this.partyConverter.convertCreateRequestToEntity(
+            mapping.party,
+          );
           buyerEntity.userId = mapping.userId;
           buyerEntity.transaction = transaction;
           await entityManager.save(buyerEntity);
@@ -183,7 +181,7 @@ export class TransactionsService {
           TransactionsService.name,
         );
 
-        const agentParty = convertUserToPartyEntity(user);
+        const agentParty = this.partyConverter.convertUserToEntity(user);
         agentParty.createdBy = 'system';
         agentParty.userId = agent.userId;
         agentParty.partyType = PartyType.BUYER_AGENT;
@@ -228,6 +226,7 @@ export class TransactionsService {
       .createQueryBuilder('transaction')
       .leftJoinAndSelect('transaction.buyerAgent', 'buyerAgent')
       .leftJoinAndSelect('transaction.sellerAgent', 'sellerAgent')
+      .leftJoinAndSelect('transaction.parties', 'parties')
       .leftJoinAndSelect(
         'transaction.transactionAgreements',
         'transactionAgreements',
@@ -249,10 +248,11 @@ export class TransactionsService {
       await this.fetchDocumentTypesForTransactions(transactions);
 
     const response = new GetBrokerageTransactionsResponse();
-    response.transactions = convertBrokerageTransactionEntities(
-      transactions,
-      documentTypeMap,
-    );
+    response.transactions =
+      await this.brokerageTransactionConverter.convertManyToModels(
+        transactions,
+        documentTypeMap,
+      );
     return response;
   }
 
@@ -266,6 +266,9 @@ export class TransactionsService {
         'sellerAgent',
         'transactionAgreements',
         'transactionDocuments',
+        'office',
+        'office.company',
+        'parties',
       ],
     });
 
@@ -281,10 +284,11 @@ export class TransactionsService {
     ]);
 
     const response = new GetBrokerageTransactionsResponse();
-    response.transactions = convertBrokerageTransactionEntities(
-      [transaction],
-      documentTypeMap,
-    );
+    response.transactions =
+      await this.brokerageTransactionConverter.convertManyToModels(
+        [transaction],
+        documentTypeMap,
+      );
     return response;
   }
 
@@ -297,6 +301,8 @@ export class TransactionsService {
         'transactionAgreements',
         'transactionDocuments',
         'office',
+        'office.company',
+        'parties',
       ],
     });
 
@@ -312,10 +318,11 @@ export class TransactionsService {
     ]);
 
     const response = new GetBrokerageTransactionResponse();
-    response.transaction = convertBrokerageTransactionEntity(
-      transaction,
-      documentTypeMap,
-    );
+    response.transaction =
+      await this.brokerageTransactionConverter.convertToModel(
+        transaction,
+        documentTypeMap,
+      );
     return response;
   }
 

@@ -5,6 +5,7 @@ import { StorageModule } from '@hsoa/hsoa-library-storage';
 import { DocumentStorageService } from './document-storage.service';
 import { DocumentStorageController } from './document-storage.controller';
 import { DocumentStorageEntity } from './entities/document-storage.entity';
+import { DocumentStorageConverter } from './converters/document-storage.converter';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { DocumentStorageEntity } from './entities/document-storage.entity';
     StorageModule,
   ],
   controllers: [DocumentStorageController],
-  providers: [DocumentStorageService],
+  providers: [DocumentStorageService, DocumentStorageConverter],
   exports: [DocumentStorageService],
 })
 export class DocumentStorageModule {}

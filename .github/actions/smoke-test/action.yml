@@ -35,14 +35,14 @@ runs:
     - name: Wait for services to stabilize
       shell: bash
       run: |
-        echo "⏳ Waiting ${{ inputs.stabilization-wait }}s for services to stabilize..."
+        echo "Waiting ${{ inputs.stabilization-wait }}s for services to stabilize..."
         sleep ${{ inputs.stabilization-wait }}
 
     - name: Health Check - API Gateway
       id: health-check
       shell: bash
       run: |
-        echo "## 🔍 Smoke Test Results - ${{ inputs.environment }}" >> $GITHUB_STEP_SUMMARY
+        echo "## Smoke Test Results - ${{ inputs.environment }}" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "**Target:** ${{ inputs.api-url }}/health" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
@@ -58,7 +58,7 @@ runs:
           BODY=$(echo "$RESPONSE" | sed '$d')
           
           if [ "$HTTP_CODE" == "200" ]; then
-            echo "✅ Health check passed (HTTP $HTTP_CODE)"
+            echo "Health check passed (HTTP $HTTP_CODE)"
             echo "status=success" >> $GITHUB_OUTPUT
             echo "response=$BODY" >> $GITHUB_OUTPUT
             
@@ -86,7 +86,7 @@ runs:
             exit 0
           fi
           
-          echo "⏳ HTTP $HTTP_CODE - Retrying in ${RETRY_INTERVAL}s..."
+          echo "HTTP $HTTP_CODE - Retrying in ${RETRY_INTERVAL}s..."
           sleep $RETRY_INTERVAL
         done
         
@@ -101,7 +101,7 @@ runs:
       shell: bash
       run: |
         echo "" >> $GITHUB_STEP_SUMMARY
-        echo "### 📦 Deployed Version" >> $GITHUB_STEP_SUMMARY
+        echo "### Deployed Version" >> $GITHUB_STEP_SUMMARY
         
         VERSION_INFO=$(curl -s "${{ inputs.api-url }}/health" | jq '.version' 2>/dev/null || echo "{}")
         echo '```json' >> $GITHUB_STEP_SUMMARY

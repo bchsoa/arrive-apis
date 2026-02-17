@@ -11,6 +11,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@hsoa/hsoa-library-config';
 
 import { AgreementService } from './agreement.service';
+import { AgreementResponseConverter } from './converters/agreement-response.converter';
 import { CreateAgreementRequest } from './models/input/create-agreement.request';
 import { UpdateAgreementRequest } from './models/input/update-agreement.request';
 import { CreateBuyerRequest } from './models/input/create-buyer.request';
@@ -295,6 +296,7 @@ describe('AgreementService Integration Tests', () => {
             verbose: jest.fn(),
           },
         },
+        AgreementResponseConverter,
       ],
     }).compile();
 

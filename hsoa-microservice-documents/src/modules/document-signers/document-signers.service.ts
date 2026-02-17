@@ -11,10 +11,7 @@ import {
 import { DocumentEntity } from '../documents/entities/document.entity';
 import { EsignDocumentEntity } from '../esign-documents/entities/esign-document.entity';
 import { DocumentSignerEntity } from './entities/document-signer.entity';
-import {
-  convertDocumentSignerEntity,
-  convertDocumentSignerEntities,
-} from './converters/document-signer.converter';
+import { DocumentSignerConverter } from './converters/document-signer.converter';
 import { BaseRepository } from '@hsoa/hsoa-library-commons';
 
 @Injectable()
@@ -27,6 +24,7 @@ export class DocumentSignersService {
     documentSignerRepository: Repository<DocumentSignerEntity>,
     @InjectRepository(DocumentEntity)
     documentsRepository: Repository<DocumentEntity>,
+    private readonly documentSignerConverter: DocumentSignerConverter,
   ) {
     this.signersRepo = new BaseRepository(documentSignerRepository);
     this.documentsRepo = new BaseRepository(documentsRepository);
@@ -62,7 +60,8 @@ export class DocumentSignersService {
       relations: ['documents'],
     });
     return {
-      documentSigners: convertDocumentSignerEntities(documentSigners),
+      documentSigners:
+        this.documentSignerConverter.convertManyToModels(documentSigners),
     };
   }
 
@@ -76,7 +75,10 @@ export class DocumentSignersService {
       throw new NotFoundException(`Document signer with ID ${id} not found`);
     }
 
-    return { documentSigner: convertDocumentSignerEntity(documentSigner) };
+    return {
+      documentSigner:
+        this.documentSignerConverter.convertToModel(documentSigner),
+    };
   }
 
   async findByPartyId(partyId: string): Promise<GetDocumentSignersResponse> {
@@ -85,7 +87,8 @@ export class DocumentSignersService {
       relations: ['document'],
     });
     return {
-      documentSigners: convertDocumentSignerEntities(documentSigners),
+      documentSigners:
+        this.documentSignerConverter.convertManyToModels(documentSigners),
     };
   }
 

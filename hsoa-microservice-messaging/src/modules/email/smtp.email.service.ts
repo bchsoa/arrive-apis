@@ -6,7 +6,11 @@ import {
   SendEmailResponse,
   SendTemplatedEmailRequest,
 } from '@hsoa/hsoa-api-messaging';
-import { ConfigService, EmailProvider } from '@hsoa/hsoa-library-config';
+import {
+  ConfigService,
+  EmailProvider,
+  SmtpConfig,
+} from '@hsoa/hsoa-library-config';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { EmailSenderService } from './email-sender.service';
 import {
@@ -23,7 +27,9 @@ export class SmtpEmailSenderService implements EmailSenderService {
     private readonly logger: LoggerService,
     private readonly emailTemplateService: EmailTemplateService,
   ) {
-    const smtpConfig = this.configService.getEmailConfig('arrive');
+    const smtpConfig = this.configService.getEmailConfig(
+      'arrive',
+    ) as SmtpConfig;
 
     if (smtpConfig.provider !== 'smtp') {
       throw new Error('SMTP service requires SMTP provider configuration');
@@ -51,7 +57,9 @@ export class SmtpEmailSenderService implements EmailSenderService {
 
   async sendEmail(payload: SendEmailRequest): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const smtpConfig = this.configService.getEmailConfig('arrive');
+    const smtpConfig = this.configService.getEmailConfig(
+      'arrive',
+    ) as SmtpConfig;
 
     if (smtpConfig.provider !== EmailProvider.SMTP) {
       throw new ConflictException(
@@ -113,7 +121,9 @@ export class SmtpEmailSenderService implements EmailSenderService {
     payload: SendTemplatedEmailRequest,
   ): Promise<SendEmailResponse> {
     const response = new SendEmailResponse();
-    const smtpConfig = this.configService.getEmailConfig('arrive');
+    const smtpConfig = this.configService.getEmailConfig(
+      'arrive',
+    ) as SmtpConfig;
 
     if (smtpConfig.provider !== EmailProvider.SMTP) {
       throw new ConflictException(

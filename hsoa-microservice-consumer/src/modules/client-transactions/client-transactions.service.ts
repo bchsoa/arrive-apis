@@ -7,7 +7,7 @@ import {
   GetClientTransactionsResponse,
 } from '@hsoa/hsoa-api-consumer';
 import { ClientTransactionEntity } from './entities/client-transaction.entity';
-import { convertClientTransactionEntities } from './converter/client-transactions.converter';
+import { ClientTransactionConverter } from './converter/client-transactions.converter';
 import { AuthContextService } from '@hsoa/hsoa-library-auth';
 
 @Injectable()
@@ -16,6 +16,7 @@ export class ClientTransactionsService {
     @InjectRepository(ClientTransactionEntity)
     private clientTransactionRepository: Repository<ClientTransactionEntity>,
     private readonly authContextService: AuthContextService,
+    private readonly clientTransactionConverter: ClientTransactionConverter,
   ) {}
 
   async findAll(): Promise<GetClientTransactionsResponse> {
@@ -23,7 +24,7 @@ export class ClientTransactionsService {
       await this.clientTransactionRepository.find();
     const response = new GetClientTransactionsResponse();
     response.clientTransactions =
-      convertClientTransactionEntities(clientTransactions);
+      this.clientTransactionConverter.convertManyToModels(clientTransactions);
     return response;
   }
 

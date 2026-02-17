@@ -5,6 +5,7 @@ import { EsignDocumentEntity } from '../esign-documents/entities/esign-document.
 import { DocumentSignersService } from './document-signers.service';
 import { DocumentSignersController } from './document-signers.controller';
 import { DocumentSignerEntity } from './entities/document-signer.entity';
+import { DocumentSignerConverter } from './converters/document-signer.converter';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { DocumentSignerEntity } from './entities/document-signer.entity';
     ]),
   ],
   controllers: [DocumentSignersController],
-  providers: [DocumentSignersService],
+  providers: [DocumentSignersService, DocumentSignerConverter],
   exports: [DocumentSignersService],
 })
 export class DocumentSignersModule {}

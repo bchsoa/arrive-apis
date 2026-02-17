@@ -87,8 +87,8 @@ configMapValues:
   PORT: "3004"
   NODE_ENV: "development"
   # Provider configuration (required by EmailFactory and SmsFactory)
-  EMAIL_PROVIDER: "Sendgrid"
-  SMS_PROVIDER: "Twilio"
+  EMAIL_PROVIDER: "sendgrid"
+  SMS_PROVIDER: "twilio"
   # Service discovery - proactive configuration to prevent 503 errors
   # when developers add new inter-service dependencies
   # Note: No MESSAGING_SERVICE_URL here - messaging doesn't need to call itself

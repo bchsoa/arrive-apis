@@ -21,6 +21,8 @@ import {
 } from '@hsoa/hsoa-api-brokerage';
 import { LoggerService } from '@hsoa/hsoa-library-logging';
 import { PartiesService } from '../parties/parties.service';
+import { PartyConverter } from '../parties/converters/party.converter';
+import { BrokerageTransactionConverter } from './converters/brokerage-transaction.converter';
 import { NotFoundException } from '@nestjs/common';
 
 describe('TransactionsService', () => {
@@ -119,6 +121,42 @@ describe('TransactionsService', () => {
             delete: jest.fn(),
           },
         },
+        {
+          provide: PartyConverter,
+          useValue: {
+            convertToModel: jest.fn(),
+            convertManyToModels: jest.fn(),
+            convertToEntity: jest.fn(),
+            convertCreateRequestToEntity: jest
+              .fn()
+              .mockImplementation((input) => {
+                const entity = new PartyEntity();
+                entity.partyType = input.partyType;
+                entity.email = input.email;
+                entity.firstName = input.firstName;
+                entity.lastName = input.lastName;
+                return entity;
+              }),
+            convertUserToEntity: jest.fn().mockImplementation((input) => {
+              const entity = new PartyEntity();
+              entity.email = input.email;
+              entity.firstName = input.firstName ?? '';
+              entity.lastName = input.lastName ?? '';
+              return entity;
+            }),
+          },
+        },
+        {
+          provide: BrokerageTransactionConverter,
+          useValue: {
+            convertToModel: jest
+              .fn()
+              .mockImplementation((entity) => Promise.resolve(entity)),
+            convertManyToModels: jest
+              .fn()
+              .mockImplementation((entities) => Promise.resolve(entities)),
+          },
+        },
       ],
     }).compile();
 
@@ -156,7 +194,7 @@ describe('TransactionsService', () => {
       expect(transactionRepository.createQueryBuilder).toHaveBeenCalledWith(
         'transaction',
       );
-      expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledTimes(4);
+      expect(mockQueryBuilder.leftJoinAndSelect).toHaveBeenCalledTimes(5);
       expect(mockQueryBuilder.where).not.toHaveBeenCalled();
       expect(result.transactions).toHaveLength(2);
     });

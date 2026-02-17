@@ -9,10 +9,7 @@ import {
   GetBrokerageTransactionDocumentResponse,
 } from '@hsoa/hsoa-api-brokerage';
 import { BrokerageTransactionDocumentEntity } from './entities/transaction-document.entity';
-import {
-  convertBrokerageTransactionDocument,
-  convertBrokerageTransactionDocuments,
-} from './converters/brokerage-transaction-document.converter';
+import { BrokerageTransactionDocumentConverter } from './converters/brokerage-transaction-document.converter';
 import { BrokerageTransactionEntity } from '../transactions/entities/transaction.entity';
 
 @Injectable()
@@ -20,6 +17,7 @@ export class TransactionDocumentsService {
   constructor(
     @InjectRepository(BrokerageTransactionDocumentEntity)
     private transactionDocumentRepository: Repository<BrokerageTransactionDocumentEntity>,
+    private readonly documentConverter: BrokerageTransactionDocumentConverter,
   ) {}
 
   async create(
@@ -48,7 +46,7 @@ export class TransactionDocumentsService {
         relations: ['transaction'],
       });
     const response = new GetBrokerageTransactionDocumentsResponse();
-    response.documents = convertBrokerageTransactionDocuments(documents);
+    response.documents = this.documentConverter.convertManyToModels(documents);
     return response;
   }
 
@@ -62,7 +60,7 @@ export class TransactionDocumentsService {
       });
 
     const response = new GetBrokerageTransactionDocumentsResponse();
-    response.documents = convertBrokerageTransactionDocuments(documents);
+    response.documents = this.documentConverter.convertManyToModels(documents);
     return response;
   }
 
@@ -79,7 +77,7 @@ export class TransactionDocumentsService {
     }
 
     const response = new GetBrokerageTransactionDocumentResponse();
-    response.document = convertBrokerageTransactionDocument(document);
+    response.document = this.documentConverter.convertToModel(document);
     return response;
   }
 

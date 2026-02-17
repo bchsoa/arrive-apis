@@ -82,10 +82,10 @@ jobs:
         run: |
           if [[ -n $(git status --porcelain) ]]; then
             echo "changes=true" >> $GITHUB_OUTPUT
-            echo "📝 Lint fixes were applied"
+            echo "Lint fixes were applied"
           else
             echo "changes=false" >> $GITHUB_OUTPUT
-            echo "✅ No lint fixes needed"
+            echo "No lint fixes needed"
           fi
       - name: Commit and push lint fixes
         if: steps.git-check.outputs.changes == 'true'
@@ -95,7 +95,7 @@ jobs:
           git add .
           git commit -m "style: auto-fix lint errors
 
-          🤖 Automated lint fixes applied by CI
+          Automated lint fixes applied by CI
 
           Co-Authored-By: github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
           git push
@@ -147,11 +147,11 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PR_NUM="${{ github.event.pull_request.number }}"
-          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
+          pr-number: ${{ github.event.pull_request.number }}
 
       - name: Build and Push Docker Image
         env:
@@ -195,11 +195,11 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PR_NUM="${{ github.event.pull_request.number }}"
-          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
+          pr-number: ${{ github.event.pull_request.number }}
 
       - name: Build and Push Docker Image
         env:
@@ -241,11 +241,11 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PR_NUM="${{ github.event.pull_request.number }}"
-          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
+          pr-number: ${{ github.event.pull_request.number }}
 
       - name: Build and Push Docker Image
         env:
@@ -287,11 +287,11 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PR_NUM="${{ github.event.pull_request.number }}"
-          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
+          pr-number: ${{ github.event.pull_request.number }}
 
       - name: Build and Push Docker Image
         env:
@@ -333,11 +333,11 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PR_NUM="${{ github.event.pull_request.number }}"
-          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
+          pr-number: ${{ github.event.pull_request.number }}
 
       - name: Build and Push Docker Image
         env:
@@ -379,11 +379,11 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set package version
-        run: |
-          BASE_VERSION=$(node -p "require('./package.json').version")
-          PR_NUM="${{ github.event.pull_request.number }}"
-          PACKAGE_VERSION="${BASE_VERSION}-pr${PR_NUM}.${{ github.run_number }}"
-          echo "PACKAGE_VERSION=$PACKAGE_VERSION" >> $GITHUB_ENV
+        uses: ./.github/actions/calculate-version
+        with:
+          environment: dev
+          run-number: ${{ github.run_number }}
+          pr-number: ${{ github.event.pull_request.number }}
 
       - name: Build and Push Docker Image
         env:
@@ -523,7 +523,7 @@ jobs:
             --set externalSecrets.secrets.LOKI_HOST.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.LOKI_PASSWORD.key="arrive/sandbox/loki-push" \
             --set externalSecrets.secrets.PHM_LAMBDA_API_KEY.key="arrive/sandbox/phm" \
-            --set configMapValues.PHM_LAMBDA_URL="https://42iscjdbxb.execute-api.us-east-1.amazonaws.com/dev/" \
+            --set configMapValues.PHM_LAMBDA_URL="${{ vars.SANDBOX_PHM_LAMBDA_URL }}" \
             --set autoscaling.enabled=true \
             --set autoscaling.minReplicas=1 \
             --set autoscaling.maxReplicas=3 \

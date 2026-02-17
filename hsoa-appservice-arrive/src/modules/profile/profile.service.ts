@@ -19,6 +19,7 @@ import {
 import { UpdateProfileRequest } from './dto/update-profile.request';
 import { UpdateProfileResponse } from './dto/update-profile.response';
 import { GetProfileResponse } from './dto/get-profile.response';
+import { AxiosError } from 'axios';
 
 @Injectable()
 export class ProfileService {
@@ -81,6 +82,7 @@ export class ProfileService {
       state: user.profile?.state,
       postalCode: user.profile?.postalCode,
       agentId: agent?.agent.id,
+      officeName: agent?.agent.offices?.[0].name,
       companyId: agent?.agent.company?.id,
       licenseNumber: agent?.agent.license?.licenseNumber,
       licenseState: agent?.agent.license?.licenseState,
@@ -88,7 +90,8 @@ export class ProfileService {
       communicationPreference: agent?.agent.communicationPreference,
       flatFeeCommission: agent?.agent.flatFeeCommission,
       profileCompleted: !!agent,
-      tcpaConsentGiven,
+      tcpaConsentGiven: tcpaConsentGiven ?? false,
+      tcpaConsentExists: tcpaConsentGiven !== null,
     };
   }
 
@@ -168,7 +171,7 @@ export class ProfileService {
 
   async updateAgentTcpaConsent(
     cognitoSub: string,
-    request: { phone: string; tcpaConsentGiven: boolean },
+    request: { phone?: string; tcpaConsentGiven: boolean },
   ): Promise<void> {
     const userResponse = await withMicroserviceErrorHandling(
       () => this.userClient.findBySub(cognitoSub),
@@ -196,7 +199,7 @@ export class ProfileService {
 
   async updateBuyerTcpaConsent(
     userId: string,
-    request: { phone: string; tcpaConsentGiven: boolean },
+    request: { phone?: string; tcpaConsentGiven: boolean },
   ): Promise<void> {
     await withMicroserviceErrorHandling(
       () => this.userClient.findOne(userId),
@@ -222,11 +225,15 @@ export class ProfileService {
     );
   }
 
-  async getTcpaConsentStatus(userId: string): Promise<boolean> {
+  async getTcpaConsentStatus(userId: string): Promise<boolean | null> {
     try {
       const consentResponse = await this.consentClient.findByUserId(userId);
-      return consentResponse.consent?.tcpaConsentGiven ?? false;
-    } catch {
+      return consentResponse.consent.tcpaConsentGiven;
+    } catch (e) {
+      if (e instanceof AxiosError && e.status == 404) {
+        return null;
+      }
+
       return false;
     }
   }

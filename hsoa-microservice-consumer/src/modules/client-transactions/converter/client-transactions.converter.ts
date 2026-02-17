@@ -1,29 +1,33 @@
+import { Injectable } from '@nestjs/common';
 import { ClientTransaction } from '@hsoa/hsoa-api-consumer';
 import { ClientTransactionEntity } from '../entities/client-transaction.entity';
-import { convertClientEntity } from '../../clients/converter/clients.converter';
+import { ClientConverter } from '../../clients/converter/clients.converter';
 
-export function convertClientTransactionEntity(
-  entity: ClientTransactionEntity,
-): ClientTransaction {
-  const clientTransaction = new ClientTransaction();
-  clientTransaction.id = entity.id;
-  //clientTransaction.globalTransactionId = entity.global_transaction_id;
-  if (entity.client) {
-    //TODO: Do I need the if statement if it's required
-    clientTransaction.client = convertClientEntity(entity.client);
+@Injectable()
+export class ClientTransactionConverter {
+  constructor(private readonly clientConverter: ClientConverter) {}
+
+  convertToModel(entity: ClientTransactionEntity): ClientTransaction {
+    const clientTransaction = new ClientTransaction();
+    clientTransaction.id = entity.id;
+    //clientTransaction.globalTransactionId = entity.global_transaction_id;
+    if (entity.client) {
+      //TODO: Do I need the if statement if it's required
+      clientTransaction.client = this.clientConverter.convertToModel(
+        entity.client,
+      );
+    }
+    //clientTransaction.clientId = entity.client;
+    clientTransaction.createdAt = entity.createdAt;
+    clientTransaction.updatedAt = entity.updatedAt;
+    clientTransaction.deletedAt = entity.deletedAt;
+    clientTransaction.deleted = entity.deleted;
+    return clientTransaction;
   }
-  //clientTransaction.clientId = entity.client;
-  clientTransaction.createdAt = entity.createdAt;
-  clientTransaction.updatedAt = entity.updatedAt;
-  clientTransaction.deletedAt = entity.deletedAt;
-  clientTransaction.deleted = entity.deleted;
-  return clientTransaction;
-}
 
-export function convertClientTransactionEntities(
-  entities: ClientTransactionEntity[],
-): ClientTransaction[] {
-  return entities.map((e) => {
-    return convertClientTransactionEntity(e);
-  });
+  convertManyToModels(
+    entities: ClientTransactionEntity[],
+  ): ClientTransaction[] {
+    return entities.map((e) => this.convertToModel(e));
+  }
 }
