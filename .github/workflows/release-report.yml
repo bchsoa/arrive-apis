@@ -60,8 +60,9 @@ jobs:
           PROD_SHA=""
           PROD_DATE=""
           if [ -n "$PROD_TAG" ]; then
-            PROD_SHA=$(git rev-parse --short "$PROD_TAG")
-            PROD_DATE=$(git log -1 --format='%ci' "$PROD_TAG" 2>/dev/null | cut -d' ' -f1)
+            # Use ^{commit} to resolve annotated tag to its underlying commit SHA
+            PROD_SHA=$(git rev-parse --short "$PROD_TAG^{commit}")
+            PROD_DATE=$(git log -1 --format='%ci' "$PROD_TAG^{commit}" 2>/dev/null | cut -d' ' -f1)
           fi
 
           # Latest RC tag (stage)
@@ -69,8 +70,9 @@ jobs:
           STAGE_SHA=""
           STAGE_DATE=""
           if [ -n "$STAGE_TAG" ]; then
-            STAGE_SHA=$(git rev-parse --short "$STAGE_TAG")
-            STAGE_DATE=$(git log -1 --format='%ci' "$STAGE_TAG" 2>/dev/null | cut -d' ' -f1)
+            # Use ^{commit} to resolve annotated tag to its underlying commit SHA
+            STAGE_SHA=$(git rev-parse --short "$STAGE_TAG^{commit}")
+            STAGE_DATE=$(git log -1 --format='%ci' "$STAGE_TAG^{commit}" 2>/dev/null | cut -d' ' -f1)
           fi
 
           # Develop HEAD (dev/test)
