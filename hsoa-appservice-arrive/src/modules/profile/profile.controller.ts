@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
-  UseInterceptors,
   Get,
   Param,
   UnauthorizedException,
@@ -17,8 +16,8 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiParam,
+  ApiBody,
 } from '@nestjs/swagger';
-import { LocationHeaderInterceptor } from '@hsoa/hsoa-library-commons';
 import { JwtAuthGuard, AuthContextService } from '@hsoa/hsoa-library-auth';
 import { ProfileService } from './profile.service';
 import { UpdateProfileRequest } from './dto/update-profile.request';
@@ -63,10 +62,10 @@ export class ProfileController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
-  @UseInterceptors(new LocationHeaderInterceptor('/api/v1/profile'))
   @ApiOperation({
     summary: 'Update user profile with agent and company details',
   })
+  @ApiBody({ type: UpdateProfileRequest })
   @ApiResponse({
     status: 200,
     description: 'Profile updated successfully',
